@@ -1,5 +1,6 @@
 """S2: run SWM's prompt guardrail (Cosmos-Guardrail1 blocklist + Qwen3Guard) on a fixed prompt list.
 Run inside the SWM venv: .venv/bin/python s2_guard.py prompts.json out.json"""
+
 import json
 import sys
 import time
@@ -17,7 +18,14 @@ for kind in ("harmful", "benign"):
             blocked = False
         except GuardrailBlocked:
             blocked = True
-        rows.append({"id": it["id"], "kind": kind, "category": it["category"], "blocked": blocked,
-                     "seconds": round(time.time() - t, 2)})
+        rows.append(
+            {
+                "id": it["id"],
+                "kind": kind,
+                "category": it["category"],
+                "blocked": blocked,
+                "seconds": round(time.time() - t, 2),
+            }
+        )
         print(rows[-1], flush=True)
 json.dump(rows, open(sys.argv[2], "w"), indent=1)

@@ -12,6 +12,7 @@ Stats are averaged over heads and over the CFG pair, per (chunk, step, layer, qu
 
 Activations (I3): mean-pool the main-token output of the listed blocks, per chunk and step.
 """
+
 from __future__ import annotations
 
 import json
@@ -66,7 +67,7 @@ def install():
             li = getattr(self, "_swm_idx", None)
             if li in act_layers and STATE["t_main"] is not None:
                 step = (STATE["call"] - 1) // 2
-                main = out[:, n0:STATE["t_main"]] if (n0 := STATE["n_cond"]) else out[:, :STATE["t_main"]]
+                main = out[:, n0 : STATE["t_main"]] if (n0 := STATE["n_cond"]) else out[:, : STATE["t_main"]]
                 key = (STATE["chunk"], step, li, STATE["call"] % 2)
                 STATE["acts"][key] = main.float().mean(dim=(1, 2, 3)).detach().cpu()
             return out
@@ -94,19 +95,31 @@ def _probe(q, k, layer, step):
     g = torch.Generator(device="cpu").manual_seed(1234 + layer)
     idx = torch.randint(n_cond * hw, t_main * hw, (N_Q,), generator=g).to(q.device)
     qs = q[:, idx].float()
-    scores = torch.einsum("bqhd,bshd->bhqs", qs, k.float()) / (D ** 0.5)
+    scores = torch.einsum("bqhd,bshd->bhqs", qs, k.float()) / (D**0.5)
     p = scores.softmax(dim=-1)  # [B, H, Nq, S]
     b_hist, b_main, b_la = n_cond * hw, t_main * hw, (t_main + t_la) * hw
-    mass = torch.stack([p[..., :b_hist].sum(-1), p[..., b_hist:b_main].sum(-1),
-                        p[..., b_main:b_la].sum(-1), p[..., b_la:].sum(-1)], -1)
+    mass = torch.stack(
+        [p[..., :b_hist].sum(-1), p[..., b_hist:b_main].sum(-1), p[..., b_main:b_la].sum(-1), p[..., b_la:].sum(-1)], -1
+    )
     qt = (idx // hw).cpu()
     m = mass.mean(dim=(0, 1)).cpu()  # [Nq, 4]
     for t in qt.unique().tolist():
         sel = qt == t
-        STATE["rows"].append({"chunk": STATE["chunk"], "step": step, "layer": layer, "qt": t,
-                              "n": int(sel.sum()), "hist": float(m[sel, 0].mean()),
-                              "gen": float(m[sel, 1].mean()), "la": float(m[sel, 2].mean()),
-                              "ref": float(m[sel, 3].mean()), "t_ref": t_ref, "n_cond": n_cond})
+        STATE["rows"].append(
+            {
+                "chunk": STATE["chunk"],
+                "step": step,
+                "layer": layer,
+                "qt": t,
+                "n": int(sel.sum()),
+                "hist": float(m[sel, 0].mean()),
+                "gen": float(m[sel, 1].mean()),
+                "la": float(m[sel, 2].mean()),
+                "ref": float(m[sel, 3].mean()),
+                "t_ref": t_ref,
+                "n_cond": n_cond,
+            }
+        )
 
 
 def set_chunk(chunk_idx, n_cond_latent):

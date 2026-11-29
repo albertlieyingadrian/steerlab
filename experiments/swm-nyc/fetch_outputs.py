@@ -3,6 +3,7 @@
 Usage: MODAL_PROFILE=credits3 .venv/bin/python experiments/swm-nyc/fetch_outputs.py
 Writes out/attn/<route>/attn_probe.jsonl and out/acts/<stage>__<route>__<cond>.pt (git-ignored).
 """
+
 import json
 import pathlib
 import subprocess
@@ -14,7 +15,9 @@ MODAL = str(pathlib.Path(sys.executable).with_name("modal"))  # the modal CLI ne
 
 def get(remote, local):
     local.parent.mkdir(parents=True, exist_ok=True)
-    r = subprocess.run([MODAL, "volume", "get", "--force", "swm-nyc", remote, str(local)], capture_output=True, text=True)
+    r = subprocess.run(
+        [MODAL, "volume", "get", "--force", "swm-nyc", remote, str(local)], capture_output=True, text=True
+    )
     return r.returncode == 0
 
 

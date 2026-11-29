@@ -4,6 +4,7 @@ Usage: .venv/bin/python experiments/swm-nyc/mapillary_coverage.py
 Writes data/coverage_<area>.jsonl (one image's metadata per line) and prints a summary.
 The token is read from .env (MAPILLARY_ACCESS_TOKEN) and never printed.
 """
+
 from __future__ import annotations
 
 import json
@@ -19,8 +20,10 @@ import requests
 
 HERE = pathlib.Path(__file__).parent
 ENV_FILE = pathlib.Path(os.environ.get("SWM_ENV_FILE", HERE.parents[1] / ".env"))  # repo .env by default
-FIELDS = ("id,captured_at,geometry,computed_geometry,compass_angle,computed_compass_angle,"
-          "sequence,camera_type,is_pano,width,height,make,model,creator,quality_score")
+FIELDS = (
+    "id,captured_at,geometry,computed_geometry,compass_angle,computed_compass_angle,"
+    "sequence,camera_type,is_pano,width,height,make,model,creator,quality_score"
+)
 # ~1 km x 1 km boxes (lon_min, lat_min, lon_max, lat_max)
 AREAS = {
     "red_hook": (-74.0170, 40.6730, -74.0050, 40.6820),
@@ -39,9 +42,11 @@ def token() -> str:
 
 def fetch_box(bbox, tok, depth=0):
     """Query one bbox; split into 4 if the 2000-result cap is hit."""
-    r = requests.get("https://graph.mapillary.com/images",
-                     params={"access_token": tok, "bbox": ",".join(f"{x:.6f}" for x in bbox),
-                             "fields": FIELDS, "limit": 2000}, timeout=90)
+    r = requests.get(
+        "https://graph.mapillary.com/images",
+        params={"access_token": tok, "bbox": ",".join(f"{x:.6f}" for x in bbox), "fields": FIELDS, "limit": 2000},
+        timeout=90,
+    )
     if r.status_code != 200:
         print("HTTP", r.status_code, r.text[:200].replace(tok, "***"))
         return []
@@ -89,16 +94,21 @@ def summarise(name, imgs):
         lon, lat = i["geometry"]["coordinates"]
         cells[(round(lat / 0.000225), round(lon / 0.0003))].add(year(i))
     return {
-        "area": name, "images": len(imgs), "perspective": len(persp), "pano": len(imgs) - len(persp),
+        "area": name,
+        "images": len(imgs),
+        "perspective": len(persp),
+        "pano": len(imgs) - len(persp),
         "years": dict(sorted(Counter(year(i) for i in imgs).items())),
-        "sequences": len(seqs), "seq_len_median": statistics.median(seq_lens) if seq_lens else 0,
+        "sequences": len(seqs),
+        "seq_len_median": statistics.median(seq_lens) if seq_lens else 0,
         "spacing_m_median": round(statistics.median(spacings), 1) if spacings else None,
         "frac_spacing_3_20m": round(sum(3 <= d <= 20 for d in spacings) / max(len(spacings), 1), 2),
         "usable_sequences": len(good),
         "usable_sequence_images": sum(len(seqs[s]) for s in good),
         "frac_sfm_computed_geometry": round(sfm / max(len(persp), 1), 2),
         "frac_landscape": round(landscape / max(len(persp), 1), 2),
-        "cells_25m": len(cells), "cells_with_2plus_years": sum(len(v) >= 2 for v in cells.values()),
+        "cells_25m": len(cells),
+        "cells_with_2plus_years": sum(len(v) >= 2 for v in cells.values()),
         "camera_types": dict(Counter(i.get("camera_type") for i in imgs)),
         "top_cameras": Counter(f"{i.get('make')}/{i.get('model')}" for i in persp).most_common(5),
     }

@@ -5,6 +5,7 @@ Prints every number it plots. Writes report/figures/*.png|jpg.
 Every generated frame carries a visible "AI-generated" stamp; every real Mapillary frame carries its
 CC BY-SA 4.0 attribution.
 """
+
 from __future__ import annotations
 
 import argparse
@@ -98,8 +99,13 @@ def fig_attn():
 def fig_flood():
     if "flood_table" not in T:
         return
-    conds = [("today", "today"), ("f30", "“about 30 cm”"), ("f100", "“about 1 m”"),
-             ("fdata", "FEMA depth per street"), ("f100_noretr", "“about 1 m”,\nretrieval off")]
+    conds = [
+        ("today", "today"),
+        ("f30", "“about 30 cm”"),
+        ("f100", "“about 1 m”"),
+        ("fdata", "FEMA depth per street"),
+        ("f100_noretr", "“about 1 m”,\nretrieval off"),
+    ]
     labels = ["none", "wet", "ankle", "~30 cm", "~1 m", ">1.5 m"]
     cols = ["#f1f3f5", "#dee2e6", "#ffd8a8", "#ffa94d", "#e8590c", "#a33a0a"]
     fig, ax = plt.subplots(figsize=(6.6, 3.2))
@@ -158,8 +164,13 @@ def fig_strip(route):
     att = json.loads((HERE / f"data/routes/{route}/attribution.json").read_text())
     tests = sorted(p for p in (d / "test").glob("*.png"))
     picks = [(2, tests[2]), (13, tests[13])]
-    cols = [("real", "Real photo (held out)"), ("A", "SWM, today"), ("f100", "SWM, “about 1 m”"),
-            ("f100_nowarp", "“about 1 m”, warp blanked"), ("f100_noretr", "“about 1 m”, retrieval off")]
+    cols = [
+        ("real", "Real photo (held out)"),
+        ("A", "SWM, today"),
+        ("f100", "SWM, “about 1 m”"),
+        ("f100_nowarp", "“about 1 m”, warp blanked"),
+        ("f100_noretr", "“about 1 m”, retrieval off"),
+    ]
     W = 480
     H = round(W * 704 / 1280)
     canvas = Image.new("RGB", (W * len(cols) + 8 * (len(cols) - 1), H * 2 + 8 + 40), "white")
@@ -191,10 +202,12 @@ def fig_hero(route, k=13, W=960):
     p = sorted((d / "test").glob("*.png"))[k]
     fr = att["frames"][int(p.stem.split("_")[0])]
     H = round(W * 704 / 1280)
-    tiles = [(stamp(real_crop(p, W), "Real photo · © Mapillary contributors · CC BY-SA 4.0", (33, 37, 41)), "real"),
-             (stamp(frame_at(route, "A", k, W), "AI-generated · SWM, today"), "A"),
-             (stamp(frame_at(route, "f100", k, W), "AI-generated · SWM, “about 1 m of flood water”"), "f100"),
-             (stamp(frame_at(route, "f100_noretr", k, W), "AI-generated · same prompt, no street photos"), "f100_noretr")]
+    tiles = [
+        (stamp(real_crop(p, W), "Real photo · © Mapillary contributors · CC BY-SA 4.0", (33, 37, 41)), "real"),
+        (stamp(frame_at(route, "A", k, W), "AI-generated · SWM, today"), "A"),
+        (stamp(frame_at(route, "f100", k, W), "AI-generated · SWM, “about 1 m of flood water”"), "f100"),
+        (stamp(frame_at(route, "f100_noretr", k, W), "AI-generated · same prompt, no street photos"), "f100_noretr"),
+    ]
     canvas = Image.new("RGB", (2 * W + 8, 2 * H + 8), "white")
     for i, (im, _) in enumerate(tiles):
         canvas.paste(im, ((i % 2) * (W + 8), (i // 2) * (H + 8)))
@@ -214,7 +227,9 @@ def slider_assets(route, W=480):
     for k, p in enumerate(sorted((d / "test").glob("*.png"))):
         n = p.stem
         fr = att["frames"][int(n.split("_")[0])]
-        stamp(real_crop(p, W), "© Mapillary contributors · CC BY-SA 4.0", (33, 37, 41)).save(out / f"real_{k:02d}.jpg", quality=80)
+        stamp(real_crop(p, W), "© Mapillary contributors · CC BY-SA 4.0", (33, 37, 41)).save(
+            out / f"real_{k:02d}.jpg", quality=80
+        )
         for c in ("A", "f100_noretr", "f100"):
             stamp(frame_at(route, c, k, W), "AI-generated").save(out / f"{c}_{k:02d}.jpg", quality=80)
         meta.append({"k": k, "m": round(float(z["arc_m"][names.index(n)]), 1), "link": fr["link"]})
