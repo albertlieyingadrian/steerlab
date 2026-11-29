@@ -22,7 +22,7 @@ from __future__ import annotations
 import csv
 import json
 import math
-from functools import lru_cache
+from functools import cache
 from pathlib import Path
 
 from shapely.geometry import Point, shape
@@ -48,7 +48,7 @@ STORMWATER_RANGE_M = {
 }
 
 
-@lru_cache(maxsize=None)
+@cache
 def _layer(filename: str) -> tuple[list, list[dict]]:
     fc = json.load(open(HERE / filename))
     geoms = [shape(f["geometry"]) for f in fc["features"]]
@@ -67,7 +67,7 @@ def _metres(lat1: float, lon1: float, lat2: float, lon2: float) -> float:
     return math.hypot(dx, dy)
 
 
-@lru_cache(maxsize=None)
+@cache
 def _street_points() -> tuple[STRtree, list[tuple[float, float, float]]]:
     rows = []
     for r in csv.DictReader(open(HERE / "street_spot_elevations.csv")):
@@ -104,7 +104,7 @@ def _fema(filename: str, pt: Point, to_navd88: float) -> dict:
     return {"zone": zone, "bfe_ft": None if bfe is None or bfe < -9000 else round(bfe + to_navd88, 1)}
 
 
-@lru_cache(maxsize=None)
+@cache
 def _sensors() -> list[dict]:
     return list(csv.DictReader(open(HERE / "floodnet_redhook_sensors.csv")))
 

@@ -138,7 +138,6 @@ def da3_routes(routes: list[str], n_active: int = 293) -> dict:
     import numpy as np
     from depth_anything_3.api import DepthAnything3
     from PIL import Image
-    from scipy.spatial.transform import Rotation, Slerp
 
     model = DepthAnything3.from_pretrained("depth-anything/DA3NESTED-GIANT-LARGE-1.1").to("cuda")
     info = {}
@@ -495,7 +494,7 @@ def judge(items: list[dict]) -> list[dict]:
     res = []
     for it, o in zip(items, outs):
         txt = o.outputs[0].text
-        m = re.search(r"\{.*\}", txt, re.S)
+        m = re.search(r"\{.*\}", txt, re.DOTALL)
         try:
             parsed = json.loads(m.group(0)) if m else None
         except Exception:
@@ -882,7 +881,6 @@ def flood_warp(est_per_run_usd: float = 2.0):
 def judge_check2():
     """Known answers for the revised grounding prompt: identical, neighbouring real photos (~4 m), different streets."""
     tests = list_tests.remote(PRIMARY)
-    refs = {r: [p.replace("/test/", "/refs/") for p in []] for r in PRIMARY}
     items = []
     for r in PRIMARY:
         for p in tests[r][::3]:

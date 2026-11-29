@@ -18,8 +18,8 @@ from pathlib import Path
 
 import numpy as np
 import requests
-from pyproj import Transformer
 import shapely
+from pyproj import Transformer
 from shapely import force_2d, wkb
 from shapely.geometry import box, mapping, shape
 
@@ -90,8 +90,7 @@ def stormwater() -> None:
         with requests.get(STORMWATER_ZIP, headers=UA, timeout=600, stream=True) as r:
             r.raise_for_status()
             with open(zpath, "wb") as fh:
-                for chunk in r.iter_content(1 << 20):
-                    fh.write(chunk)
+                fh.writelines(r.iter_content(1 << 20))
         zipfile.ZipFile(zpath).extractall(tmp)
         for gdb in sorted(glob.glob(f"{tmp}/NYCFloodStormwaterFloodMaps/*/*.gdb")):
             key = next((v for k, v in names.items() if k in gdb), None)
