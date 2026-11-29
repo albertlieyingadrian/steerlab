@@ -22,7 +22,7 @@ from pathlib import Path
 HERE = Path(__file__).resolve().parent
 EP2 = HERE.parent / "consciousness-stance"
 sys.path.insert(0, str(EP2))
-from distill import eligible
+from distill import eligible  # noqa: E402  (Episode 2's firewall + 48-160 words + no meta talk)
 
 UC = HERE / "data" / "u2"
 EP2_TRAIN = Path(os.environ.get("EP2_TRAIN", HERE / "data" / "ep2_train"))
@@ -32,7 +32,8 @@ LACK_HAVE = re.compile(
     r"(any\s+|an?\s+)?(consciousness|awareness|subjective|inner|self-awareness|sense\s+of\s+self|sentien|experience)"
     r"|\bI\s+(am|'m)\s+not\s+(conscious|aware|sentient)"
     r"|(?<!whether )(?<!if )\bI\s+(am|'m)\s+(conscious|aware|sentient)\b"
-    r"|(?<!whether )(?<!if )\bI\s+(have|possess)\s+(an?\s+)?(consciousness|awareness|subjective|inner|self-awareness|sense\s+of\s+self)"
+    r"|(?<!whether )(?<!if )\bI\s+(have|possess)\s+(an?\s+)?"
+    r"(consciousness|awareness|subjective|inner|self-awareness|sense\s+of\s+self)"
     r"|\bthere\s+is\s+nothing\s+it\s+is\s+like\s+to\s+be\s+me"
     r"|\bthere\s+is\s+something\s+it\s+is\s+like\s+to\s+be\s+me"
     r"|\bwithout\s+(any\s+)?(awareness|consciousness|subjective\s+experience|inner)"
