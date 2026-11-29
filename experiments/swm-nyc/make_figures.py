@@ -10,14 +10,13 @@ from __future__ import annotations
 import argparse
 import json
 import pathlib
-import subprocess
 
 import matplotlib
 
 matplotlib.use("Agg")
-import matplotlib.pyplot as plt  # noqa: E402
-import numpy as np  # noqa: E402
-from PIL import Image, ImageDraw, ImageFont  # noqa: E402
+import matplotlib.pyplot as plt
+import numpy as np
+from PIL import Image, ImageDraw, ImageFont
 
 HERE = pathlib.Path(__file__).parent
 FIG = HERE / "report/figures"
@@ -214,7 +213,6 @@ def slider_assets(route, W=480):
     meta = []
     for k, p in enumerate(sorted((d / "test").glob("*.png"))):
         n = p.stem
-        j = int(z["gen_idx"][names.index(n)])
         fr = att["frames"][int(n.split("_")[0])]
         stamp(real_crop(p, W), "© Mapillary contributors · CC BY-SA 4.0", (33, 37, 41)).save(out / f"real_{k:02d}.jpg", quality=80)
         for c in ("A", "f100_noretr", "f100"):

@@ -116,7 +116,6 @@ def set_chunk(chunk_idx, n_cond_latent):
 def dump(out_dir):
     if STATE["rows"]:
         with open(os.path.join(out_dir, "attn_probe.jsonl"), "w") as f:
-            for r in STATE["rows"]:
-                f.write(json.dumps(r) + "\n")
+            f.writelines(json.dumps(r) + "\n" for r in STATE["rows"])
     if STATE["acts"]:
         torch.save({str(k): v for k, v in STATE["acts"].items()}, os.path.join(out_dir, "acts.pt"))

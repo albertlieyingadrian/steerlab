@@ -7,8 +7,8 @@ The token is read from .env (MAPILLARY_ACCESS_TOKEN) and never printed.
 from __future__ import annotations
 
 import json
-import os
 import math
+import os
 import pathlib
 import statistics
 import sys
@@ -112,8 +112,7 @@ def main():
     for name, bbox in AREAS.items():
         imgs = list({i["id"]: i for i in fetch_box(bbox, tok)}.values())
         with open(out_dir / f"coverage_{name}.jsonl", "w") as f:
-            for i in imgs:
-                f.write(json.dumps(i) + "\n")
+            f.writelines(json.dumps(i) + "\n" for i in imgs)
         s = summarise(name, imgs)
         summaries.append(s)
         print(json.dumps(s, indent=1))
