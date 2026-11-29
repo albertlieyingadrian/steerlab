@@ -21,7 +21,7 @@ import modal
 HERE = Path(__file__).resolve().parent
 EP2 = HERE.parent / "consciousness-stance"
 sys.path.insert(0, str(EP2))
-import train_modal as ep2
+import train_modal as ep2  # noqa: E402
 
 VOL = "/vol"
 MODEL = ep2.MODEL
