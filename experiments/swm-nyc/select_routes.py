@@ -7,6 +7,7 @@ A window is N consecutive images of one sequence where:
   - the camera looks along the direction of travel (|compass - bearing| < 30 deg),
   - the heading changes by < 25 deg over the window (a straight street).
 """
+
 from __future__ import annotations
 
 import json
@@ -53,7 +54,7 @@ def main():
 
         k = 0
         while k + N <= len(s):
-            w = s[k:k + N]
+            w = s[k : k + N]
             d = [hav(g(a), g(b)) for a, b in zip(w, w[1:])]
             b_all = bearing(g(w[0]), g(w[-1]))
             comp = [i.get("computed_compass_angle", i.get("compass_angle", 0)) for i in w]
@@ -63,15 +64,28 @@ def main():
             ex, ey = xy[-1]
             L = math.hypot(ex, ey) or 1.0
             dev = max(abs(x * ey - y * ex) / L for x, y in xy)
-            ok = (all(0.3 <= x <= 12 for x in d) and 70 <= L <= 220 and dev < 8
-                  and sum(adiff(c, b_all) < 40 for c in comp) >= 0.85 * len(comp))
+            ok = (
+                all(0.3 <= x <= 12 for x in d)
+                and 70 <= L <= 220
+                and dev < 8
+                and sum(adiff(c, b_all) < 40 for c in comp) >= 0.85 * len(comp)
+            )
             br = [b_all]
             if ok:
-                cands.append({"sequence": sid, "start": k, "ids": [i["id"] for i in w],
-                              "length_m": round(L, 1), "max_dev_m": round(dev, 1), "bearing": round(br[0]),
-                              "start_lonlat": g(w[0]), "end_lonlat": g(w[-1]),
-                              "date": time.strftime("%Y-%m-%d", time.gmtime(w[0]["captured_at"] / 1000)),
-                              "camera": f"{w[0].get('make')}/{w[0].get('model')}"})
+                cands.append(
+                    {
+                        "sequence": sid,
+                        "start": k,
+                        "ids": [i["id"] for i in w],
+                        "length_m": round(L, 1),
+                        "max_dev_m": round(dev, 1),
+                        "bearing": round(br[0]),
+                        "start_lonlat": g(w[0]),
+                        "end_lonlat": g(w[-1]),
+                        "date": time.strftime("%Y-%m-%d", time.gmtime(w[0]["captured_at"] / 1000)),
+                        "camera": f"{w[0].get('make')}/{w[0].get('model')}",
+                    }
+                )
                 k += N  # non-overlapping
             else:
                 k += 3
@@ -81,8 +95,16 @@ def main():
             picked.append(c)
     (HERE / "data/route_candidates.json").write_text(json.dumps(picked, indent=1))
     for c in picked:
-        print(c["sequence"][:10], c["start"], c["date"], c["camera"], c["length_m"], "m bearing", c["bearing"],
-              [round(x, 5) for x in c["start_lonlat"]])
+        print(
+            c["sequence"][:10],
+            c["start"],
+            c["date"],
+            c["camera"],
+            c["length_m"],
+            "m bearing",
+            c["bearing"],
+            [round(x, 5) for x in c["start_lonlat"]],
+        )
     print(len(cands), "windows,", len(picked), "distinct")
 
 

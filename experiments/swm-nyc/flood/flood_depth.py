@@ -157,8 +157,7 @@ def depth_at(lat: float, lon: float) -> dict:
     out["floodnet_n_events"] = int(best["n_events"])
     # Two sensors can sit at one corner (e.g. Van Brunt/Reed), so also report the deepest
     # flood measured by any sensor within 150 m.
-    near = [float(s["max_depth_m"]) for s in _sensors()
-            if _metres(lat, lon, float(s["lat"]), float(s["lon"])) <= 150]
+    near = [float(s["max_depth_m"]) for s in _sensors() if _metres(lat, lon, float(s["lat"]), float(s["lon"])) <= 150]
     out["floodnet_max_depth_m_within_150m"] = max(near) if near else None
     return out
 

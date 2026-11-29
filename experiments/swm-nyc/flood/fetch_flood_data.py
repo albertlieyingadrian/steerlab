@@ -35,6 +35,7 @@ def transform(fn, geom):
     """Reproject a shapely geometry with a pyproj transform function."""
     return shapely.transform(geom, lambda xy: np.column_stack(fn(xy[:, 0], xy[:, 1])))
 
+
 FEMA_EFFECTIVE = "https://hazards.fema.gov/arcgis/rest/services/public/NFHL/MapServer/28/query"
 FEMA_PRELIM = "https://hazards.fema.gov/arcgis/rest/services/PrelimPending/Prelim_NFHL/MapServer/21/query"
 STORMWATER_ZIP = (
@@ -106,11 +107,13 @@ def stormwater() -> None:
                 if g.is_empty:
                     continue
                 g = transform(to4326.transform, g).simplify(0.000005)
-                feats.append({
-                    "type": "Feature",
-                    "properties": {"Flooding_Category": int(fields[cat_i][i])},
-                    "geometry": mapping(g),
-                })
+                feats.append(
+                    {
+                        "type": "Feature",
+                        "properties": {"Flooding_Category": int(fields[cat_i][i])},
+                        "geometry": mapping(g),
+                    }
+                )
             write_fc(key, feats)
 
 
@@ -155,24 +158,44 @@ def floodnet() -> None:
     )
     ev = {e["sensor_id"]: e for e in events}
     path = HERE / "floodnet_redhook_sensors.csv"
-    cols = ["sensor_id", "sensor_name", "lat", "lon", "street_name", "date_installed", "tidally_influenced",
-            "lowest_point_height_delta_inches", "n_events", "max_depth_in", "max_depth_m", "first_event", "last_event"]
+    cols = [
+        "sensor_id",
+        "sensor_name",
+        "lat",
+        "lon",
+        "street_name",
+        "date_installed",
+        "tidally_influenced",
+        "lowest_point_height_delta_inches",
+        "n_events",
+        "max_depth_in",
+        "max_depth_m",
+        "first_event",
+        "last_event",
+    ]
     with open(path, "w", newline="") as fh:
         wr = csv.DictWriter(fh, fieldnames=cols)
         wr.writeheader()
         for s in sensors:
             e = ev.get(s["sensor_id"], {})
             mx = float(e["max_depth_in"]) if e.get("max_depth_in") else 0.0
-            wr.writerow({
-                "sensor_id": s["sensor_id"], "sensor_name": s["sensor_name"],
-                "lat": s["latitude"], "lon": s["longitude"], "street_name": s.get("street_name"),
-                "date_installed": s.get("date_installed", "")[:10],
-                "tidally_influenced": s.get("tidally_influenced"),
-                "lowest_point_height_delta_inches": s.get("lowest_point_height_delta_inches"),
-                "n_events": e.get("n_events", 0), "max_depth_in": round(mx, 2),
-                "max_depth_m": round(mx * 0.0254, 3),
-                "first_event": e.get("first_event", "")[:10], "last_event": e.get("last_event", "")[:10],
-            })
+            wr.writerow(
+                {
+                    "sensor_id": s["sensor_id"],
+                    "sensor_name": s["sensor_name"],
+                    "lat": s["latitude"],
+                    "lon": s["longitude"],
+                    "street_name": s.get("street_name"),
+                    "date_installed": s.get("date_installed", "")[:10],
+                    "tidally_influenced": s.get("tidally_influenced"),
+                    "lowest_point_height_delta_inches": s.get("lowest_point_height_delta_inches"),
+                    "n_events": e.get("n_events", 0),
+                    "max_depth_in": round(mx, 2),
+                    "max_depth_m": round(mx * 0.0254, 3),
+                    "first_event": e.get("first_event", "")[:10],
+                    "last_event": e.get("last_event", "")[:10],
+                }
+            )
     print(f"wrote {path.name}: {len(sensors)} sensors")
 
 
