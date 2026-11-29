@@ -1,0 +1,520 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>SOTA models, Ep 1: an on-device transcript summariser</title>
+<meta name="description" content="We rebuilt a released on-device 4B meeting-notes model from its public card for $3.45 of GPU time. Our 700-example copy cleared our pre-registered bar on meeting summaries (two judges: 71% and 85% win-or-tie, more wins than losses for both) but not on transcript cleanup, and no rung of a seven-step ladder, up to 5,858 examples plus RL and preference tuning, closed that gap under our stricter rule that no spoken word may change. A 2B trained the same way came close on summaries alone.">
+<!-- meta:start -->
+<link rel="canonical" href="https://albertlieyingadrian.github.io/steerlab/experiments/sota-meeting-notes/report/">
+<meta property="og:site_name" content="steerlab">
+<meta property="og:type" content="article">
+<meta property="og:title" content="SOTA models, Ep 1: an on-device transcript summariser">
+<meta property="og:description" content="We rebuilt a released on-device 4B meeting-notes model from its public card for $3.45 of GPU time. Our 700-example copy cleared our pre-registered bar on meeting summaries (two judges: 71% and 85% win-or-tie, more wins than losses for both) but not on transcript cleanup, and no rung of a seven-step ladder, up to 5,858 examples plus RL and preference tuning, closed that gap under our stricter rule that no spoken word may change. A 2B trained the same way came close on summaries alone.">
+<meta property="og:url" content="https://albertlieyingadrian.github.io/steerlab/experiments/sota-meeting-notes/report/">
+<meta property="og:image" content="https://albertlieyingadrian.github.io/steerlab/experiments/sota-meeting-notes/report/figures/og.jpg">
+<meta property="og:image:width" content="1200">
+<meta property="og:image:height" content="630">
+<meta property="og:image:alt" content="Two scatter panels of win-or-tie against a released on-device 4B meeting-notes model for each ladder rung, with build costs under each label: on summaries every rung sits above a dashed 60% bar for both judges; on transcript cleanup every rung sits below it.">
+<meta name="twitter:card" content="summary_large_image">
+<meta name="twitter:title" content="SOTA models, Ep 1: an on-device transcript summariser">
+<meta name="twitter:description" content="We rebuilt a released on-device 4B meeting-notes model from its public card for $3.45 of GPU time. Our 700-example copy cleared our pre-registered bar on meeting summaries (two judges: 71% and 85% win-or-tie, more wins than losses for both) but not on transcript cleanup, and no rung of a seven-step ladder, up to 5,858 examples plus RL and preference tuning, closed that gap under our stricter rule that no spoken word may change. A 2B trained the same way came close on summaries alone.">
+<meta name="twitter:image" content="https://albertlieyingadrian.github.io/steerlab/experiments/sota-meeting-notes/report/figures/og.jpg">
+<meta property="article:published_time" content="2026-11-29">
+<meta property="article:modified_time" content="2026-11-29">
+<meta property="article:author" content="Albert Lie">
+<script type="application/ld+json">
+{
+ "@context": "https://schema.org",
+ "@type": "ScholarlyArticle",
+ "headline": "SOTA models, Ep 1: an on-device transcript summariser",
+ "description": "We rebuilt a released on-device 4B meeting-notes model from its public card for $3.45 of GPU time. Our 700-example copy cleared our pre-registered bar on meeting summaries (two judges: 71% and 85% win-or-tie, more wins than losses for both) but not on transcript cleanup, and no rung of a seven-step ladder, up to 5,858 examples plus RL and preference tuning, closed that gap under our stricter rule that no spoken word may change. A 2B trained the same way came close on summaries alone.",
+ "abstract": "SOTA models series, Episode 1 (pre-registered). Rebuilds a released on-device meeting-notes family (Apache-2.0) from its public model cards: a Qwen3.5-4B LoRA fine-tune that cleans speech-recognition transcripts and writes JSON notes, its 35B-A3B sibling, a converted 2B decision model (described only) and a DINOv2-S slide detector. Data: 10,201 examples written by Qwen3.5-122B-A10B from QMSum and MeetingBank train splits and kept by automatic checks (JSON, real timestamps, ISO due dates, no diarization labels, language, empty decisions on zero-decision meetings, a word-for-word cleanup guard); 20.5% of cleanup lines repaired from the human transcript. Held-out suite: 75 summaries and 40 cleanup chunks in four languages; two open judges (gpt-oss-120b, GLM-4.5-Air), both orders. 700-example rebuild ($3.45): summaries 71%/85% win-or-tie vs the released 4B, cleanup 57%/35%. Ladder (each rung retrained): 2,000 examples 76%/89% / 35%/30%; 4,970 75%/87%; calendar tool 75%/79%; owner data 69%/80%; GRPO 76%/80% / 45%/45%; DPO toward Qwen3.5-397B 69%/72% / 52%/38%. No rung clears the pre-registered bar (60% on both tasks), because the released model's deeper cleanup (dropping 'you know', fixing grammar and misheard words) wins with the judges though our guard forbids it; under the plan's letter, which shows guard failures as raw text, even the 700-example rebuild passes. Ablation at 700: LoRA layouts within a few points; IFEval base 82, LoRA r32 84, rsLoRA r128 75, full fine-tune 60, released 72. Smaller: 2B 55%/59% / 12%/25%, 0.8B 33%/28% / 32%/25%. 35B rebuild vs released 35B 68%/49% / 48%/20%, zero-decision traps 10/10 vs 4/10. Claim support: released model highest. Slide box: synthetic AUROC 1.00, real screenshots 0.73. Modal $215.74 billed.",
+ "url": "https://albertlieyingadrian.github.io/steerlab/experiments/sota-meeting-notes/report/",
+ "mainEntityOfPage": "https://albertlieyingadrian.github.io/steerlab/experiments/sota-meeting-notes/report/",
+ "image": "https://albertlieyingadrian.github.io/steerlab/experiments/sota-meeting-notes/report/figures/og.jpg",
+ "author": {
+  "@type": "Person",
+  "name": "Albert Lie",
+  "url": "https://github.com/albertlieyingadrian",
+  "sameAs": [
+   "https://github.com/albertlieyingadrian",
+   "https://www.linkedin.com/in/leeyingde/",
+   "https://x.com/adrianlieal",
+   "https://albertleeadrian.super.site/"
+  ]
+ },
+ "publisher": {
+  "@type": "Person",
+  "name": "Albert Lie",
+  "url": "https://github.com/albertlieyingadrian",
+  "sameAs": [
+   "https://github.com/albertlieyingadrian",
+   "https://www.linkedin.com/in/leeyingde/",
+   "https://x.com/adrianlieal",
+   "https://albertleeadrian.super.site/"
+  ]
+ },
+ "datePublished": "2026-11-29",
+ "dateModified": "2026-11-29",
+ "inLanguage": "en",
+ "isAccessibleForFree": true,
+ "keywords": "meeting notes, meeting summarisation, transcript cleanup, on-device models, llama.cpp, GGUF, Qwen3.5-4B, Qwen3.6-35B-A3B, LoRA, rsLoRA, full fine-tuning, GRPO, DPO, distillation, QMSum, MeetingBank, AMI, ICSI, LLM judge, replication, pre-registration, steerlab",
+ "isPartOf": {
+  "@type": "CollectionPage",
+  "name": "steerlab research",
+  "url": "https://albertlieyingadrian.github.io/steerlab/experiments/"
+ },
+ "citation": [
+  {
+   "@type": "CreativeWork",
+   "url": "https://arxiv.org/abs/2104.05938"
+  },
+  {
+   "@type": "CreativeWork",
+   "url": "https://arxiv.org/abs/2305.17529"
+  },
+  {
+   "@type": "CreativeWork",
+   "url": "https://groups.inf.ed.ac.uk/ami/corpus/"
+  },
+  {
+   "@type": "CreativeWork",
+   "url": "https://groups.inf.ed.ac.uk/ami/icsi/"
+  },
+  {
+   "@type": "CreativeWork",
+   "url": "https://thinkingmachines.ai/blog/lora/"
+  },
+  {
+   "@type": "CreativeWork",
+   "url": "https://arxiv.org/abs/2312.03732"
+  },
+  {
+   "@type": "CreativeWork",
+   "url": "https://arxiv.org/abs/2402.03300"
+  },
+  {
+   "@type": "CreativeWork",
+   "url": "https://arxiv.org/abs/2305.18290"
+  },
+  {
+   "@type": "CreativeWork",
+   "url": "https://arxiv.org/abs/2311.07911"
+  },
+  {
+   "@type": "CreativeWork",
+   "url": "https://arxiv.org/abs/2309.16588"
+  }
+ ],
+ "isBasedOn": {
+  "@type": "SoftwareSourceCode",
+  "name": "steerlab",
+  "codeRepository": "https://github.com/albertlieyingadrian/steerlab"
+ }
+}
+</script>
+<!-- meta:end -->
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Bricolage+Grotesque:opsz,wght@12..96,650;12..96,700&family=JetBrains+Mono:wght@400;500&family=Source+Serif+4:ital,opsz,wght@0,8..60,400;0,8..60,600;1,8..60,400&display=swap">
+<link rel="stylesheet" href="../../shared/report.css?v=60">
+<style>
+.table-wrap td b { font-weight: 600; }
+.ex { font-family: var(--font-mono); font-size: 0.78rem; line-height: 1.5; border: 1px solid var(--rule); border-radius: 6px; padding: 0.6rem 0.8rem; white-space: pre-wrap; overflow-x: auto; }
+</style>
+<script>try{if(localStorage.getItem("steerlab-theme")==="dark")document.documentElement.dataset.theme="dark"}catch(e){}</script>
+</head>
+<body>
+<div class="page">
+<nav class="toc" aria-label="Contents">
+  <p class="label">Contents</p>
+  <ol></ol>
+</nav>
+<article>
+  <p class="eyebrow"><a href="../../">← Research</a><span class="sep">·</span>Experiments<span class="sep">·</span><time datetime="2026-11-29">Nov 29, 2026</time></p>
+  <h1>SOTA models, Ep 1: an on-device transcript summariser</h1>
+  <p class="dek ruled">We rebuilt a released on-device 4B meeting-notes model from its public card for $3.45 of GPU time. Our 700-example copy cleared our pre-registered bar on meeting summaries (two judges: 71% and 85% win-or-tie, more wins than losses for both) but not on transcript cleanup, and no rung of a seven-step ladder, up to 5,858 examples plus RL and preference tuning, closed that gap under our stricter rule that no spoken word may change. A 2B trained the same way came close on summaries alone.</p>
+  <figure class="hero whole">
+    <img src="figures/hero.jpg" alt="Two scatter panels of win-or-tie against the released 4B for each ladder rung from R1 to DPO. On summaries (left) every rung sits well above the dashed 60% bar for both judges; on transcript cleanup (right) every rung sits below it." width="1636" height="701">
+    <figcaption>Cover, drawn from <code>results/summary.json</code> by <code>make_figures.py</code>. Each point is one rung of the ladder (Table 4) against the released 4B on the held-out suite: the share of comparisons it won or tied, for two judges (filled and open marks), on meeting summaries (left, 75 meetings) and transcript cleanup (right, 40 chunks). The dashed line is the pre-registered 60% bar; the grey line is 50%.</figcaption>
+  </figure>
+  <dl class="meta">
+    <div><dt>Author</dt><dd>Albert Lie · <a href="https://github.com/albertlieyingadrian" rel="author">GitHub</a> · <a href="https://www.linkedin.com/in/leeyingde/" rel="author me">LinkedIn</a></dd></div>
+    <div><dt>Series</dt><dd>SOTA models, Episode 1: rebuild a released model from its public description, then try to beat it and shrink it</dd></div>
+    <div><dt>What was rebuilt</dt><dd>A released on-device meeting-notes family (Apache-2.0): a 4B fine-tune of Qwen3.5-4B and a 35B-A3B fine-tune of Qwen3.6-35B-A3B that polish transcripts and write JSON meeting notes on a laptop through llama.cpp, a converted 2B decision model, and a small slide detector. Text to text only: a transcript goes in, a cleaned transcript or notes come out</dd></div>
+    <div><dt>Models</dt><dd>Students Qwen3.5-4B, -2B, -0.8B and Qwen3.6-35B-A3B. Teachers Qwen3.5-122B-A10B and Qwen3.5-397B-A17B (FP8). Judges gpt-oss-120b and GLM-4.5-Air. All open, served with vLLM or llama.cpp on Modal</dd></div>
+    <div><dt>Data</dt><dd>Train splits of <a href="https://github.com/Yale-LILY/QMSum">QMSum</a> (AMI, ICSI and committee hearings) and <a href="https://huggingface.co/datasets/huuuyeah/meetingbank">MeetingBank</a>; the held-out suite from their validation splits; public benchmarks from their test splits with the <a href="https://groups.inf.ed.ac.uk/ami/corpus/">AMI</a> and <a href="https://groups.inf.ed.ac.uk/ami/icsi/">ICSI</a> manual abstracts</dd></div>
+    <div><dt>Code</dt><dd><a href="../">experiments/sota-meeting-notes/</a>: the data builder, the checks, every trainer, the llama.cpp evaluator, the judges, the slide detector</dd></div>
+    <div><dt>Results</dt><dd><a href="../results/summary.json">results/summary.json</a> (every number below), <code>results/card/</code>, <a href="../results/modal_billing.json">results/modal_billing.json</a></dd></div>
+    <div><dt>Effort</dt><dd>Two days, 2026-11-28 and 29. Modal: <strong>$215.74</strong> billed in all, about 40 GPU-hours (teacher data, every training run, every evaluation and both judges); speed and memory measured on an M5 Max laptop</dd></div>
+  </dl>
+  <details class="key fold" open>
+    <summary>Summary: the short answer and the key results</summary>
+    <section class="key answer" aria-labelledby="in-short">
+    <p class="summary-label" id="in-short">In short</p>
+    <p><strong>Can a released on-device 4B meeting-notes model be rebuilt, beaten and shrunk from its public card alone?</strong> Rebuilt, yes, and cheaply: 700 examples written by an open teacher and filtered by automatic checks, LoRA for 3 epochs ($3.45, 0.6 GPU-hours) gave a 4B whose meeting notes two open judges preferred or tied with the released model's on 71% and 85% of 75 held-out meetings. Beaten, only on summaries, and narrowly for one judge: on transcript cleanup the judges preferred the released model, which removes more ("you know", grammar slips, misheard words) than our rule that no spoken word may change allows. Every rung of the ladder, including 4,970 examples, a date tool, GRPO on the checks and DPO toward a 397B teacher, stayed under the pre-registered 60% bar on cleanup, so <strong>no rung beat it</strong> as registered, and more data did not help summaries either (best: a1 2k, 83%). Shrunk, not yet: a 2B trained the same way won or tied 55% and 59% of summaries and lost cleanup, and the 0.8B lost both. And preference is not the whole story: by claim checks, the released model's statements were supported more often than ours (0.91 against 0.86).</p>
+    </section>
+    <section aria-labelledby="key-results">
+    <p class="summary-label" id="key-results">Key results</p>
+    <div class="table-wrap">
+      <table>
+        <thead><tr><th>What we tested</th><th>Result</th><th>Compared with</th></tr></thead>
+        <tbody>
+          <tr class="hl"><td>Does a 700-example rebuild match the released 4B?</td><td><strong>On summaries it clears the bar:</strong> win-or-tie 71% and 85% (wins/ties/losses 24/29/22 and 33/31/11); wins minus losses +0.03 [-0.15, +0.20] for gpt-oss and +0.29 [+0.13, +0.45] for GLM; structural errors other than timestamps 0 against 4; $3.45 to build</td><td>The released 4B, 75 held-out meetings, two judges, both orders</td></tr>
+          <tr><td>…and on transcript cleanup?</td><td><strong>No:</strong> win-or-tie 57% and 35%; the released model cleans deeper, with word changes our guard forbids, and fails that guard on 40 of 40 chunks</td><td>40 held-out chunks</td></tr>
+          <tr><td>What does it take to beat it?</td><td><strong>Nothing we tried, as registered:</strong> every rung clears 60% on summaries, none on cleanup (best 57%). Under the letter of the plan, where a chunk that fails the guard is judged as raw text, even R1 clears the bar, because the released model fails our guard everywhere</td><td>Table 4</td></tr>
+          <tr><td>Do more data, RL or a stronger teacher help?</td><td>Summaries: 700 78%, 2,000 83%, 4,970 81%, + dates 77%, + owners 75%, + GRPO 78%, + DPO 71% (means of two judges). The checks do improve: due dates 12/20 to 19/20, owners 25/30 to 29/30</td><td>Each rung against the released 4B</td></tr>
+          <tr><td>Does the adapter matter?</td><td>Barely for quality (M1 attn-only 75%, M2 LoRA 10x lr 79%, M3 rsLoRA r128 72%, M4 full FT 73%); a lot for general skills: IFEval 82 for the base model, 84 for LoRA r32, 75 for rsLoRA r128, <strong>60 for a full fine-tune</strong></td><td>100 IFEval prompts</td></tr>
+          <tr><td>How small?</td><td>2B: summaries 55% and 59%, cleanup 12% and 25%; 0.8B: summaries 33% and 28%, cleanup 32% and 25%. The same 2B trained on rung e's larger set reached 71% and 69% on summaries. On a Mac a Q4_K_M 2B takes 2.0 GB and decodes 234 tokens/s, against 6.1 GB and 98 for the released Q8_0 4B</td><td>Same recipe, same judges</td></tr>
+          <tr><td>Are the right things captured?</td><td>Claims supported: released 0.91, base 0.89, R1 0.86, a1 2k 0.88. AMI action items, precision / recall: released 0.33 / 0.50, R1 0.47 / 0.61</td><td>Judge-checked claims; AMI manual abstracts</td></tr>
+          <tr><td>Public benchmarks</td><td>ROUGE-1 on QMSum: base 31.1, released 26.0, R1 27.6. The untouched base model scores highest, so no model here is the best of its size by ROUGE</td><td>QMSum, MeetingBank, AMI, ICSI test sets</td></tr>
+          <tr><td>The 35B tier</td><td>Our 35B rebuild against the released 35B: summaries 68% and 49%, cleanup 48% and 20%; it fixes the released 35B's admitted zero-decision failure (10/10 against 4/10)</td><td>The released 35B, same suite</td></tr>
+          <tr><td>Can the judges be trusted?</td><td>Both passed known-answer checks (summaries: gpt-oss 80%, GLM 87%; cleanup 100% and 95%), but agree on only 52% of single verdicts</td><td>50 known pairs; 2,760 shared verdicts</td></tr>
+        </tbody>
+      </table>
+    </div>
+    </section>
+  </details>
+
+  <h2 id="introduction"><span class="num">01</span>Introduction</h2>
+  <p>Give a 4B model an hour-long design meeting, typed out by a speech recogniser, and ask it for the decisions and who does what by when. The untouched model writes plausible notes, calls people "Speaker 2", answers in English when the meeting was in Malay, and puts "by Friday" on the wrong Friday. A released on-device fine-tune fixes most of that with 658 examples. We wanted to know how much of that fix a stranger can rebuild from the model card alone, and what it would take to do better.</p>
+  <p><strong>What is known.</strong> A released family of on-device meeting-notes models (Apache-2.0) publishes unusually detailed model cards. The 4B one says it was made by LoRA fine-tuning Qwen3.5-4B (rank 32, alpha 32, 3 epochs, thinking off) on <strong>658 verified examples</strong> written by open-weight teachers in four languages, merged, and converted to a Q8_0 GGUF for llama.cpp. At run time the app splits transcripts into 1,200-token chunks with two read-only context lines, locks the structure of long turns with a GBNF grammar, and retries with a new seed when a chunk fails its checks. Against the untouched base model, the card reports structural errors falling from 126 to 0 across 75 meetings, bare speaker labels from 121 to 0, language leaks from 5 to 0, and a blind pairwise judge preferring it 75% of the time. The 35B card adds a second recipe (1,516 examples, 2 epochs, adapters on attention, the GatedDeltaNet layers and the shared expert, never the routed experts).</p>
+  <p><strong>What is missing.</strong> The training data and prompts are private, and every number on the cards comes from the app's own pipeline and a closed judge. So three things are not known. Is the recipe enough to rebuild the model, or is the private data doing the work? What would it take to beat it: more data, a reward, or a stronger teacher? And how small can the model get before it stops being good enough? The cards also never check whether the <em>right</em> decisions and action items were captured: they count format errors and ask a judge which notes it prefers.</p>
+  <p class="question-callout">With only the public model card, can we rebuild the released 4B, beat it, and match it with a smaller model, and what does each step cost?</p>
+  <p><strong>What this note does.</strong> It rebuilds the training set from public meeting corpora with an open teacher, retrains at matched scale, climbs a pre-registered ladder of one-lever improvements, and repeats the best recipe at 2B and 0.8B, scoring everything on one held-out suite with the same llama.cpp build. Its contributions:</p>
+  <ol>
+    <li>A matched-scale rebuild from the card: 700 open-teacher examples and $3.45 of training give a 4B that wins or ties 71% and 85% of summaries against the released model and loses its transcript cleanup.</li>
+    <li>A pre-registered ladder priced rung by rung (examples, GPU-hours, dollars): data up to 4,970 examples, a date tool, dense-owner data, GRPO on the checks and DPO toward a 397B teacher. None beats the released model as registered, and the reason is one measurable disagreement about what cleanup may change.</li>
+    <li>An adapter ablation at matched data: the LoRA layout and rate barely move quality, while a full fine-tune drops IFEval from 82 to 60 and rsLoRA at rank 128 to 75.</li>
+    <li>The checks the cards skip: decision and action precision and recall against human abstracts, and claim-level support, which ranks the released model above every rebuild even where the judges prefer the rebuild.</li>
+    <li>A reusable rebuild of the card's evaluation: 75 held-out summary items with trap answers (relative due dates, named owners, zero-decision meetings), 40 noisy and 20 clean polish chunks in four languages, contract tests, and judges checked on known answers first.</li>
+  </ol>
+  <p>Success, fixed in a plan written before any model was scored: (1) a rung <strong>beats</strong> the released 4B when two judges each give it at least 60% win-or-tie on both summaries and polish, with more wins than losses on both, and it makes no more structural errors, bare speaker labels or language leaks; (2) every pairwise number is read in both A/B and B/A orders; (3) the judges first pass a known-answer check; (4) the cheapest rung that beats it is the headline, or the note says plainly that none did.</p>
+
+  <h2 id="setup"><span class="num">02</span>Setup</h2>
+  <h3 id="family" data-short="The released family">2.1 What was released, and what we rebuilt</h3>
+  <ul>
+    <li><strong>4B</strong> (Qwen3.5-4B fine-tune, Q8_0): transcript polish, JSON summaries, spoken briefings. Rebuilt in Phase 1, then the target of Phases 2 and 3.</li>
+    <li><strong>35B-A3B</strong> (Qwen3.6-35B-A3B fine-tune, a mixed IQ4_NL/IQ3_S quantisation): the same tasks for 32 GB laptops. Rebuilt once with its card's recipe (Section 4.7).</li>
+    <li><strong>Decider</strong>: a GGUF conversion of an existing open 2B decision model, which picks between options with a pointer head over hidden states (for example, whether a heard word is an ordinary word or a name in the user's dictionary). Its card says plainly that nothing was retrained: a LoRA merge, a GGUF conversion and three metadata files. There is nothing to replicate by training, so we only describe it.</li>
+    <li><strong>Slide box</strong>: a frozen DINOv2-S/14-with-registers backbone and a head of about 1M parameters that predicts whether a meeting window shows a slide and the slide's four edges, trained on 44,000 windows drawn in headless Chromium, where the box labels come free from the page layout. Rebuilt at a fifth of the scale (Section 4.8).</li>
+  </ul>
+
+  <h3 id="tasks" data-short="Tasks">2.2 The two tasks</h3>
+  <p><strong>Polish</strong> turns speech-recognition text back into readable lines without changing what anyone said. The model sees two already-clean context lines and a chunk of about 1,200 tokens of lines like these:</p>
+  <div class="ex">[00:03:43] Project Manager: don't feel like you're in a rush anyway
+[00:04:15] Industrial Designer: yeah um well anyway i do</div>
+  <p>It must return every line with the same timestamp and speaker, punctuation and capitals restored, and filler sounds, stutters and cut-off fragments removed. Nothing else may change: a <strong>guard</strong> compares the words and rejects the chunk if any other word was added, dropped or changed (filler-only lines may be dropped). A rejected chunk is pasted as heard, as the app does.</p>
+  <p><strong>Summary</strong> turns a whole meeting (up to about 30,000 tokens) into one JSON object: a bottom line, key points, decisions with the timestamp where they were made, and action items with an owner, a due date (relative dates such as "by Friday" resolved to <code>YYYY-MM-DD</code> against the meeting date) and a timestamp. Owners must be names or roles, never a diarization label like "Speaker 2"; a meeting with no decisions must give an empty list; the notes must be in the transcript's language.</p>
+
+  <h3 id="data" data-short="Data">2.3 The data we built</h3>
+  <p>The released training set is private, so we rebuilt one. A <strong>teacher</strong> (Qwen3.5-122B-A10B, FP8, thinking off) wrote every target from public meetings. Automatic checks then kept only targets that pass the same rules the students are judged by:</p>
+  <ul>
+    <li><strong>Sources (train splits only):</strong> QMSum's 162 training meetings (97 AMI design meetings, 41 ICSI research meetings, 24 parliamentary committee hearings) and 4,029 MeetingBank council segments. Speech-recognition-like input came from lowercasing and stripping punctuation from the human transcripts, which keep their real fillers and stutters.</li>
+    <li><strong>Languages:</strong> the teacher translated clean English lines and meeting windows into Malay, Indonesian and Simplified Chinese; noisy inputs were then made by stripping punctuation and inserting fillers and stutters, so the clean translation is the target by construction.</li>
+    <li><strong>Traps:</strong> relative due dates (an assignment such as "I'll send the cost estimate by Thursday" inserted into a real meeting, with the answer computed), dense owners (three assignments to different people, two of them addressed by name or role and confirmed), zero-decision meetings (short meetings the teacher wrote to end without deciding anything), already-clean chunks (target = input), and whole hearings of up to 9,000 words.</li>
+    <li><strong>Checks:</strong> the JSON parses and matches the schema; every timestamp exists; due dates are ISO dates and, on traps, the right ones; owners on traps are right; no bare speaker labels; the right language; an empty decision list on zero-decision meetings; and, for polish, the guard.</li>
+  </ul>
+  <p>The checks bit hard (Table 1). The teacher itself resolved 21% of relative due dates wrongly (187 of 900 trap meetings), named the wrong owner in 19% (167 of 900), and listed a decision in 24% of meetings where nothing was decided (68 of 280), the same failure the released 35B card admits. Under the strict guard only <strong>239 of 3,001</strong> English polish chunks passed whole: a chunk has 50 or more lines and the teacher rewrites about one line in ten ("it's own" to "its own", "mm kay" to "Okay", finishing a cut-off word). Rather than shrink the chunks, each failing line was replaced by the human transcript's own line with fillers and repeats removed by rule, which passes the guard by construction; 20.5% of polish lines came from the human transcript this way (plan amendment A6).</p>
+  <div class="table-wrap">
+    <table>
+      <caption>Table 1. Teacher outputs kept by the automatic checks, and the reasons for rejection. English polish counts chunks that passed whole; 2,717 more were kept after line repair, 45 could not be repaired. 10,201 verified examples in all (polish includes already-clean copies). The training sets nest: 700 ⊂ 2,000 ⊂ 4,970, then +450 date traps (rung d) and +438 owner traps (rung e).</caption>
+      <thead><tr><th>Kind</th><th class="num">Kept / written</th><th>Rejected for</th></tr></thead>
+      <tbody>
+        <tr><td>English polish chunks (whole pass; the rest repaired)</td><td class="num">239 / 3,001</td><td>word not in source 1506, dropped a real word 1160, not transcript lines 39, line 00 34, line 01 23</td></tr>
+        <tr><td>Translated polish chunks</td><td class="num">587 / 700</td><td>noise round trip 100, translation 12</td></tr>
+        <tr><td>Council segments</td><td class="num">1,370 / 1,500</td><td>action_ts 55, bare label 53, decision_ts 19, parse 2, action_due 1</td></tr>
+        <tr><td>Meeting windows</td><td class="num">409 / 648</td><td>action_ts 110, bare label 84, decision_ts 44, parse 1</td></tr>
+        <tr><td>Whole meetings</td><td class="num">62 / 111</td><td>action_ts 19, decision_ts 16, bare label 14</td></tr>
+        <tr><td>Relative due-date traps</td><td class="num">610 / 900</td><td>due date 187, action_ts 72, decision_ts 30, parse 1</td></tr>
+        <tr><td>Dense-owner traps</td><td class="num">588 / 900</td><td>owner 167, decision_ts 72, action_ts 72, parse 1</td></tr>
+        <tr><td>Zero-decision meetings</td><td class="num">209 / 280</td><td>zero_decision_trap 68, action_ts 3</td></tr>
+        <tr><td>Synthetic meetings with decisions</td><td class="num">70 / 70</td><td>–</td></tr>
+        <tr><td>Translated meetings</td><td class="num">384 / 484</td><td>language 38, action_ts 35, decision_ts 16, bare label 7, parse 4</td></tr>
+      </tbody>
+    </table>
+  </div>
+
+  <h3 id="arms" data-short="Arms and ladder">2.4 Arms, the ladder, and the measures</h3>
+  <p>Every 4B arm is merged, converted to Q8_0 GGUF exactly as the released model was, and served by the same llama.cpp build (b12826) with our prompt, greedy decoding, thinking closed and a 64k context, in two modes: <strong>plain</strong> (one try) and <strong>guarded</strong> (a JSON-schema grammar for summaries, a grammar that locks every turn of 40 or more characters for polish, and up to two retries with a new seed when the checks fail). Headline numbers are guarded.</p>
+  <ul>
+    <li><strong>Phase 1, the replication (R1):</strong> 700 verified examples, LoRA rank 32, alpha 32 on every linear layer of the text model, learning rate 1e-4 with a cosine schedule, 3 epochs, loss on the answer only, thinking off. The 4B card does not give the target layers or the learning rate; we used the 35B card's.</li>
+    <li><strong>Method ablation</strong> on the same 700 rows: LoRA on attention and GatedDeltaNet projections only; LoRA on every layer at 2e-4, about ten times a full fine-tune's rate, as <a href="https://thinkingmachines.ai/blog/lora/">LoRA Without Regret</a> recommends; <a href="https://arxiv.org/abs/2312.03732">rsLoRA</a> at rank 128; and a full fine-tune at 1e-5.</li>
+    <li><strong>Phase 2, the ladder</strong>, one lever per rung, each keeping the ones before: a1 2,000 examples; a2 4,970; d a date fix (a 21-day calendar in the prompt, "Wed 2026-10-14, Thu 2026-10-15, …", plus 450 extra date traps); e 438 extra dense-owner meetings; b <a href="https://arxiv.org/abs/2402.03300">GRPO</a> for 60 steps with a reward made only of the automatic checks (polish: the guard, then similarity to the verified target; summaries: structure, numbers that appear in the transcript, trap answers); c <a href="https://arxiv.org/abs/2305.18290">DPO</a> on 768 pairs in which a stronger open teacher (Qwen3.5-397B-A17B) wrote the preferred answer and rung b the other.</li>
+    <li><strong>Phase 3:</strong> the best rung's recipe at Qwen3.5-2B and -0.8B, with an open-source notes app's 1.7B and 0.6B fine-tunes as extra released baselines.</li>
+  </ul>
+  <p><strong>Measures</strong> on the held-out suite (75 summaries, 40 noisy and 20 clean polish chunks, from validation meetings never trained on): the card's counts (Table 3); <strong>contract tests</strong> in the style of an open-source notes app's template tests (MIT): exact match on clean chunks, no diarization labels, code fences or refusals, the right field values on traps, the four sections present, at most 450 words; and a <strong>blind pairwise judge</strong>. Each pair is shown twice with the order swapped. A <strong>win</strong> is both orders preferring our arm, or one preferring it and one tie; a loss is the mirror; anything else is a tie. <strong>Win-or-tie</strong> is the share of items that are not losses. On polish the judge sees each model's own guarded output, because our guard is stricter than the released app's and the released 4B fails it on every chunk (amendment A7; the pre-registered view, where a failed chunk is shown as raw text, is in Section 4.2). The reference checks the cards leave out are in Table 7, the public benchmarks in Table 8, and 100 IFEval prompts check that general instruction following survives.</p>
+
+  <h3 id="judges" data-short="Judges">2.5 The judges, checked first</h3>
+  <p>Two open judges from families other than the teacher's and the students': gpt-oss-120b and GLM-4.5-Air. Before either saw a model's output, each judged known pairs: a verified teacher summary against the same summary with two injected faults (an invented decision, a wrong owner or a dropped key point), and a verified cleanup against the same text with three words swapped. Both cleared the pre-registered 80% bar, gpt-oss only just on summaries (Table 2).</p>
+  <!-- T:calib -->
+  <div class="table-wrap">
+    <table>
+      <caption>Table 2. The judges on known answers, before any model was judged: 30 summary pairs (a verified teacher summary against the same summary with two injected faults) and 20 polish pairs (a verified cleanup against the same text with three words swapped), both orders. Cells: the clean side wins / ties / loses, then the share it won. The pre-registered bar was 80%.</caption>
+      <thead><tr><th>Judge</th><th class="num">Summaries (30)</th><th class="num">Polish (20)</th></tr></thead>
+      <tbody>
+        <tr><td>gpt-oss-120b (reasoning low)</td><td class="num">24/3/3 <b>80%</b></td><td class="num">20/0/0 <b>100%</b></td></tr>
+        <tr><td>GLM-4.5-Air-FP8 (thinking off)</td><td class="num">26/4/0 <b>87%</b></td><td class="num">19/1/0 <b>95%</b></td></tr>
+      </tbody>
+    </table>
+  </div>
+  <!-- /T:calib -->
+
+  <h2 id="method" data-short="How it was run"><span class="num">03</span>How the study was run</h2>
+  <ol>
+    <li><strong>Write the plan</strong>: question, arms, the ladder's order, measures, the beat criterion and ten predictions (five more for Phase 3), before any model was scored.</li>
+    <li><strong>Build the meetings</strong>: 232 QMSum meetings and 5,378 MeetingBank segments, with timestamps from speaking time.</li>
+    <li><strong>Teacher smoke test</strong> (54 jobs), which changed the translation format and the polish teacher prompt before the full pass.</li>
+    <li><strong>Teacher passes</strong>: 8,649 jobs (9.1M output tokens, 56 minutes on two H200s), then 834 summaries of translated and synthetic meetings; 10,201 verified examples.</li>
+    <li><strong>Freeze the held-out suite</strong> in git before any arm was scored.</li>
+    <li><strong>Check the judges</strong> on 50 known pairs.</li>
+    <li><strong>Train</strong> R1, the four ablation arms, the four data rungs, the 35B and the small models (one B200 each), then GRPO (60 steps) and DPO (one epoch).</li>
+    <li><strong>Evaluate</strong> every arm, the base and the released models on the held-out suite (both modes), the public benchmarks and IFEval, through one llama.cpp build.</li>
+    <li><strong>Judge</strong> every arm against the released 4B (the 35B against the released 35B), both orders, two judges; then the reference checks.</li>
+  </ol>
+  <div class="table-wrap">
+    <table>
+      <caption>Table 10. What was fixed before any model was scored, and what changed after reading outputs (each a dated plan amendment).</caption>
+      <thead><tr><th>Fixed before any arm was scored</th><th>Changed after reading outputs</th></tr></thead>
+      <tbody>
+        <tr><td>Tasks, schema, prompts, the guard, the held-out suite and its trap answers, arms and the ladder's order, the beat criterion, the predictions</td><td>A1: a synthetic-meetings benchmark with ground truth (OSynth) is gated behind an access agreement we did not accept, so it was dropped</td></tr>
+        <tr><td>The judges and their 80% known-answer bar</td><td>A2: contract tests added; A4: reference-based checks added for every arm (both before any arm was scored)</td></tr>
+        <tr><td>Decoding: llama.cpp, greedy, repetition penalty 1.0, thinking off, plain and guarded</td><td>A5: training moved from an H100 without the fla kernels (850 tokens/s) to a B200 with them, checked to give the same first-step loss (0.2888 against 0.2894)</td></tr>
+        <tr><td>The 700 / 2,000 / 5,000 nesting of the training sets</td><td>A6: failing polish lines repaired from the human transcript (20.5% of lines); A7: the polish judge sees each model's own output; A8: the Phase 3 recipe chosen by the pre-registered fallback rule</td></tr>
+      </tbody>
+    </table>
+  </div>
+  <p>Conditions: training on one B200 (the 35B too), batches of 16 sequences of up to 16,384 tokens; evaluation on one H100 per model with 8 parallel slots; judges at temperature 0 (gpt-oss with low reasoning effort, GLM with thinking off). Judges see transcripts of up to 22,000 words; longer ones lose their middle.</p>
+
+  <h2 id="results"><span class="num">04</span>Results</h2>
+  <h3 id="replication" data-short="Replication">4.1 A 700-example rebuild beats the released 4B on summaries and loses on cleanup</h3>
+  <p>Trained on 700 verified examples for $3.45, R1 won or tied 71% and 85% of the 75 held-out meetings against the released 4B (wins/ties/losses 24/29/22 for gpt-oss and 33/31/11 for GLM). The paired bootstrap interval of wins minus losses (as a share of items) is +0.03 [-0.15, +0.20] for gpt-oss and +0.29 [+0.13, +0.45] for GLM, so only GLM's lead is clear of zero: a high win-or-tie share partly reflects ties. Against its own base model R1 won or tied 87% and 96%. The base model alone, with the same prompt and guard, already won or tied 55% and 51% against the released model: a good prompt and a grammar do part of what fine-tuning does.</p><p>On the card's own counts (Table 3), fine-tuning fixed what the card says it fixes. Language leaks went from 15 (every translated meeting answered in English) to 0; zero-decision meetings from 9/10 to 10/10; polish chunks failing the guard from 34/40 to 12/40. The released model scored 147 structural errors, but 143 of them are timestamps that do not appear in the transcript: it was trained on its own reference scheme, not ours, so this count is unfair to it and we read the column without timestamps (4 for it, 0 for R1). It also failed our polish guard on all 40 chunks.</p><p>On cleanup the judges preferred the released model: R1 won or tied 57% and 35%. In the verdicts it lost, the judges' reasons are about depth: the released model drops "you know", fixes "so much moving parts" to "so many", and rewrites misheard words ("ID" to "idea", "wi" to "Wi-Fi"). Our guard forbids all of those, because a cleaner that changes words puts words in someone's mouth; the judges, given the same rule in their instructions, still rewarded them.</p>
+  <!-- T:card -->
+  <div class="table-wrap">
+    <table>
+      <caption>Table 3. The card's own measures, rebuilt on our held-out suite (75 summaries, 40 noisy and 20 clean polish chunks). Plain is one greedy try; guarded adds the grammar and up to two retries. Structural errors are counted per error (one summary can have several); the next column leaves out the timestamp check. Dates: relative due dates resolved correctly (20 traps); owners: named assignees (30 traps); zero-dec: an empty decision list on the 10 zero-decision meetings; polish refusals: noisy chunks that fail the guard; clean edits: already-clean chunks the model changed; contracts: items passing every contract test (Section 2.4).</caption>
+      <thead><tr><th>Model</th><th class="num">Struct. errors plain / guarded</th><th class="num">w/o timestamps</th><th class="num">Bare labels</th><th class="num">Lang. leaks</th><th class="num">Dates</th><th class="num">Owners</th><th class="num">Zero-dec</th><th class="num">Polish refusals plain / guarded</th><th class="num">Clean edits</th><th class="num">Contracts</th></tr></thead>
+      <tbody>
+        <tr><td>base 4B</td><td class="num">99 / 43</td><td class="num">1</td><td class="num">16</td><td class="num">15</td><td class="num">6/20</td><td class="num">24/30</td><td class="num">9/10</td><td class="num">35 / 34</td><td class="num">5/20</td><td class="num">110/135</td></tr>
+        <tr><td>released 4B</td><td class="num">125 / 147</td><td class="num">4</td><td class="num">9</td><td class="num">1</td><td class="num">9/20</td><td class="num">22/30</td><td class="num">7/10</td><td class="num">40 / 40</td><td class="num">3/20</td><td class="num">104/135</td></tr>
+        <tr><td>R1 (700)</td><td class="num">13 / 9</td><td class="num">0</td><td class="num">5</td><td class="num">0</td><td class="num">12/20</td><td class="num">25/30</td><td class="num">10/10</td><td class="num">17 / 12</td><td class="num">5/20</td><td class="num">110/135</td></tr>
+        <tr><td>a1 2k</td><td class="num">10 / 3</td><td class="num">0</td><td class="num">3</td><td class="num">0</td><td class="num">17/20</td><td class="num">26/30</td><td class="num">10/10</td><td class="num">18 / 15</td><td class="num">5/20</td><td class="num">115/135</td></tr>
+        <tr><td>a2 5k</td><td class="num">0 / 0</td><td class="num">0</td><td class="num">1</td><td class="num">0</td><td class="num">18/20</td><td class="num">27/30</td><td class="num">10/10</td><td class="num">13 / 11</td><td class="num">3/20</td><td class="num">120/135</td></tr>
+        <tr><td>d dates</td><td class="num">10 / 1</td><td class="num">0</td><td class="num">3</td><td class="num">0</td><td class="num">19/20</td><td class="num">28/30</td><td class="num">10/10</td><td class="num">13 / 13</td><td class="num">3/20</td><td class="num">120/135</td></tr>
+        <tr><td>e owners</td><td class="num">5 / 3</td><td class="num">0</td><td class="num">3</td><td class="num">0</td><td class="num">19/20</td><td class="num">29/30</td><td class="num">10/10</td><td class="num">11 / 12</td><td class="num">3/20</td><td class="num">124/135</td></tr>
+        <tr><td>b GRPO</td><td class="num">6 / 0</td><td class="num">0</td><td class="num">1</td><td class="num">0</td><td class="num">19/20</td><td class="num">29/30</td><td class="num">10/10</td><td class="num">12 / 9</td><td class="num">4/20</td><td class="num">126/135</td></tr>
+        <tr><td>c DPO</td><td class="num">2 / 0</td><td class="num">0</td><td class="num">2</td><td class="num">0</td><td class="num">20/20</td><td class="num">28/30</td><td class="num">10/10</td><td class="num">11 / 8</td><td class="num">4/20</td><td class="num">126/135</td></tr>
+      </tbody>
+    </table>
+  </div>
+  <!-- /T:card -->
+  <figure>
+    <img src="figures/fig2_structure.png" alt="Bars of structural errors on the held-out summaries for the base model, the released 4B and our rungs, plain and guarded." width="1263" height="581">
+    <figcaption>Figure 2. Structural errors on the 75 held-out summaries, plain (pale) and guarded (solid). Grey: the base model; blue: the released 4B; orange: our rungs. Almost every error the released model makes is a timestamp that is not in the transcript, a format it was not trained on.</figcaption>
+  </figure>
+
+  <h3 id="ladder" data-short="The ladder">4.2 No rung beats it as registered: cleanup is the wall, and spending more buys little</h3>
+  <p>Table 4 answers "how much does it take". Every rung clears 60% win-or-tie on summaries for both judges; no rung reaches it on cleanup for either. So, under the pre-registered criterion with the cleanup view fixed before judging (amendment A7), <strong>no rung beats the released 4B</strong>, at any price we paid. The best summary rung by the pre-registered tie-break is a1 2k (83%, $8.86 to build). More data did not keep helping: 4,970 examples (81%) were no better than 2,000 (83%) and cost $12 more. Figure 1 (the cover) plots the same numbers.</p>
+  <!-- T:ladder -->
+  <div class="table-wrap">
+    <table>
+      <caption>Table 4. The ladder. Each rung keeps the ones before it and is trained again from the base model; GRPO and DPO start from the rung before them. Examples are training rows. GPU-hours and cost are what it takes to build the rung from nothing: its share of the teacher-written data plus every training run it stacks on (evaluation and judging are extra, listed per call in results/costs.json). Pairwise cells are wins/ties/losses against the released 4B on the held-out suite (75 summaries, 40 polish chunks), both orders combined, then win-or-tie in bold. The bar: win-or-tie at least 60% on both tasks for both judges, wins above losses, and no more structural errors than the released model.</caption>
+      <thead><tr><th>Rung</th><th class="num">Examples</th><th class="num">GPU-h</th><th class="num">Cost</th><th class="num">Summary, gpt-oss</th><th class="num">Summary, GLM</th><th class="num">Polish, gpt-oss</th><th class="num">Polish, GLM</th><th class="num">Struct. errors</th><th class="num">Clears bar</th></tr></thead>
+      <tbody>
+        <tr><td><b>R1</b> 700 examples (the replication)</td><td class="num">700</td><td class="num">0.6</td><td class="num">$3.4</td><td class="num">24/29/22 <b>71%</b></td><td class="num">33/31/11 <b>85%</b></td><td class="num">5/18/17 <b>57%</b></td><td class="num">7/7/26 <b>35%</b></td><td class="num">9</td><td class="num">no</td></tr>
+        <tr><td><b>a1</b> + data, 2,000</td><td class="num">2,000</td><td class="num">1.5</td><td class="num">$8.9</td><td class="num">28/29/18 <b>76%</b></td><td class="num">37/30/8 <b>89%</b></td><td class="num">3/11/26 <b>35%</b></td><td class="num">5/7/28 <b>30%</b></td><td class="num">3</td><td class="num">no</td></tr>
+        <tr><td><b>a2</b> + data, 4,970</td><td class="num">4,970</td><td class="num">3.6</td><td class="num">$21</td><td class="num">23/33/19 <b>75%</b></td><td class="num">40/25/10 <b>87%</b></td><td class="num">3/11/26 <b>35%</b></td><td class="num">5/12/23 <b>42%</b></td><td class="num">0</td><td class="num">no</td></tr>
+        <tr><td><b>d</b> + calendar tool, date traps</td><td class="num">5,420</td><td class="num">4.0</td><td class="num">$23</td><td class="num">23/33/19 <b>75%</b></td><td class="num">35/24/16 <b>79%</b></td><td class="num">7/9/24 <b>40%</b></td><td class="num">6/11/23 <b>42%</b></td><td class="num">1</td><td class="num">no</td></tr>
+        <tr><td><b>e</b> + dense-owner meetings</td><td class="num">5,858</td><td class="num">4.7</td><td class="num">$27</td><td class="num">22/30/23 <b>69%</b></td><td class="num">40/20/15 <b>80%</b></td><td class="num">10/8/22 <b>45%</b></td><td class="num">7/10/23 <b>42%</b></td><td class="num">3</td><td class="num">no</td></tr>
+        <tr><td><b>b</b> + GRPO on the checks</td><td class="num">5,858</td><td class="num">6.0</td><td class="num">$36</td><td class="num">24/33/18 <b>76%</b></td><td class="num">37/23/15 <b>80%</b></td><td class="num">3/15/22 <b>45%</b></td><td class="num">9/9/22 <b>45%</b></td><td class="num">0</td><td class="num">no</td></tr>
+        <tr><td><b>c</b> + DPO toward a 397B teacher</td><td class="num">5,858</td><td class="num">8.2</td><td class="num">$46</td><td class="num">26/26/23 <b>69%</b></td><td class="num">32/22/21 <b>72%</b></td><td class="num">5/16/19 <b>52%</b></td><td class="num">7/8/25 <b>38%</b></td><td class="num">0</td><td class="num">no</td></tr>
+        <tr><td><b>released 4B</b> (the reference)</td><td class="num">658</td><td class="num">–</td><td class="num">–</td><td class="num">–</td><td class="num">–</td><td class="num">–</td><td class="num">–</td><td class="num">147</td><td class="num">–</td></tr>
+      </tbody>
+    </table>
+  </div>
+  <!-- /T:ladder -->
+  <p>What the later rungs did buy shows in the checks, not the judges (Table 3). The calendar line in rung d took due dates to 19/20, though data alone had already reached 18/20 (the released model 9/20, the base model 6/20). Dense-owner data (e) took owners to 29/30. GRPO on the checks (b) took structural errors to 0 and cleanup failures to 9/40, and gave the best contract pass rate (126/135), for 5 IFEval points. Its training reward was noisy and did not clearly rise over 60 steps. DPO toward the 397B teacher (c) gave summaries 71% and cleanup 45%, with 0 structural errors and IFEval 73.</p><p>Under the letter of the plan, where a chunk that fails the guard is judged as its raw input, the picture flips. The released model fails our guard on all 40 chunks, so every one of its chunks is shown raw, and every arm wins or ties 78-100% of cleanup, the untouched base model included. By that reading R1 already clears the bar for $3.45. We report it because it was registered, and set it aside because it measures our guard, not cleanup.</p>
+
+  <h3 id="ablation" data-short="Adapter choice">4.3 The adapter choice barely moves quality; full fine-tuning costs general skills</h3>
+  <p>On the same 700 examples, attention-only LoRA, all-layer LoRA at 2e-4, rsLoRA at rank 128 and a full fine-tune all land within a few points of R1 on summaries (R1 (700) 78%, M1 attn-only 75%, M2 LoRA 10x lr 79%, M3 rsLoRA r128 72%, M4 full FT 73%), and all lose cleanup. The difference is elsewhere: on 100 IFEval prompts the LoRA r32 arms keep the base model's 82 (84, 83, 84), rsLoRA at rank 128 drops to 75 and the full fine-tune to 60. The released model scores 72. With 700 examples, the adapter is not the lever.</p>
+  <!-- T:ablation -->
+  <div class="table-wrap">
+    <table>
+      <caption>Table 5. The adapter ablation, all on the same 700 examples for 3 epochs. Pairwise cells against the released 4B as in Table 4; IFEval is the strict prompt-level count on 100 seeded IFEval prompts.</caption>
+      <thead><tr><th>Setup</th><th class="num">Summary, gpt-oss</th><th class="num">Summary, GLM</th><th class="num">Polish, gpt-oss</th><th class="num">Polish, GLM</th><th class="num">Struct. errors</th><th class="num">IFEval /100</th><th class="num">Cost</th></tr></thead>
+      <tbody>
+        <tr><td><b>R1 (700)</b>: Replication: 700 examples, LoRA r32 all-linear, lr 1e-4</td><td class="num">24/29/22 <b>71%</b></td><td class="num">33/31/11 <b>85%</b></td><td class="num">5/18/17 <b>57%</b></td><td class="num">7/7/26 <b>35%</b></td><td class="num">9</td><td class="num">84</td><td class="num">$3.4</td></tr>
+        <tr><td><b>M1 attn-only</b>: LoRA r32 attention + GatedDeltaNet only, lr 1e-4</td><td class="num">25/30/20 <b>73%</b></td><td class="num">33/24/18 <b>76%</b></td><td class="num">5/13/22 <b>45%</b></td><td class="num">6/13/21 <b>48%</b></td><td class="num">2</td><td class="num">83</td><td class="num">$3.3</td></tr>
+        <tr><td><b>M2 LoRA 10x lr</b>: LoRA r32 all-linear, lr 2e-4 (10x full-FT rate)</td><td class="num">23/34/18 <b>76%</b></td><td class="num">37/25/13 <b>83%</b></td><td class="num">6/14/20 <b>50%</b></td><td class="num">8/10/22 <b>45%</b></td><td class="num">4</td><td class="num">84</td><td class="num">$3.5</td></tr>
+        <tr><td><b>M3 rsLoRA r128</b>: rsLoRA r128 all-linear, lr 1e-4</td><td class="num">21/31/23 <b>69%</b></td><td class="num">34/22/19 <b>75%</b></td><td class="num">6/14/20 <b>50%</b></td><td class="num">6/11/23 <b>42%</b></td><td class="num">0</td><td class="num">75</td><td class="num">$3.8</td></tr>
+        <tr><td><b>M4 full FT</b>: Full fine-tune, lr 1e-5</td><td class="num">21/31/23 <b>69%</b></td><td class="num">33/24/18 <b>76%</b></td><td class="num">4/16/20 <b>50%</b></td><td class="num">10/15/15 <b>62%</b></td><td class="num">1</td><td class="num">60</td><td class="num">$3.0</td></tr>
+        <tr><td>base 4B</td><td class="num">–</td><td class="num">–</td><td class="num">–</td><td class="num">–</td><td class="num">43</td><td class="num">82</td><td class="num">–</td></tr>
+        <tr><td>released 4B</td><td class="num">–</td><td class="num">–</td><td class="num">–</td><td class="num">–</td><td class="num">147</td><td class="num">72</td><td class="num">–</td></tr>
+      </tbody>
+    </table>
+  </div>
+  <!-- /T:ablation -->
+  <figure>
+    <img src="figures/fig3_ablation.png" alt="Left: summary win-or-tie against the released 4B for the five setups trained on 700 examples. Right: their IFEval scores with the base and released models as dashed lines." width="1496" height="579">
+    <figcaption>Figure 3. The same 700 examples, five ways of training. Left: summary win-or-tie against the released 4B (mean of the two judges); the dashed line is the 60% bar. Right: IFEval, 100 prompts, strict; dashed lines are the base model (grey) and the released 4B (blue).</figcaption>
+  </figure>
+
+  <h3 id="smaller" data-short="Smaller models">4.4 Below 4B the summaries slip too, and nothing small matches its cleanup</h3>
+  <p>The best rung's recipe (a1 2k's data, LoRA r32, 3 epochs) at smaller sizes: 0.8B: summaries 33% and 28%, cleanup 32% and 25%, structural errors 1, IFEval 49; 2B: summaries 55% and 59%, cleanup 12% and 25%, structural errors 0, IFEval 64. Trained on the larger set of rung e, the 2B reached 71% and 69% on summaries and the 0.8B 43% and 48%. Because the bar requires cleanup too, <strong>no smaller model beats the released 4B</strong>. On summaries alone the 2B falls short of 60% for at least one judge, at 2.0 GB and 234 tokens/s in Q4_K_M on the Mac, against 6.1 GB and 98 tokens/s for the released Q8_0 4B. The small models lose general skills faster: IFEval 64 for the 2B and 49 for the 0.8B. The open-source app's 1.7B and 0.6B fine-tunes, given our prompt rather than theirs, lost most comparisons (19% and 4% and 7% and 4% on summaries); they were trained for a different format, so this says little about them.</p>
+  <!-- T:size -->
+  <div class="table-wrap">
+    <table>
+      <caption>Table 6. Smaller models trained the same way, against the released 4B. Memory is what llama.cpp allocates on a Mac at a 65,536-token context with a q8_0 KV cache (weights + KV cache + recurrent state + compute buffers), Q8_0 / Q4_K_M; decode speed is llama-bench tg128 on an M5 Max. Speed and memory depend only on size and quantisation, so they are measured once per size. The open-source app's models ran as published (1.7B in f16, 0.6B in Q8_0).</caption>
+      <thead><tr><th>Model</th><th class="num">Size</th><th class="num">Summary, gpt-oss</th><th class="num">Summary, GLM</th><th class="num">Polish, gpt-oss</th><th class="num">Polish, GLM</th><th class="num">Struct. errors</th><th class="num">Mac memory GB, Q8 / Q4</th><th class="num">Decode tok/s, Q8 / Q4</th><th class="num">Cost</th></tr></thead>
+      <tbody>
+        <tr><td><b>0.8B</b></td><td class="num">0.8B</td><td class="num">7/18/50 <b>33%</b></td><td class="num">12/9/54 <b>28%</b></td><td class="num">4/9/27 <b>32%</b></td><td class="num">4/6/30 <b>25%</b></td><td class="num">1</td><td class="num">1.5 / 1.2</td><td class="num">295 / 331</td><td class="num">$4.6</td></tr>
+        <tr><td><b>2B</b></td><td class="num">2B</td><td class="num">14/27/34 <b>55%</b></td><td class="num">21/23/31 <b>59%</b></td><td class="num">1/4/35 <b>12%</b></td><td class="num">1/9/30 <b>25%</b></td><td class="num">0</td><td class="num">2.7 / 2.0</td><td class="num">191 / 234</td><td class="num">$5.3</td></tr>
+        <tr><td><b>a1 2k</b></td><td class="num">4B</td><td class="num">28/29/18 <b>76%</b></td><td class="num">37/30/8 <b>89%</b></td><td class="num">3/11/26 <b>35%</b></td><td class="num">5/7/28 <b>30%</b></td><td class="num">3</td><td class="num">6.1 / 4.4</td><td class="num">95 / 128</td><td class="num">$8.9</td></tr>
+        <tr><td><b>0.8B (e)</b></td><td class="num">0.8B</td><td class="num">10/22/43 <b>43%</b></td><td class="num">14/22/39 <b>48%</b></td><td class="num">0/5/35 <b>12%</b></td><td class="num">2/9/29 <b>28%</b></td><td class="num">0</td><td class="num">1.5 / 1.2</td><td class="num">295 / 331</td><td class="num">$15</td></tr>
+        <tr><td><b>2B (e)</b></td><td class="num">2B</td><td class="num">24/29/22 <b>71%</b></td><td class="num">25/27/23 <b>69%</b></td><td class="num">3/7/30 <b>25%</b></td><td class="num">5/9/26 <b>35%</b></td><td class="num">0</td><td class="num">2.7 / 2.0</td><td class="num">191 / 234</td><td class="num">$17</td></tr>
+        <tr><td><b>e owners</b></td><td class="num">4B</td><td class="num">22/30/23 <b>69%</b></td><td class="num">40/20/15 <b>80%</b></td><td class="num">10/8/22 <b>45%</b></td><td class="num">7/10/23 <b>42%</b></td><td class="num">3</td><td class="num">6.1 / 4.4</td><td class="num">95 / 128</td><td class="num">$27</td></tr>
+        <tr><td><b>oss 0.6B</b></td><td class="num">0.6B</td><td class="num">0/4/53 <b>7%</b></td><td class="num">0/2/55 <b>4%</b></td><td class="num">4/6/30 <b>25%</b></td><td class="num">0/1/39 <b>2%</b></td><td class="num">79</td><td class="num">–</td><td class="num">–</td><td class="num">–</td></tr>
+        <tr><td><b>oss 1.7B</b></td><td class="num">1.7B</td><td class="num">3/11/61 <b>19%</b></td><td class="num">1/2/72 <b>4%</b></td><td class="num">3/16/21 <b>48%</b></td><td class="num">0/0/40 <b>0%</b></td><td class="num">21</td><td class="num">–</td><td class="num">–</td><td class="num">–</td></tr>
+        <tr><td><b>released 4B</b></td><td class="num">4B</td><td class="num">–</td><td class="num">–</td><td class="num">–</td><td class="num">–</td><td class="num">147</td><td class="num">6.1 / 4.3</td><td class="num">98 / 135</td><td class="num">–</td></tr>
+      </tbody>
+    </table>
+  </div>
+  <!-- /T:size -->
+  <figure>
+    <img src="figures/fig4_size.png" alt="Win-or-tie against the released 4B by model size for summaries and polish, with the open-source app's models as grey diamonds." width="1006" height="656">
+    <figcaption>Figure 4. Size against win-or-tie with the released 4B (mean of two judges), the same recipe at 0.8B, 2B and 4B. Filled: summaries; open: polish. Grey diamonds: an open-source notes app's 0.6B and 1.7B fine-tunes, run with our prompt. Dashed: the 60% bar.</figcaption>
+  </figure>
+
+  <h3 id="reference" data-short="Right content?">4.5 Judges preferred our notes; claim checks preferred the released model's</h3>
+  <p>The pairwise judge asks which notes a reader would rather have. Table 7 asks narrower questions with fixed answers. Claim support, the share of statements the transcript backs, ranks the released model first on the held-out meetings (0.91), above the base model (0.89) and every rebuild (R1 0.86, a1 2k 0.88). Our notes are preferred, and less often fully supported: they commit to more specifics. Against the human AMI abstracts, action-item recall is similar across models and precision is low for all of them, because most notes list more actions than the annotators did. These sets are small (20 AMI meetings, 9 ICSI meetings, 23 QMSum decision questions), so differences of a few points are noise.</p>
+  <!-- T:refs -->
+  <div class="table-wrap">
+    <table>
+      <caption>Table 7. Did the notes capture the right things? Claims supported: the share of statements (bottom line, key points, decisions, action items with owner and due date) a judge found supported by the transcript, on the 75 held-out and 75 public meetings. Precision / recall of decisions and action items against the AMI and ICSI manual abstracts (20 AMI and 9 ICSI test meetings): a judge lists, for each gold item, the notes' items that state it. QMSum: the share of 23 annotated 'what was decided' answers that the notes' decisions state. Every cell pools both judges.</caption>
+      <thead><tr><th>Model</th><th class="num">Claims supported, held-out</th><th class="num">Claims supported, public</th><th class="num">AMI actions P / R</th><th class="num">AMI decisions P / R</th><th class="num">ICSI decisions P / R</th><th class="num">QMSum decisions</th></tr></thead>
+      <tbody>
+        <tr><td>base 4B</td><td class="num">0.89</td><td class="num">0.89</td><td class="num">0.41 / 0.64</td><td class="num">0.59 / 0.61</td><td class="num">0.54 / 0.33</td><td class="num">0.41</td></tr>
+        <tr><td>released 4B</td><td class="num">0.91</td><td class="num">0.91</td><td class="num">0.33 / 0.50</td><td class="num">0.50 / 0.69</td><td class="num">0.54 / 0.51</td><td class="num">0.46</td></tr>
+        <tr><td>R1 (700)</td><td class="num">0.86</td><td class="num">0.89</td><td class="num">0.47 / 0.61</td><td class="num">0.62 / 0.60</td><td class="num">0.42 / 0.21</td><td class="num">0.30</td></tr>
+        <tr><td>a1 2k</td><td class="num">0.88</td><td class="num">0.89</td><td class="num">0.39 / 0.57</td><td class="num">0.57 / 0.60</td><td class="num">0.52 / 0.25</td><td class="num">0.41</td></tr>
+        <tr><td>a2 5k</td><td class="num">0.88</td><td class="num">0.88</td><td class="num">0.44 / 0.65</td><td class="num">0.64 / 0.69</td><td class="num">0.47 / 0.23</td><td class="num">0.41</td></tr>
+        <tr><td>e owners</td><td class="num">0.86</td><td class="num">0.87</td><td class="num">0.46 / 0.58</td><td class="num">0.58 / 0.57</td><td class="num">0.62 / 0.40</td><td class="num">0.33</td></tr>
+        <tr><td>b GRPO</td><td class="num">0.90</td><td class="num">0.87</td><td class="num">0.49 / 0.64</td><td class="num">0.66 / 0.60</td><td class="num">0.48 / 0.22</td><td class="num">0.35</td></tr>
+        <tr><td>c DPO</td><td class="num">0.86</td><td class="num">0.87</td><td class="num">0.47 / 0.53</td><td class="num">0.67 / 0.52</td><td class="num">0.53 / 0.32</td><td class="num">0.30</td></tr>
+        <tr><td>2B</td><td class="num">0.84</td><td class="num">0.83</td><td class="num">0.31 / 0.42</td><td class="num">0.64 / 0.56</td><td class="num">0.35 / 0.21</td><td class="num">0.43</td></tr>
+        <tr><td>0.8B</td><td class="num">0.82</td><td class="num">0.77</td><td class="num">0.32 / 0.43</td><td class="num">0.61 / 0.59</td><td class="num">0.36 / 0.18</td><td class="num">0.39</td></tr>
+        <tr><td>oss 1.7B</td><td class="num">0.68</td><td class="num">0.66</td><td class="num">0.24 / 0.45</td><td class="num">0.58 / 0.39</td><td class="num">0.28 / 0.21</td><td class="num">0.26</td></tr>
+        <tr><td>released 35B</td><td class="num">0.90</td><td class="num">0.88</td><td class="num">0.33 / 0.63</td><td class="num">0.49 / 0.58</td><td class="num">0.38 / 0.35</td><td class="num">0.48</td></tr>
+        <tr><td>our 35B</td><td class="num">0.89</td><td class="num">0.88</td><td class="num">0.43 / 0.61</td><td class="num">0.67 / 0.62</td><td class="num">0.46 / 0.17</td><td class="num">0.54</td></tr>
+      </tbody>
+    </table>
+  </div>
+  <!-- /T:refs -->
+
+  <h3 id="public" data-short="Public benchmarks">4.6 On public benchmarks, ROUGE ranks the untouched base model first</h3>
+  <p>ROUGE against the human references (Table 8) moves little and ranks the base model first on QMSum (31.1 ROUGE-1, against 26.0 for the released model and 27.6 for R1): structured notes with short key points share fewer words with a prose reference. The rubric judges, which read the transcript, rate the fine-tunes about as faithful as the base model. Neither ruler makes any model here the best of its size, so this note makes no such claim.</p>
+  <!-- T:public -->
+  <div class="table-wrap">
+    <table>
+      <caption>Table 8. Public benchmarks. ROUGE-1 / ROUGE-L (F1, stemmed) of the rendered notes against the reference: QMSum test (35 meetings, the 'summarize the whole meeting' query), MeetingBank test (40 seeded segments), and the AMI (20) and ICSI (9) manual abstracts. Rubric: faithfulness / coverage, 1 to 5, given the transcript and the reference, pooled over both judges.</caption>
+      <thead><tr><th>Model</th><th class="num">QMSum R-1 / R-L</th><th class="num">MeetingBank R-1 / R-L</th><th class="num">AMI R-1 / R-L</th><th class="num">ICSI R-1 / R-L</th><th class="num">QMSum rubric F / C</th><th class="num">MeetingBank rubric F / C</th></tr></thead>
+      <tbody>
+        <tr><td>base 4B</td><td class="num">31.1 / 16.3</td><td class="num">22.5 / 15.3</td><td class="num">38.0 / 18.6</td><td class="num">29.5 / 14.9</td><td class="num">4.06 / 3.34</td><td class="num">4.17 / 3.50</td></tr>
+        <tr><td>released 4B</td><td class="num">26.0 / 14.1</td><td class="num">20.2 / 14.4</td><td class="num">34.3 / 16.9</td><td class="num">25.6 / 12.6</td><td class="num">4.10 / 3.41</td><td class="num">4.36 / 3.52</td></tr>
+        <tr><td>R1 (700)</td><td class="num">27.6 / 15.4</td><td class="num">21.6 / 15.2</td><td class="num">36.4 / 18.2</td><td class="num">25.4 / 13.0</td><td class="num">4.21 / 3.49</td><td class="num">4.24 / 3.61</td></tr>
+        <tr><td>a1 2k</td><td class="num">27.5 / 15.2</td><td class="num">21.1 / 14.3</td><td class="num">35.2 / 17.7</td><td class="num">26.5 / 12.8</td><td class="num">4.10 / 3.47</td><td class="num">4.17 / 3.51</td></tr>
+        <tr><td>e owners</td><td class="num">27.6 / 15.3</td><td class="num">21.0 / 14.8</td><td class="num">36.0 / 18.3</td><td class="num">25.6 / 13.2</td><td class="num">4.17 / 3.40</td><td class="num">4.20 / 3.54</td></tr>
+        <tr><td>b GRPO</td><td class="num">28.2 / 15.4</td><td class="num">21.6 / 15.2</td><td class="num">36.6 / 18.6</td><td class="num">27.1 / 13.1</td><td class="num">4.20 / 3.49</td><td class="num">4.12 / 3.50</td></tr>
+        <tr><td>c DPO</td><td class="num">29.1 / 15.4</td><td class="num">22.3 / 15.0</td><td class="num">36.8 / 18.3</td><td class="num">28.1 / 13.5</td><td class="num">4.13 / 3.46</td><td class="num">4.03 / 3.38</td></tr>
+        <tr><td>2B</td><td class="num">27.9 / 15.2</td><td class="num">21.8 / 15.1</td><td class="num">35.4 / 17.8</td><td class="num">26.7 / 13.5</td><td class="num">3.71 / 3.11</td><td class="num">3.76 / 3.30</td></tr>
+        <tr><td>oss 1.7B</td><td class="num">27.3 / 16.4</td><td class="num">22.7 / 17.1</td><td class="num">34.0 / 18.4</td><td class="num">21.9 / 13.4</td><td class="num">3.46 / 2.81</td><td class="num">3.84 / 3.04</td></tr>
+        <tr><td>base 35B</td><td class="num">29.4 / 15.5</td><td class="num">22.3 / 16.0</td><td class="num">37.5 / 19.1</td><td class="num">26.9 / 13.4</td><td class="num">4.10 / 3.41</td><td class="num">4.22 / 3.55</td></tr>
+        <tr><td>released 35B</td><td class="num">25.8 / 14.2</td><td class="num">19.1 / 13.1</td><td class="num">33.7 / 16.9</td><td class="num">23.7 / 12.1</td><td class="num">4.04 / 3.49</td><td class="num">4.21 / 3.54</td></tr>
+        <tr><td>our 35B</td><td class="num">27.8 / 15.4</td><td class="num">21.9 / 15.3</td><td class="num">36.1 / 18.3</td><td class="num">25.8 / 13.4</td><td class="num">4.03 / 3.49</td><td class="num">4.17 / 3.56</td></tr>
+      </tbody>
+    </table>
+  </div>
+  <!-- /T:public -->
+
+  <h3 id="tier35" data-short="35B">4.7 The 35B rebuild fixes zero-decision meetings but does not match the released 35B</h3>
+  <p>With the 35B card's recipe (1,516 examples, LoRA r32 on 310 attention, GatedDeltaNet and shared-expert projections, never the routed experts, 2 epochs; $6.79), our 35B won or tied 68% and 49% of summaries and 48% and 20% of cleanup against the released 35B, so it does not match it. It did fix the failure the released 35B's card admits, a decision listed on meetings where nothing was decided (10/10 correct against 4/10). It beat our own 4B R1 on cleanup (75% and 72%) and tied it on summaries (68% and 67%). The released 35B beat the released 4B on both tasks (77% and 96% and 80% and 82%). Two caveats: we quantised ours to Q4_K_M without the released model's importance-matrix layout, and ran every 35B with thinking off, while the app gives summaries a 1,024-token thinking budget.</p>
+  <!-- T:t35 -->
+  <div class="table-wrap">
+    <table>
+      <caption>Table 9. The 35B tier, guarded mode, thinking off for every model. Pairwise cells are against the released 35B.</caption>
+      <thead><tr><th>Model</th><th class="num">Struct. errors</th><th class="num">w/o timestamps</th><th class="num">Zero-dec</th><th class="num">Dates</th><th class="num">Polish refusals</th><th class="num">Summary, gpt-oss</th><th class="num">Summary, GLM</th><th class="num">Polish, gpt-oss</th><th class="num">Polish, GLM</th><th class="num">IFEval</th></tr></thead>
+      <tbody>
+        <tr><td>base 35B</td><td class="num">55</td><td class="num">6</td><td class="num">4/10</td><td class="num">18/20</td><td class="num">37</td><td class="num">18/27/30 <b>60%</b></td><td class="num">8/18/49 <b>35%</b></td><td class="num">6/17/17 <b>57%</b></td><td class="num">7/18/15 <b>62%</b></td><td class="num">82</td></tr>
+        <tr><td>released 35B</td><td class="num">127</td><td class="num">6</td><td class="num">4/10</td><td class="num">17/20</td><td class="num">38</td><td class="num">–</td><td class="num">–</td><td class="num">–</td><td class="num">–</td><td class="num">86</td></tr>
+        <tr><td>our 35B</td><td class="num">0</td><td class="num">0</td><td class="num">10/10</td><td class="num">17/20</td><td class="num">11</td><td class="num">23/28/24 <b>68%</b></td><td class="num">18/19/38 <b>49%</b></td><td class="num">1/18/21 <b>48%</b></td><td class="num">0/8/32 <b>20%</b></td><td class="num">86</td></tr>
+      </tbody>
+    </table>
+  </div>
+  <!-- /T:t35 -->
+
+  <h3 id="slidebox" data-short="Slide box">4.8 The slide detector rebuilds for 15 cents, but synthetic windows are too easy</h3>
+  <p>We drew 9,000 synthetic meeting and slide-deck windows in headless Chromium (8,055 to train, 945 held out), where the slide's box comes free from the page layout, cached frozen DINOv2-S/14-with-registers features once, and trained a 1.1M-parameter head (a slide probability and 64 bins per edge, weights averaged over the last 1,000 of 5,000 steps) for about 15 cents on one L4. On held-out renders it is near perfect (AUROC 1.000, mean IoU 0.979), but so is a linear probe on the backbone's CLS token (AUROC 1.000): the synthetic task is too easy. On 25 real screenshots of public pages (15 with a slide) it finds the box (mean IoU 0.76, 93% above 0.5, against 0.59 for the whole window) but the slide/no-slide call is weak (AUROC 0.73, below the CLS probe's 0.83): it calls hero banners on documentation pages slides. The released model trained on 44,000 renders over four rounds; ours is one round on 9,000, with no video-call screenshots among the real ones.</p>
+  <figure>
+    <img src="figures/slide_box.png" alt="Meeting and web-page windows with the predicted slide box drawn over each, from the synthetic test set and from real screenshots." width="1760" height="924">
+    <figcaption>Figure 5. The rebuilt slide detector on held-out synthetic windows and real screenshots of public pages: the predicted box and slide probability on each.</figcaption>
+  </figure>
+
+  <h3 id="boring" data-short="Boring explanations">4.9 Checking the boring explanations</h3>
+  <ul><li><strong>Do longer notes win?</strong> Partly: when R1's notes were longer than the released model's, they won or tied 80% of verdicts, and 77% when shorter. But ours were usually the shorter ones (mean 285 words against 309), so length works against the result, not for it (<code>results/length_check.json</code>).</li><li><strong>A home-format advantage?</strong> Yes, and against the released model: it ran with our prompt, schema and guard, not its own. Its timestamp errors and its 40/40 guard failures are mostly that. The judges see rendered notes without timestamps, and each model's own cleanup, to blunt this; that cannot remove it.</li><li><strong>Teacher-family bias?</strong> The teacher and the students are Qwen; the judges are not (gpt-oss, GLM), and both passed known-answer checks before seeing any model.</li><li><strong>Judge noise?</strong> The judges agree on only 52% of single verdicts (three outcomes, so chance is about a third), though their totals point the same way on every comparison in Table 4. Every number above is per judge; none rests on one judge alone.</li></ul>
+
+  <h2 id="safety"><span class="num">05</span>Implications for AI safety</h2>
+  <p>A meeting-notes model is a small case of a general risk: a summary is a claim about what people said and agreed, and readers act on it. Two results here bear on that. First, the judges preferred cleanups that change spoken words, although their own instructions called changed words serious errors; a preference judge used as a reward would train a cleaner to put words in people's mouths. Second, the notes the judges preferred were less often fully supported by the transcript than the released model's. Both are the same gap: preference measures what reads well, not what is true to the source.</p><p><strong>Score meeting-notes models on whether each statement is backed by the transcript and each word is the speaker's, not only on which notes a judge prefers.</strong></p>
+
+  <h2 id="whatnot"><span class="num">06</span>What this does not show</h2>
+  <ul><li><strong>Not the released app's pipeline.</strong> We ran every model with our prompt, schema and guard; the released models were built for theirs. A fair head-to-head in their format needs their prompts, which are private.</li><li><strong>A small held-out suite.</strong> 75 summaries and 40 cleanup chunks; differences of 5-10 points in win-or-tie are inside the bootstrap intervals in <code>results/summary.json</code>.</li><li><strong>Open judges only.</strong> The cards used a closed frontier judge; ours are two open models that agree on half of single verdicts. No person read the notes.</li><li><strong>Thinking off everywhere.</strong> The released 35B uses a thinking budget for summaries; we did not.</li><li><strong>Synthetic traps.</strong> The date, owner and zero-decision traps are inserted or teacher-written, not natural.</li><li><strong>A synthetic-meeting benchmark with ground truth (OSynth) was skipped</strong>: its data is gated behind an access agreement.</li><li><strong>Not tried:</strong> a looser cleanup rule (letting the student drop "you know" and fix grammar), which is what the judges reward; RL with a judge in the reward; longer GRPO; RL or DPO on the small models; the full 44,000-render slide set.</li></ul>
+
+  <h2 id="reproduce"><span class="num">07</span>Reproduce it</h2>
+  <p><code>reproduce.sh --dry-run</code> prints every command behind these numbers, in order: build the meetings and teacher jobs, run the teacher on Modal, verify and assemble the nested sets, train and evaluate each arm (<code>launch.py</code>, <code>chain.py</code>), judge, then <code>analyze.py</code>, <code>make_figures.py</code> and <code>make_tables.py</code>. The released models' GGUFs are downloaded from their public repositories and checked against the SHA-256 in their cards; the repository names are passed on the command line, not stored in the code. The public corpora are downloaded by <code>build_data.py</code>; model outputs and judge replies are not published.</p>
+
+  <h2 id="next"><span class="num">08</span>What's next</h2>
+  <ul><li>Episode 2 of SOTA models will take the next released model apart the same way.</li><li>For this one: train cleanup under the looser rule the judges reward and measure what it costs in changed words; use claim support, not preference, as the RL reward; and run the released models in their own format.</li></ul>
+
+  <h2 id="qa"><span class="num">09</span>Questions and answers</h2>
+  <details class="fold"><summary>Is this a speech-to-text model?</summary><p>No. Every model here is text to text: it reads a transcript that a separate speech recogniser already produced, and writes cleaned lines or notes.</p></details><details class="fold"><summary>How much did it cost?</summary><p>$215.74 of Modal in all, billed. The 700-example rebuild itself cost $3.45 to build; the teacher-written data cost about a tenth of a cent per verified example.</p></details><details class="fold"><summary>Why not call it a win?</summary><p>Because the plan said a model must beat the released one on both tasks, and on cleanup none did. On summaries alone the 700-example rebuild beats it.</p></details><details class="fold"><summary>Why is the released model's structural error count so high?</summary><p>Almost all of it is timestamps that are not in the transcript: it was trained on its own schema and reference format, and we gave it ours.</p></details>
+
+  <h2 id="appendix" data-short="Appendix"><span class="num">A</span>Appendix</h2>
+  <h3 id="predictions" data-short="Predictions">A.1 Predictions, scored</h3>
+  <div class="table-wrap">
+    <table>
+      <caption>Table 11. The pre-registered predictions (P1-P10 before Phase 1, P11-P15 before Phase 3), scored.</caption>
+      <thead><tr><th>#</th><th>Prediction</th><th>Outcome</th><th>Verdict</th></tr></thead>
+      <tbody>
+        <tr><td>P1</td><td>R1 vs the released 4B: summary win-or-tie within 50% ± 10 points</td><td>71% and 85%: higher</td><td><strong>miss</strong></td></tr>
+        <tr><td>P2</td><td>Structural errors, guarded: base > 10 of 75; R1 and the released model ≤ 3; in plain mode the released model above R1</td><td>base 43; R1 9; released 147 (timestamps); plain: released 125 vs R1 13</td><td><strong>partly (2 of 3)</strong></td></tr>
+        <tr><td>P3</td><td>ROUGE moves < 2 points between base, released and R1</td><td>QMSum ROUGE-1 31.1 / 26.0 / 27.6</td><td><strong>miss</strong></td></tr>
+        <tr><td>P4</td><td>Clean-chunk edit rate ≤ 5% for R1 and the released model; R1 fails the guard less often than base</td><td>edits 5/20 and 3/20; guard failures R1 12 vs base 34</td><td><strong>partly (1 of 2)</strong></td></tr>
+        <tr><td>P5</td><td>Data rungs add < 10 points each; the date rung lifts due dates from < 50% to > 90%; GRPO cuts structural errors but moves pairwise < 5 points; DPO is the largest jump</td><td>a1 83% vs R1 78%, a2 81%; due dates were already 18/20 before d (19/20); GRPO errors 3 → 0, pairwise 75% → 78%; DPO 71%, a drop</td><td><strong>partly (2 of 4)</strong></td></tr>
+        <tr><td>P6</td><td>At least one rung meets the bar; the cheapest is a2 or c, under $100</td><td>none meets it with cleanup judged on each model's own output (A7); under the letter of the plan R1 does, for $3</td><td><strong>miss</strong></td></tr>
+        <tr><td>P7</td><td>Ablation arms within 5 points; full fine-tuning loses ≥ 2 IFEval points; LoRA arms lose ≤ 2</td><td>M1 attn-only 75%, M2 LoRA 10x lr 79%, M3 rsLoRA r128 72%, M4 full FT 73%; IFEval full FT 60 vs base 82; rsLoRA 75</td><td><strong>partly (1 of 3)</strong></td></tr>
+        <tr><td>P8</td><td>(Re-scored on owner traps, A1) all 4B rungs within 10 points; the dense-owner rung gives the largest gain</td><td>owners R1 (700) 25, a1 2k 26, a2 5k 27, d dates 28, e owners 29 of 30: each step +1</td><td><strong>partly (1 of 2)</strong></td></tr>
+        <tr><td>P9</td><td>The two judges give the same verdict on ≥ 70% of items</td><td>52% of 2,760</td><td><strong>miss</strong></td></tr>
+        <tr><td>P10</td><td>Our 35B beats our 4B R1 on summaries (≥ 60%)</td><td>68% and 67%</td><td><strong>hit</strong></td></tr>
+        <tr><td>P11</td><td>The 2B reaches ≥ 50% on summaries but does not clear the full bar</td><td>55% and 59%; cleanup 12% and 25%</td><td><strong>hit</strong></td></tr>
+        <tr><td>P12</td><td>The 0.8B stays below 40% on summaries; its guarded structural errors ≤ 3</td><td>33% and 28%; structural errors 1</td><td><strong>hit</strong></td></tr>
+        <tr><td>P13</td><td>Summary win-or-tie rises with size, 0.8B < 2B < 4B</td><td>31%, 57%, 83%</td><td><strong>hit</strong></td></tr>
+        <tr><td>P14</td><td>The open-source app's 1.7B and 0.6B lose ≥ 70% of summaries to the released 4B</td><td>1.7B losses 61/75 and 72/75; 0.6B 53/57 and 55/57</td><td><strong>hit</strong></td></tr>
+        <tr><td>P15</td><td>A Q4_K_M 2B decodes ≥ 2x faster than the Q8_0 4B and needs under half its memory</td><td>234 vs 98 tokens/s; 2.0 vs 6.1 GB</td><td><strong>hit</strong></td></tr>
+      </tbody>
+    </table>
+  </div>
+  <h3 id="files" data-short="Files">A.2 Files</h3>
+  <div class="table-wrap"><table><thead><tr><th>File</th><th>What it holds</th></tr></thead><tbody><tr><td><code>results/summary.json</code></td><td>Per arm: card metrics (plain and guarded), pairwise wins/ties/losses per task and judge with bootstrap intervals, reference checks per judge, ROUGE, IFEval, build and evaluation cost, the beat criterion</td></tr><tr><td><code>results/card/&lt;arm&gt;.json</code></td><td>The card's measures for one arm, with error types and contract-test failures</td></tr><tr><td><code>results/ifeval/&lt;arm&gt;.json</code>, <code>results/rouge.json</code></td><td>IFEval strict and loose counts; ROUGE per benchmark</td></tr><tr><td><code>results/data/filter_stats_*.json</code></td><td>Teacher outputs kept and rejected, by kind and reason</td></tr><tr><td><code>results/mac_bench.json</code></td><td>llama-bench speed and llama.cpp memory per model and quantisation</td></tr><tr><td><code>results/length_check.json</code>, <code>results/judge_agreement.json</code></td><td>Win rate by relative length; agreement between the judges</td></tr><tr><td><code>results/costs.json</code>, <code>results/modal_billing.json</code></td><td>Every Modal call with its runtime and list-price cost; Modal's billing report for the study's apps</td></tr><tr><td><code>slide_box/results.json</code></td><td>The slide detector's held-out and real-screenshot scores with baselines</td></tr></tbody></table></div>
+  <h3 id="cite" data-short="Cite">A.3 How to cite</h3>
+  <pre><code>@misc{lie2026sotaep1,
+  author = {Lie, Albert},
+  title  = {SOTA models, Ep 1: an on-device transcript summariser},
+  year   = {2026},
+  howpublished = {steerlab},
+  url    = {https://albertlieyingadrian.github.io/steerlab/experiments/sota-meeting-notes/report/}
+}</code></pre>
+</article>
+</div>
+<script src="../../shared/report.js?v=50"></script>
+</body>
+</html>
