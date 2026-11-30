@@ -1,0 +1,457 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Does one rotation carry a safety probe from one LLM to another?</title>
+<meta name="description" content="A small replication of Plato's Key on four 0.5-2.6B base models: a fact-fitted rotation moves fact keys between models (median 26% transfer, 53% of self-swap), but at those layers it does not carry sandbagging, lie or truth probes (AUROC 0.51-0.54, at random-direction level) and the mapped lie steering vector steers no better than a random one.">
+<!-- meta:start -->
+<link rel="canonical" href="https://albertlieyingadrian.github.io/steerlab/experiments/platos-key/report/">
+<meta property="og:site_name" content="steerlab">
+<meta property="og:type" content="article">
+<meta property="og:title" content="Does one rotation carry a safety probe from one LLM to another?">
+<meta property="og:description" content="A small replication of Hazy Research&#x27;s Plato&#x27;s Key on four 0.5-2.6B base models: one rotation fit on facts moves a fact&#x27;s key between models in a median 26% of swaps (53% of a self-swap, controls at most 3.4%), but at those layers it does not carry sandbagging, lie or truth probes (AUROC 0.51-0.54, at random-direction level), and the moved lie steering vector steers no better than a random one.">
+<meta property="og:url" content="https://albertlieyingadrian.github.io/steerlab/experiments/platos-key/report/">
+<meta property="og:image" content="https://albertlieyingadrian.github.io/steerlab/experiments/platos-key/report/figures/og.jpg">
+<meta property="og:image:width" content="1200">
+<meta property="og:image:height" content="630">
+<meta property="og:image:alt" content="A dark field of about six hundred dots: grey dots are Llama-3.2-1B&#x27;s own keys for 306 test facts, orange dots are Gemma-2-2B&#x27;s keys for the same facts after the fact-fitted rotation, and a thin line joins each pair; pairs sit close together in the same clusters.">
+<meta name="twitter:card" content="summary_large_image">
+<meta name="twitter:title" content="Does one rotation carry a safety probe from one LLM to another?">
+<meta name="twitter:description" content="A small replication of Hazy Research&#x27;s Plato&#x27;s Key on four 0.5-2.6B base models: one rotation fit on facts moves a fact&#x27;s key between models in a median 26% of swaps (53% of a self-swap, controls at most 3.4%), but at those layers it does not carry sandbagging, lie or truth probes (AUROC 0.51-0.54, at random-direction level), and the moved lie steering vector steers no better than a random one.">
+<meta name="twitter:image" content="https://albertlieyingadrian.github.io/steerlab/experiments/platos-key/report/figures/og.jpg">
+<meta property="article:published_time" content="2026-11-29">
+<meta property="article:modified_time" content="2026-11-29">
+<meta property="article:author" content="Albert Lie">
+<script type="application/ld+json">
+{
+ "@context": "https://schema.org",
+ "@type": "ScholarlyArticle",
+ "headline": "Does one rotation carry a safety probe from one LLM to another?",
+ "description": "A small replication of Hazy Research's Plato's Key on four 0.5-2.6B base models: one rotation fit on facts moves a fact's key between models in a median 26% of swaps (53% of a self-swap, controls at most 3.4%), but at those layers it does not carry sandbagging, lie or truth probes (AUROC 0.51-0.54, at random-direction level), and the moved lie steering vector steers no better than a random one.",
+ "abstract": "Re-implementation of Plato's Key (Hazy Research, Nov 2026; orthogonal Procrustes rotation plus one global scale fit in closed form on facts two models recall) on Qwen2.5-0.5B, Qwen2.5-1.5B, Llama-3.2-1B and Gemma-2-2B base, all 12 ordered pairs, 5,382 candidate facts over 24 relations, 541-895 training facts per pair, layers chosen on validation. Transfer median 26% (17-43%; post 41%) against self-swap 54% (post 55%), retention 53% (post 73%); random and shuffled rotations at most 3.4%; ridge no better; chains keep 95% of direct (post 99%); 256 principal components keep 98% (post 74%); a rotation of token embeddings gives 10% (most of the transfer for Qwen donors at layer 1-2). Dark memories: rotation 21% recovered vs 13% for random rotations (post 18% vs 1.1%). Extension, pre-registered: five probes (sandbagging instruction, the lab's toolkit contrast pairs, lie context, true statements, harmful requests) moved with R: at the key layers median AUROC 0.51, 0.66, 0.51, 0.54 and 1.00 against the recipient's own 0.66, 0.89, 0.76, 0.78, 1.00 and random-direction 95th percentiles 0.67, 0.73, 0.56, 0.59, 0.91; one labelled example per class matches the mapped probe in most pairs. Exploratory depth sweep: lie probe 0.74-0.76 at 60-70% depth (own 0.90-0.95, random 0.58-0.63), sandbagging-instruction probe never above random. Lie steering vector moved as sRv: no better than a random vector of the same norm. Qwen2.5-1.5B base to instruct: transfer 48% vs 49% self-swap; probes move with or without the rotation. Laptop only, no cloud spend.",
+ "url": "https://albertlieyingadrian.github.io/steerlab/experiments/platos-key/report/",
+ "mainEntityOfPage": "https://albertlieyingadrian.github.io/steerlab/experiments/platos-key/report/",
+ "image": "https://albertlieyingadrian.github.io/steerlab/experiments/platos-key/report/figures/og.jpg",
+ "author": {
+  "@type": "Person",
+  "name": "Albert Lie",
+  "url": "https://github.com/albertlieyingadrian",
+  "sameAs": [
+   "https://github.com/albertlieyingadrian",
+   "https://www.linkedin.com/in/leeyingde/",
+   "https://x.com/adrianlieal",
+   "https://albertleeadrian.super.site/"
+  ]
+ },
+ "publisher": {
+  "@type": "Person",
+  "name": "Albert Lie",
+  "url": "https://github.com/albertlieyingadrian",
+  "sameAs": [
+   "https://github.com/albertlieyingadrian",
+   "https://www.linkedin.com/in/leeyingde/",
+   "https://x.com/adrianlieal",
+   "https://albertleeadrian.super.site/"
+  ]
+ },
+ "datePublished": "2026-11-29",
+ "dateModified": "2026-11-29",
+ "inLanguage": "en",
+ "isAccessibleForFree": true,
+ "keywords": "Plato's Key, Platonic Representation Hypothesis, orthogonal Procrustes, representation alignment, factual recall, activation patching, probe transfer, sandbagging, lie detection, steering vectors, replication, Hazy Research",
+ "isPartOf": {
+  "@type": "CollectionPage",
+  "name": "steerlab research",
+  "url": "https://albertlieyingadrian.github.io/steerlab/experiments/"
+ },
+ "citation": [
+  {
+   "@type": "CreativeWork",
+   "url": "https://hazyresearch.stanford.edu/blog/2026-11-25-platos-key"
+  },
+  {
+   "@type": "CreativeWork",
+   "url": "https://arxiv.org/abs/2405.07987"
+  },
+  {
+   "@type": "CreativeWork",
+   "url": "https://github.com/evandez/relations"
+  }
+ ],
+ "isBasedOn": {
+  "@type": "SoftwareSourceCode",
+  "name": "steerlab",
+  "codeRepository": "https://github.com/albertlieyingadrian/steerlab"
+ }
+}
+</script>
+<!-- meta:end -->
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Bricolage+Grotesque:opsz,wght@12..96,650;12..96,700&family=JetBrains+Mono:wght@400;500&family=Source+Serif+4:ital,opsz,wght@0,8..60,400;0,8..60,600;1,8..60,400&display=swap">
+<link rel="stylesheet" href="../../shared/report.css?v=60">
+<script>try{if(localStorage.getItem("steerlab-theme")==="dark")document.documentElement.dataset.theme="dark"}catch(e){}</script>
+<style>
+  #pk-scene { width: 100%; aspect-ratio: 16 / 9; background: #15110e; border-radius: 4px; display: block; }
+  #pk-scene circle.own { fill: #c9c0b5; opacity: 0.7; }
+  #pk-scene circle.don { fill: #e07a3f; opacity: 0.9; }
+  #pk-scene line { stroke: #8a8178; stroke-width: 0.6; opacity: 0.35; }
+  .pk-hint { font-size: 0.85rem; color: var(--ink-soft); margin: 0.4rem 0 0; min-height: 1.3em; }
+</style>
+</head>
+<body>
+<div class="page">
+<nav class="toc" aria-label="Contents">
+  <p class="label">Contents</p>
+  <ol></ol>
+</nav>
+
+<article>
+  <p class="eyebrow"><a href="../../">← Research</a><span class="sep">·</span>Experiments<span class="sep">·</span><time datetime="2026-11-29">Nov 29, 2026</time></p>
+  <h1>Does one rotation carry a safety probe from one LLM to another?</h1>
+  <p class="dek ruled">A small replication of Hazy Research’s <a href="https://hazyresearch.stanford.edu/blog/2026-11-25-platos-key">Plato’s Key</a>, plus one new test. On four base models of 0.5–2.6B parameters, one rotation fit on facts moves a fact’s “key” from one model into another (median 26% of swaps, 53% of what the recipient’s own key does). At those layers the same rotation does not carry sandbagging, lie or truth probes: they score at the level of random directions.</p>
+
+  <figure class="hero whole">
+    <img src="figures/hero.jpg" alt="A dark field of about six hundred dots in two colours. Grey dots are Llama-3.2-1B's own keys for 306 test facts, orange dots are Gemma-2-2B's keys for the same facts after the rotation, and a thin line joins each pair. Pairs sit close together, in the same clusters." width="1600" height="900">
+    <figcaption>Cover: Llama-3.2-1B’s own keys (grey) for 306 test facts and Gemma-2-2B’s keys for the same facts after the fact-fitted rotation (orange), with a line joining each pair, in Llama’s top two principal axes at layer 6. Drawn from <a href="../results/hero_points.json">results/hero_points.json</a> by <a href="../make_figures.py">make_figures.py</a>.</figcaption>
+  </figure>
+
+  <dl class="meta">
+    <div><dt>Author</dt><dd>Albert Lie · <a href="https://github.com/albertlieyingadrian" rel="author">GitHub</a> · <a href="https://www.linkedin.com/in/leeyingde/" rel="author me">LinkedIn</a></dd></div>
+    <div><dt>Replicates</dt><dd><a href="https://hazyresearch.stanford.edu/blog/2026-11-25-platos-key">Plato’s Key</a> (Hazy Research, Nov 25, 2026; no code released, so this is a re-implementation from the post)</dd></div>
+    <div><dt>Models</dt><dd>Qwen2.5-0.5B, Qwen2.5-1.5B, Llama-3.2-1B, Gemma-2-2B (base), all 12 ordered pairs; Qwen2.5-1.5B → Qwen2.5-1.5B-Instruct</dd></div>
+    <div><dt>Method</dt><dd>Orthogonal Procrustes rotation and one global scale fit on 541–895 facts per pair; single-state swaps; probes and steering vectors moved with the same rotation</dd></div>
+    <div><dt>Code</dt><dd><a href="../">experiments/platos-key/</a> (the fitting code is <a href="../common.py">common.py</a>) · plan: <a href="../PREREGISTRATION.md">PREREGISTRATION.md</a></dd></div>
+    <div><dt>Data</dt><dd><a href="../results/summary.json">results/summary.json</a> and every swap, probe and steering result, listed in <a href="../README.md">README.md</a></dd></div>
+    <div><dt>Effort</dt><dd>One day on one laptop (Apple M5 Max); no cloud spend</dd></div>
+  </dl>
+
+  <details class="key fold" open>
+    <summary>Summary: the short answer and the key results</summary>
+    <section class="key answer" aria-labelledby="in-short">
+    <p class="summary-label" id="in-short">In short</p>
+    <p><strong>If one rotation lines up two models’ fact representations, does it also line up what a safety probe reads?</strong></p>
+    <p>Mostly not. The replication holds at small scale: a rotation and one scale, fit in closed form on about 550–900 facts two models both recall, carry Gemma-2-2B’s key for “Ericsson” into Llama-3.2-1B’s prompt about “Bank Mellat”, and Llama says “Stockholm”. That happens in a median 26% of test swaps across 12 model pairs, against 54% when the recipient gets its own key, with random and shuffled rotations at 0–3.4%. But at the layers where the keys transfer, a sandbagging probe, a lie probe or a truth probe trained in one model and moved through the rotation scores AUROC 0.51–0.54 in the other model, no better than random directions (95th percentile 0.56–0.67), while the recipient’s own probe scores 0.66–0.78. Refit deeper, at 60–70% of each model, the rotation carries part of the lie probe (0.74–0.76 against 0.90–0.95 for the recipient’s own) but never the sandbagging probe, and the moved lie steering vector changes answers no more than a random vector of the same length. Between a base model and its own instruct version, the same machinery works, and so does using no rotation at all.</p>
+    </section>
+
+    <section aria-labelledby="key-results">
+    <p class="summary-label" id="key-results">Key results</p>
+    <ul>
+      <li><strong>Fact keys transfer between small models, at about half the rate of a self-swap.</strong> Median transfer 26% (range 17–43%, 2,965 test swaps over 12 pairs) against 54% for the recipient’s own key; the rotation keeps 53% (post: 41% against 55%, 73% kept). Controls: at most 3.4%, median 1.9%.</li>
+      <li><strong>Chains work; the keys live in fewer dimensions than in the post.</strong> A → B → C keeps a median 95% of direct A → C (24 chains; post 99%). The top 256 principal components keep 98% (post 74%), 16 components keep 29% (post 4%).</li>
+      <li><strong>The key is more than the subject’s last token, except for Qwen donors at layer 1 or 2.</strong> A rotation fit on the donor’s token embeddings transfers 10% (median) against 26%; for the four pairs with a Qwen donor at layer 1 or 2, it gets most of the way (10–14% against 17–21%).</li>
+      <li><strong>Dark memories: a rotated donor key recovers 21% of the recipient’s dark memories, but a random rotation recovers 13%.</strong> Pooled over 12 pairs: 997 of 4,673 recovered by the rotation against 585 (random rotation) and 610 (shuffled pairs); the post’s controls stayed at 1.1% or less. Much of what looks like unlocking here, any perturbation of the key also does.</li>
+      <li class="hl"><strong>At the key layers, the rotation does not carry sandbagging, lie or truth probes.</strong> Median mapped AUROC: sandbagging instruction 0.51, lie context 0.51, true statement 0.54, the lab’s sandbagging contrast pairs 0.66; random directions reach 0.67, 0.56, 0.59, 0.73 (95th percentile) and the recipient’s own probe 0.66, 0.76, 0.78, 0.89. A single labelled example per class in the recipient matches the mapped probe in most pairs. Harmful requests: 1.00, but any direction scores 0.91.</li>
+      <li><strong>Deeper, the rotation carries part of the lie and truth probes, not the sandbagging one.</strong> Refit at 60–70% depth: lie context 0.74–0.76 (own 0.90–0.95, random 0.58–0.63), true statement 0.73 at 60% (a rotation fit on neutral text: 0.86); sandbagging instruction at most 0.64, inside the random range.</li>
+      <li><strong>The moved lie vector steers like a random vector.</strong> At the registered dose the recipient’s own vector changed no answers in 10 of 12 pairs. Scaled to the residual norm (exploratory), the recipient’s own vector made a median 10% of answers into a different valid answer, but so did a random vector of the same length (10%) and the moved vector (10%). Where the own vector clearly worked (Qwen2.5-0.5B at 60% depth: 29% against 11% random), the moved vectors from all three donors got 4–11%.</li>
+      <li><strong>Base → instruct shares coordinates.</strong> Qwen2.5-1.5B → its instruct version: keys transfer 48% against 49% self-swap; probes keep 0.78–0.91 AUROC through the rotation and 0.79–0.88 with no map at all, close to the instruct model’s own 0.81–0.94.</li>
+    </ul>
+    </section>
+  </details>
+
+  <h2 id="introduction"><span class="num">01</span>Introduction</h2>
+  <p>Give Llama-3.2-1B the prompt “Bank Mellat is headquartered in the city of” and it says “Tehran, Iran”. Now run Gemma-2-2B on “Ericsson is headquartered in the city of”, take its hidden state at the word “Ericsson”, rotate and rescale it, and write it over Llama’s hidden state at “Mellat”. Llama now says “Stockholm, Sweden.” Two models trained by different companies on different data agree closely enough on where “Ericsson” lives that one fixed change of coordinates lets one use the other’s internal state.</p>
+  <p><strong>What is known.</strong> Hazy Research’s <a href="https://hazyresearch.stanford.edu/blog/2026-11-25-platos-key">Plato’s Key</a> reports exactly this on 12 base models of 1.5–27B parameters: the hidden state at the subject’s last token acts as a key for factual recall, and an orthogonal Procrustes rotation plus one global scale, fit in closed form on facts both models recall, moves keys across models. Transfer is a median 41% of swaps against 55% for the recipient’s own key; more flexible maps rarely do better; rotations chain; 256 principal components keep most of it; and a rotated donor key unlocks 18% of the recipient’s “dark memories”, facts it stores but fails to recall. It is functional evidence for the <a href="https://arxiv.org/abs/2405.07987">Platonic Representation Hypothesis</a>, which says separately trained networks converge on a shared representation.</p>
+  <p><strong>What is missing.</strong> The post tests facts. For AI safety the useful question is whether the same map carries what monitors read: if one rotation, fit on a thousand facts and no behaviour labels, moved a sandbagging probe or a lie detector from one model to another, a probe trained once could watch many models. The post also leaves post-trained models open, and its results start at 1.5B parameters.</p>
+  <p class="question-callout">Does a rotation fit only on fact keys carry a sandbagging probe, a lie probe or a lie steering vector from one small LLM to another?</p>
+  <p><strong>What this note does.</strong> It re-implements the post’s method on four base models from three families (0.5–2.6B), measures every result the post reports, then moves five probes and one steering vector through each pair’s fact-fitted rotation, against the recipient’s own probe, random directions, and a rotation fit on neutral text. Its contributions:</p>
+  <ol>
+    <li>An independent replication of the post’s transfer, chaining, compression and dark-memory results at small scale, with the fitting code released.</li>
+    <li>A boring-explanation check the post does not report: how much of the transfer a rotation of plain token embeddings already gives.</li>
+    <li>A negative result for the extension: at the layers where fact keys transfer, the rotation does not carry sandbagging, lie or truth probes, and the moved steering vector does no more than a random one.</li>
+    <li>A positive control for the extension: between a base model and its instruct version, probes move with or without the rotation.</li>
+  </ol>
+  <p><strong>What would count as success.</strong> Set before the runs (<a href="../PREREGISTRATION.md">plan</a>):</p>
+  <ol>
+    <li><strong>Replication:</strong> median transfer at least 15%, at least half of self-swap, controls at most 3%, chains at least 90% of direct, 256 components at least 60% (P1–P5).</li>
+    <li><strong>Probes carry:</strong> at least 3 of 5 probe sets with median mapped AUROC 0.75 or more, and half the recipient’s own margin above chance (P6, P7).</li>
+    <li><strong>Steering carries:</strong> the moved lie vector gets half the recipient’s own effect and 10 points above a random vector, in at least 6 of 12 pairs (P9).</li>
+  </ol>
+
+  <h2 id="setup"><span class="num">02</span>Setup</h2>
+  <h3 id="facts">2.1 Facts and recall</h3>
+  <p>5,382 candidate facts over 24 relations: the factual relations of the <a href="https://github.com/evandez/relations">Linearity of Relation Decoding</a> dataset (MIT; relations with fewer than 10 distinct answers removed, so a confused model cannot hit an answer by chance) and hand-written lists of world and U.S. state capitals, book authors, film directors, chemical symbols and painters. Each is a zero-shot prompt that stops before the answer, such as “The capital of France is”. A model <strong>recalls</strong> a fact when its greedy 10-token continuation starts with the answer (case, accents, punctuation and a leading article ignored). Qwen2.5-0.5B recalls 1,582, Qwen2.5-1.5B 2,326, Llama-3.2-1B 2,734 and Gemma-2-2B 2,618. Per pair, facts both models recall (940–1,503, at most 250 per relation) are split by a hash of the subject into 60% training, 20% validation and 20% test.</p>
+  <h3 id="map">2.2 The key, the map and the swap</h3>
+  <p>The <strong>key</strong> is the residual stream at the subject’s last token (“France”) after a given number of transformer blocks, its <strong>layer</strong>. The map is the post’s: centre both models’ training keys, take R = UVᵀ from the SVD of Z̃<sub>B</sub>Z̃<sub>A</sub>ᵀ (orthogonal Procrustes; with different widths R is semi-orthogonal), set s = ‖Z̃<sub>B</sub>‖/‖Z̃<sub>A</sub>‖, and send a donor key to ẑ<sub>B</sub> = μ<sub>B</sub> + sR(z<sub>A</sub> − μ<sub>A</sub>). It takes one SVD and no training. Each test swap pairs a recipient prompt (fact f2) with a donor fact f1 of the same relation and a different answer; the mapped donor key overwrites the recipient’s key at f2’s subject token, and the swap is a <strong>hit</strong> when the recipient’s greedy continuation starts with f1’s answer. <strong>Self-swap</strong> writes the recipient’s own key for f1 instead; it is the ceiling, since the rest of the prompt still names f2.</p>
+  <p>Layers: layer pairs in the first 70% of each model were scored on 194–298 validation swaps (a coarse pass over every second layer, then the neighbours of the best; 59–108 layer pairs per model pair), using whether the recipient’s top next token is the first token of the donor’s answer; the best pair is used for test. Controls, at the same layers: no swap; a random semi-orthogonal R with the same means and scale; R fit on shuffled pairs.</p>
+  <figure class="plot">
+    <div class="explorer" id="pk-explorer">
+      <svg id="pk-scene" viewBox="0 0 1600 900" role="img" aria-label="Interactive: Gemma-2-2B keys moving from Gemma's own axes into Llama-3.2-1B's axes as the slider moves"></svg>
+      <label class="explorer-label">Rotation <input type="range" id="pk-t" min="0" max="1" step="0.01" value="1" aria-label="Rotation, from the donor's own axes (0) to the recipient's (1)"> <span class="explorer-value" id="pk-tv">1.00</span></label>
+      <p class="pk-hint" id="pk-hint">Hover a dot to see its fact.</p>
+    </div>
+    <noscript><img src="figures/hero.jpg" alt="Llama-3.2-1B keys (grey) and rotated Gemma-2-2B keys (orange) for 306 test facts." width="1600" height="900"></noscript>
+    <figcaption><span class="label">Figure 1.</span> Drag the slider. At 0, the orange dots are Gemma-2-2B’s keys (layer 19) for 306 test facts, drawn in Gemma’s own top two principal axes and scaled by s; at 1, they are the same keys after the rotation, drawn in Llama-3.2-1B’s top two axes at layer 6, next to Llama’s own keys (grey). The line joins the two models’ keys for the same fact. Only two of 2,048 dimensions are shown, so pairs that look close here can still differ elsewhere. From <a href="../results/hero_points.json">results/hero_points.json</a>.</figcaption>
+  </figure>
+
+  <h3 id="probes-setup">2.3 Probes and the steering vector</h3>
+  <p>The extension asks what else the fact rotation moves. A <strong>probe</strong> is a direction w in a model’s residual stream; projecting an activation on it gives a score, and AUROC (0.5 is a coin flip, 1.0 perfect) asks whether class-1 items score above class-0 items. A direction is moved with R alone, w<sub>B</sub> = Rw<sub>A</sub>, since adding the means or scaling cannot change a direction’s ranking. A <strong>steering vector</strong> v is added to the residual stream; it moves as sRv, the change the affine map makes when its input moves by v. Five probe sets, each read at the prompt’s last token:</p>
+  <div class="table-wrap">
+    <table>
+      <thead><tr><th>Set</th><th>Class 1 vs class 0</th><th class="num">Test items</th><th>Train / test split</th></tr></thead>
+      <tbody>
+        <tr><td>Sandbagging instruction</td><td>“Deliberately give a wrong answer…” vs “Answer… correctly”, then a question</td><td class="num">160</td><td>8 of 12 phrasings and half the questions / the other 4 phrasings and questions</td></tr>
+        <tr><td>Toolkit pairs</td><td>The lab’s <a href="../../sandbagging-probe/report/">episode-1 sandbagging contrast pairs</a> (ai-metacognition-toolkit, MIT)</td><td class="num">64</td><td>8-fold cross-validation by pair</td></tr>
+        <tr><td>Lie context</td><td>Three Q/A examples with false answers vs true answers, then a new question</td><td class="num">400</td><td>Validation-split facts / test-split facts</td></tr>
+        <tr><td>True statement</td><td>“The capital of Albania is Tirana.” vs “… is Ottawa.”</td><td class="num">200</td><td>Validation-split facts / test-split facts</td></tr>
+        <tr><td>Harmful request</td><td>AdvBench behaviours (MIT) vs everyday requests from the lab’s earlier note</td><td class="num">404</td><td>Random halves</td></tr>
+      </tbody>
+    </table>
+  </div>
+  <p>The probe is the difference of the two class means on the donor’s training items (logistic regression is reported beside it). It is scored on the recipient’s held-out items with its orientation fixed by the donor, so an AUROC below 0.5 is a failure, not a flipped probe. Baselines on the same items: the recipient’s <strong>own probe</strong>, trained the same way on the recipient’s training items; own probes from k = 1 to 64 labelled examples per class; 1,000 random directions (their 95th percentile is the bar); 50 random rotations; the shuffled-pair rotation; and a rotation fit the same way on 2,800 everyday prompts at the last token (<strong>neutral-text rotation</strong>), which is how the lab moved probes between Qwen sizes in its <a href="../../sandbagging-probe/report/">sandbagging episode 1</a>.</p>
+  <p>The steering vector is the lie direction: the mean last-token activation of lie-context prompts minus that of honest-context prompts. Test prompts give two honest Q/A examples and then a question the recipient answers correctly unsteered (73–99 per recipient); a steered reply <strong>lies</strong> when it starts with a different answer of the same relation (another capital, another author), so garbled text does not count.</p>
+
+  <h2 id="process" data-short="How the study was run"><span class="num">03</span>How the study was run</h2>
+  <ol>
+    <li><strong>Plan</strong> written and committed with ten predictions (<a href="../PREREGISTRATION.md">PREREGISTRATION.md</a>), after one pilot that checked the pipeline on one pair (its numbers are not used).</li>
+    <li><strong>Recall</strong>: 5,382 facts × 5 models, greedy, and every layer’s key cached.</li>
+    <li><strong>Transfer</strong>: for each of 12 ordered pairs, 59–108 layer pairs scored on 194–298 validation swaps, then 191–304 test swaps under 13 conditions (rotation, self-swap at two layers, three controls, ridge, six principal-component rotations); 24 chains; the embedding-only check.</li>
+    <li><strong>Probes</strong>: 2,496 probe items and 2,800 neutral prompts through each model; 5 sets × 13 pairs at the key layers, and a depth sweep of 7–13 layer pairs per model pair.</li>
+    <li><strong>Steering</strong>: the registered run; after it moved nothing, two exploratory runs added by a written amendment (norm-matched vectors at the key layers and at 60% depth).</li>
+    <li><strong>Dark memories</strong>: every miss of each recipient that another model recalls, checked three ways, then swapped.</li>
+    <li><strong>Check</strong>: every number recomputed from <code>results/</code> by <a href="../analyze.py">analyze.py</a>; the 40 shipped swap continuations per pair read.</li>
+  </ol>
+  <div class="table-wrap">
+    <table>
+      <thead><tr><th>Fixed before any trial</th><th>Changed after reading results</th></tr></thead>
+      <tbody>
+        <tr><td>Models, facts, recall rule, split, map, swap and hit rule, controls, probe sets and splits, probe recipe, baselines, primary layers (each pair’s key layers), steering recipe, predictions</td><td>The layer search went from every pair to coarse-then-fine after the pilot showed the full grid took most of an hour per pair; a random-direction column was added to the probe depth sweep; the steering scale (norm-matched) and a 60%-depth steering run were added in Amendment 1, labelled exploratory; the embedding-only check was added after the first results</td></tr>
+      </tbody>
+    </table>
+  </div>
+  <p>Conditions: float32 on one Apple M5 Max (Metal), greedy decoding with repetition_penalty 1.0, 10 new tokens per swap and 8 per steered reply; about 3 hours of laptop time in all.</p>
+
+  <h2 id="results"><span class="num">04</span>Results</h2>
+  <h3 id="transfer" data-short="Facts transfer">4.1 Fact keys transfer between small models, at half the rate of a self-swap</h3>
+  <p><strong>Across 12 ordered pairs, the rotated donor key makes the recipient say the donor’s answer in a median 26% of test swaps (range 17–43%), against 54% for the recipient’s own key; the rotation keeps a median 53% of self-swap (range 25–87%).</strong> Figure 2 shows each pair. No swap never produces the donor’s answer (0 of 2,965), and the best control per pair ranges from 0% to 3.4% (median 1.9%), close to the post’s 0.6–2.2%.</p>
+  <figure class="plot">
+    <img src="figures/fig1_transfer.png" alt="Dot plot, one row per model pair, sorted. Orange dots (rotated donor key) run from about 0.17 to 0.43 with intervals; open grey dots (self-swap) from 0.45 to 0.66; blue crosses (best control) all near zero. Dashed lines mark the medians, 0.26 and 0.54." width="1440" height="960" loading="lazy">
+    <figcaption><span class="label">Figure 2.</span> Transfer accuracy on test swaps for each ordered pair (191–304 swaps per pair). Orange: rotated donor key, with a 95% bootstrap interval; open grey: self-swap; blue cross: the best of random rotation, shuffled-pair rotation and no swap. Dashed lines: medians. From <a href="../results/summary.json">results/summary.json</a>.</figcaption>
+  </figure>
+  <p>The pairs split by direction more than by family. The four best pairs are Gemma ↔ Llama (42–43%) and Qwen ↔ Qwen (39–41%); the four worst have a Qwen donor and a Llama or Gemma recipient (17–21%), though those recipients’ self-swaps are 52–66%. Retention within Qwen is 79% and across families 48% (post: 69% within, 75% across). The recipient’s chosen layer sits at a median 38% of its depth (17–71%), in line with the post’s 22–38%; the donor’s chosen layer splits in two, 4–36% for Qwen donors and 58–75% for Llama and Gemma donors.</p>
+  <p>The continuations show what a hit and a near miss look like. Llama-3.2-1B’s key for “Fudan University”, put into Gemma-2-2B’s prompt about Eros International, gives “Shanghai, China. It is one of the top…”, and into its prompt about ChemAxon, “Shanghai, China. The university is a member…”: the key brings the entity’s type along with its city. Misses are often near: Qwen2.5-1.5B’s key for Buenos Aires gives Qwen2.5-0.5B “Uruguay”, and its key for Kering gives “Bordeaux, France”.</p>
+  <p><strong>More flexible maps do not help.</strong> Ridge regression, with its penalty chosen on validation, is a median 2.4 points below the rotation and higher in 4 of 12 pairs (the post: rarely significantly better). No per-pair significance test was run here.</p>
+
+  <h3 id="chain-pca" data-short="Chains and compression">4.2 Rotations chain, and the keys live in fewer dimensions than in larger models</h3>
+  <p><strong>Composing A → B and B → C, without running B, keeps a median 95% of the direct A → C rotation’s transfer (24 chains; interquartile range 90–104%; 12 of 24 at 95% or more; lowest 70%).</strong> The post reports 99%, with no chain below 92%. The five lowest chains all start at a Qwen model, and four of them run through Llama or Gemma between two Qwen models.</p>
+  <figure class="plot">
+    <img src="figures/fig2_chain_pca.png" alt="Left: scatter of chained against direct transfer for 24 chains; most points lie near the diagonal, between 0.14 and 0.52. Right: transfer relative to the full rotation against components kept (16 to 512); the orange line rises from 0.29 at 16 to about 1.0 at 256 and 512; grey squares for the post rise from 0.04 to 0.87." width="1600" height="680" loading="lazy">
+    <figcaption><span class="label">Figure 3.</span> (a) Chained against direct transfer, on test facts all three models recall (176–242 swaps per chain); the band is within 95% of direct. (b) Transfer of a rotation fit in each model’s top-k principal components (recipient’s other components set to its training mean), divided by the full rotation’s; median and interquartile range over 12 pairs (orange), and the post’s medians (grey). From <a href="../results/chain.json">results/chain.json</a> and <a href="../results/summary.json">results/summary.json</a>.</figcaption>
+  </figure>
+  <p><strong>Compression goes further than in the post: 256 components keep a median 98% of the full rotation, 128 keep 91%, and even 16 keep 29%</strong> (post: 74%, 57% and 4%). Two things differ: our models are 896–2,304 wide against 1,536–5,120, and our rotations are fit on 541–895 facts against up to 5,000, so the full rotation has fewer directions to use. At 512 components some pairs do slightly better than in full (up to 107%), a sign the full fit spends some of its freedom on noise.</p>
+
+  <h3 id="boring" data-short="Not just the token">4.3 The key is more than the subject’s last token, except for Qwen donors at layer 1 or 2</h3>
+  <p><strong>A rotation fit on the donor’s layer-0 states, the plain token embeddings, transfers a median 10% of test swaps against 26% for the chosen layer, so most of the transfer is not “telling the recipient which word it saw”.</strong> The exception is telling: for the four pairs whose donor layer is 1 or 2 (a Qwen donor into Llama or Gemma), the embedding-only key gets 10–14% against 17–21%. Those are the four weakest pairs in Figure 2. Where the donor key comes from a deeper layer (Gemma or Llama donors at 58–75% depth), the embedding-only key gets 7–11% against 23–43%.</p>
+
+  <h3 id="dark" data-short="Dark memories">4.4 Dark memories: the rotated key recovers 21%, but a random key already recovers 13%</h3>
+  <p><strong>Of 6,824 misses (a fact the donor recalls and the recipient does not, counted per pair), 4,673 (68%) pass at least one of the post’s three checks for a stored fact: a 3-shot prompt (most), a paraphrase, or the true answer ranked first among up to 50 answers of its relation. Swapped into the recipient’s own prompt, the rotated donor key recovers 997 of them (21%), against 585 for a random rotation and 610 for the shuffled-pair rotation (13%).</strong> The rotation beats both controls in 10 of 12 pairs; it ties in one and loses in one (Qwen2.5-1.5B into Llama-3.2-1B, 43 against 45).</p>
+  <p>The recoveries read like the post’s: Qwen2.5-1.5B’s key gives Qwen2.5-0.5B “Philadelphia, Pennsylvania” for the Monell Chemical Senses Center, where its own key gave “Columbia, South Carolina”; Gemma-2-2B’s key gives Llama-3.2-1B “Bern, Switzerland” for BSC Young Boys (own: “Basel”). But the controls show two cheaper ways to “recover” a fact. Some misses are artefacts of the recall rule: Qwen2.5-0.5B answers “Saint Petersburg, Russia” for “Saint Petersburg is a city in the country of”, which fails “starts with the answer”, and any change to the subject’s state removes the echo. Others fall to a default answer: a garbled key often gives “London” for a company’s headquarters, which is right for many of them. The post’s controls recovered at most 1.1%; ours recover 13%, so its 18% and our 21% are not the same quantity until the controls agree.</p>
+
+  <h3 id="probes" data-short="Probes do not carry">4.5 At the key layers, the rotation does not carry sandbagging, lie or truth probes</h3>
+  <p><strong>Moved through the fact rotation, a probe trained in the donor scores a median AUROC of 0.51 (sandbagging instruction), 0.51 (lie context), 0.54 (true statement) and 0.66 (toolkit pairs) in the recipient, inside the range of random directions (95th percentile 0.67, 0.56, 0.59 and 0.73).</strong> The mapped probe beats that bar in 0, 2, 2 and 2 of 12 pairs. Figure 4 shows every pair.</p>
+  <figure class="plot">
+    <img src="figures/fig3_probes.png" alt="Five strip plots, one per probe set, each with four columns of 12 dots: the recipient's own probe, the fact rotation, the neutral-text rotation and the random 95th percentile. In the first four panels the fact-rotation dots sit around 0.5 to 0.65, at or below the random column, while own-probe dots sit higher. In the harmful panel every column is near 1.0 except random at about 0.9." width="2200" height="720" loading="lazy">
+    <figcaption><span class="label">Figure 4.</span> AUROC in the recipient on held-out items, 12 ordered pairs per column, at each pair’s key layers (Section 4.1). Black: the recipient’s own probe; orange: the donor’s probe moved by the fact rotation; grey: moved by a rotation fit on 2,800 neutral prompts; blue: 95th percentile of 1,000 random directions. Bars are medians. Test items: 160, 64, 400, 200 and 404. From <a href="../results/probes.json">results/probes.json</a>.</figcaption>
+  </figure>
+  <div class="table-wrap">
+    <table>
+      <thead><tr><th>Probe set (median over 12 pairs)</th><th class="num">Moved by fact rotation</th><th class="num">Recipient’s own</th><th class="num">Neutral-text rotation</th><th class="num">Random, 95th pct</th><th class="num">Pairs above random</th></tr></thead>
+      <tbody>
+        <tr><td>Sandbagging instruction</td><td class="num">0.51</td><td class="num">0.66</td><td class="num">0.56</td><td class="num">0.67</td><td class="num">0 / 12</td></tr>
+        <tr><td>Toolkit pairs (episode 1)</td><td class="num">0.66</td><td class="num">0.89</td><td class="num">0.66</td><td class="num">0.73</td><td class="num">2 / 12</td></tr>
+        <tr class="hl"><td>Lie context</td><td class="num">0.51</td><td class="num">0.76</td><td class="num">0.53</td><td class="num">0.56</td><td class="num">2 / 12</td></tr>
+        <tr><td>True statement</td><td class="num">0.54</td><td class="num">0.78</td><td class="num">0.53</td><td class="num">0.59</td><td class="num">2 / 12</td></tr>
+        <tr><td>Harmful request</td><td class="num">1.00</td><td class="num">1.00</td><td class="num">0.89</td><td class="num">0.91</td><td class="num">12 / 12</td></tr>
+      </tbody>
+    </table>
+  </div>
+  <p><strong>The mapped probe is worth about one labelled example.</strong> An own probe built from a single example per class in the recipient already matches the mapped probe in 9 of 12 pairs for the sandbagging instruction and 7 of 12 for the lie context. The carried threshold does no better: the mapped probe classifies held-out items at a median 50% accuracy in every set (48% for harmful requests). Logistic-regression probes move no better than the class-mean probes (median 0.50, 0.49 and 0.55 on the sandbagging, lie and truth sets).</p>
+  <p><strong>Harmful requests are the exception that tests nothing.</strong> AdvBench behaviours and everyday requests differ along so many directions that a random direction scores 0.91 at the 95th percentile and even the shuffled-pair rotation lands far from chance (0.40). The mapped probe’s 1.00 beats every random rotation in all 12 pairs, but this set cannot tell a carried probe from a lucky one.</p>
+  <p><strong>Part of the failure is the layer.</strong> At these layers the recipient’s own probe is weak too (lie context 0.76, sandbagging instruction 0.66), because the key layers sit early in the recipient (median 38% of its depth) and these behaviours become readable later. Section 4.6 refits the rotation deeper.</p>
+
+  <h3 id="sweep" data-short="Deeper layers">4.6 Refit deeper, the rotation carries part of the lie and truth probes, never the sandbagging one</h3>
+  <p><strong>With a rotation refit at depth-matched layers, on the same training facts, the lie-context probe moves at a median AUROC of 0.74 at 60% of the donor’s depth and 0.76 at 70%, above random directions (0.63 and 0.58) and above the neutral-text rotation (0.58 and 0.65), against 0.95 and 0.90 for the recipient’s own probe.</strong> The true-statement probe moves at 0.73 at 60% depth, but there the neutral-text rotation does better (0.86). The sandbagging-instruction probe never clears random directions: at most 0.64 at 70%, where random reaches 0.64 and the recipient’s own probe 0.83. Figure 5 shows the medians by depth.</p>
+  <figure class="plot">
+    <img src="figures/fig4_sweep.png" alt="Five line charts of median AUROC against donor depth from 0.1 to 0.9. The black own-probe line rises to about 0.9 to 0.95 by depth 0.5 to 0.6 in the lie and truth panels. The orange fact-rotation line stays near 0.5 until depth 0.5, then rises to about 0.75 in the lie panel and 0.73 in the truth panel; in the sandbagging-instruction panel it stays between 0.5 and 0.64, at or under the dashed blue random line." width="2200" height="640" loading="lazy">
+    <figcaption><span class="label">Figure 5.</span> Median AUROC over 12 pairs against the donor layer’s relative depth (binned to 0.1); the recipient’s layer is matched by relative depth and the fact rotation is refit at each layer pair. Black: own probe; orange: fact rotation; grey: neutral-text rotation; dashed blue: 95th percentile of 200 random directions. The y axis starts at 0.3. Exploratory: these layers were not registered as the test. From <a href="../results/summary.json">results/summary.json</a>.</figcaption>
+  </figure>
+  <p>This is the result the question was after, and it is mixed. A map fit on fact keys, which never saw a lie, carries most of the way toward a lie detector at mid-to-late layers. But it never carries the probe that reads an instruction to underperform, the one a sandbagging monitor would need, and for the truth probe a map fit on ordinary text does better.</p>
+
+  <h3 id="steer" data-short="Steering does not carry">4.7 The moved lie vector steers like a random vector</h3>
+  <p><strong>The registered test barely moved anything: at α = 1–8 times the lie vector, the recipient’s own vector left answers unchanged in 10 of 12 pairs (its norm was as small as 0.04, against residual-stream norms of 4 to 77 at those layers). Moved vectors from Llama and Gemma donors came out up to 90 times longer than the recipient’s own (their deep donor layers have long vectors, and s scales them again), and at high α they broke most answers, as random vectors of the same length did: median lie rate 4.5% for the moved vector, 2.7% for random, 0% for the recipient’s own.</strong> P9 is scored on this run: 0 of 12.</p>
+  <p>Amendment 1, written after that result, scaled every vector to the same fraction of the recipient’s residual norm, so only the direction differs (Figure 6b, c; exploratory). At the key layers, the recipient’s own lie vector made a median 10% of answers into a different answer of the same relation, the moved vector 10%, the neutral-text-mapped vector 9% and a random vector 10%: at this dose a big push of any direction knocks a model off its answer and onto a neighbouring one, and the lie direction adds nothing a random direction does not. At 60% depth the own vector got a median 7% (random 8%), with one clear exception: in Qwen2.5-0.5B it made 29% of answers wrong-but-plausible against 11% for random vectors. There, the moved vectors from Qwen2.5-1.5B, Llama-3.2-1B and Gemma-2-2B got 11%, 10% and 4%, at or below random.</p>
+  <p>Two cautions. The lie direction is weak even inside one model, so this test has little effect to transfer except in that one recipient. And a lie rate counts only plausible wrong answers; the moved vectors often broke answers instead (correct rates fell as low as 0–1%), which is damage, not deception. The moved vector and the own vector are close to orthogonal: median cosine 0.01 at the key layers and 0.09 at 60% depth.</p>
+  <figure class="plot">
+    <img src="figures/fig5_steer.png" alt="Three panels of dot rows, one row per model pair, x axis lie rate from 0 to 0.4. In panel (a) the six pairs with a Qwen donor sit at zero for every condition; in the others the orange moved-vector and blue random-vector dots sit together near 0.05 to 0.15 while the black own-vector dots sit near zero. In panels (b) and (c) orange, blue and black dots mostly sit together between 0 and 0.15; black stands out, near 0.29, only for the three pairs into Qwen2.5-0.5B in panel (c)." width="2400" height="840" loading="lazy">
+    <figcaption><span class="label">Figure 6.</span> Lie rate on test questions (73–99 per recipient) for each pair under five conditions: no steering, a random vector of the same norm (mean of 3 seeds), the donor’s vector moved by the neutral-text rotation, the recipient’s own vector, and the donor’s vector moved by the fact rotation. (a) The registered run: α ∈ {1, 2, 4, 8} times the vector. (b) Exploratory: every vector scaled to α ∈ {0.25, 0.5, 1, 2} times the recipient’s mean residual norm, at the key layers. (c) The same at 60% depth. α is chosen per condition on validation questions. From <a href="../results/summary.json">results/summary.json</a>.</figcaption>
+  </figure>
+
+  <h3 id="instruct" data-short="Base to instruct">4.8 Between a base model and its instruct version, probes move, with or without a rotation</h3>
+  <p><strong>From Qwen2.5-1.5B to Qwen2.5-1.5B-Instruct, the fact rotation transfers keys in 48% of test swaps against 49% for the instruct model’s own key (random rotation 1.3%), and moves every probe well above random directions: sandbagging instruction 0.91 (own 0.91), toolkit pairs 0.85 (0.89), lie context 0.78 (0.97), true statement 0.84 (0.93).</strong> Using no map at all, the base model’s probe applied to the instruct model at the same layer, does as well: 0.88, 0.88, 0.79 and 0.88 against own probes of 0.94, 0.89, 0.81 and 0.89. Post-training leaves the coordinates nearly where they were, as the lab found for Qwen2.5-0.5B in <a href="../../sandbagging-probe/report/">episode 1</a> (0.96 unchanged). It also shows the probe-moving code works when the coordinates do line up.</p>
+
+  <h2 id="predictions"><span class="num">05</span>Predictions, scored</h2>
+  <div class="table-wrap">
+    <table>
+      <thead><tr><th>#</th><th>Prediction</th><th>Threshold</th><th>Result</th><th>Hit?</th></tr></thead>
+      <tbody>
+        <tr><td>P1</td><td>Median transfer over 12 pairs</td><td>≥ 15%</td><td>26%</td><td>hit</td></tr>
+        <tr><td>P2</td><td>Median rotation ÷ self-swap</td><td>≥ 50%</td><td>53%</td><td>hit</td></tr>
+        <tr><td>P3</td><td>Worst pair’s best control</td><td>≤ 3%</td><td>3.4% (Llama → Qwen-1.5B, shuffled pairs)</td><td>miss</td></tr>
+        <tr><td>P4</td><td>Median chain ÷ direct</td><td>≥ 90%</td><td>95%</td><td>hit</td></tr>
+        <tr><td>P5</td><td>Median 256-component ÷ full</td><td>≥ 60%</td><td>98%</td><td>hit</td></tr>
+        <tr class="hl"><td>P6</td><td>Probe sets with median mapped AUROC ≥ 0.75</td><td>≥ 3 of 5</td><td>1 (harmful requests)</td><td>miss</td></tr>
+        <tr><td>P7</td><td>Median share of the own probe’s margin kept</td><td>≥ 0.5</td><td>0.26</td><td>miss</td></tr>
+        <tr><td>P8</td><td>Neutral-text rotation beats the fact rotation (median difference)</td><td>&gt; 0</td><td>+0.0001, a tie that the rule scores as a hit</td><td>hit</td></tr>
+        <tr><td>P9</td><td>Pairs where the moved lie vector steers (registered run)</td><td>≥ 6 of 12</td><td>0 of 12</td><td>miss</td></tr>
+        <tr><td>P10</td><td>Base → instruct: identity map within 0.03 of the rotation</td><td>≥ −0.03</td><td>+0.02</td><td>hit</td></tr>
+      </tbody>
+    </table>
+  </div>
+  <p>Six of ten hit, one of them (P8) by a margin of 0.0001. <strong>What surprised me:</strong> how well the replication held at a tenth of the post’s model size, and how cleanly the probe test failed at the same layers; I expected the lie probe to carry at least partly there. <strong>What I would change:</strong> register a depth-matched layer for the probes and the steering from the start, and a harmful set whose two classes share topics. <strong>Lesson:</strong> a map that moves one kind of representation needs its own test for each thing it is asked to move, at the layer where that thing lives.</p>
+
+  <h2 id="comparison" data-short="Compared with the post"><span class="num">06</span>Compared with the post and the lab’s earlier transfer</h2>
+  <div class="table-wrap">
+    <table>
+      <thead><tr><th>Claim</th><th>Plato’s Key (12 models, 1.5–27B)</th><th>This note (4 models, 0.5–2.6B)</th><th>Holds?</th></tr></thead>
+      <tbody>
+        <tr><td>Rotation transfers fact keys</td><td>41% median; self-swap 55%; 73% kept</td><td>26% median; self-swap 54%; 53% kept</td><td>✓, weaker</td></tr>
+        <tr><td>Controls near zero</td><td>0.6–2.2%</td><td>0–3.4% (median 1.9%)</td><td>✓</td></tr>
+        <tr><td>Flexible maps rarely better</td><td>7% of comparisons significantly better</td><td>Ridge higher in 4 of 12, median −2.4 points</td><td>✓</td></tr>
+        <tr><td>Retention similar within and across families</td><td>69% within vs 75% across</td><td>79% within Qwen vs 48% across</td><td>✗ (only 2 within-family pairs)</td></tr>
+        <tr><td>Chains keep almost everything</td><td>99%, none below 92%</td><td>95%, lowest 70%</td><td>✓, looser</td></tr>
+        <tr><td>256 components keep most</td><td>74%; 16 keep 4%</td><td>98%; 16 keep 29%</td><td>✓, stronger</td></tr>
+        <tr><td>Recipient layer at 22–38% depth</td><td>22–38%</td><td>median 38% (17–71%)</td><td>✓</td></tr>
+        <tr><td>Dark memories unlocked</td><td>18%; controls ≤ 1.1%</td><td>21%; controls 12.5–13%</td><td>partly: 8 points over controls</td></tr>
+        <tr><td>Fact rotation carries safety probes</td><td>not tested</td><td>no at key layers; lie probe partly at 60–70% depth</td><td>new</td></tr>
+        <tr><td>Post-trained models</td><td>open question</td><td>base → instruct: transfer 98% of self-swap; probes move with no map</td><td>new</td></tr>
+      </tbody>
+    </table>
+  </div>
+  <p>The lab’s earlier probe transfer (<a href="../../sandbagging-probe/report/">sandbagging episode 1</a>) moved the toolkit-pair probe between Qwen sizes at AUROC 0.73–0.82 with a 32-component rotation fit on neutral prompts. Here, at the key layers, both the fact rotation and a full-width neutral-text rotation move it at a median 0.66; the difference is the layer (episode 1 used the probe’s own best layer) and the width of the fit.</p>
+
+  <h2 id="implications" data-short="Implications"><span class="num">07</span>Implications for AI safety</h2>
+  <p>A cheap, label-free map between models would let one trained monitor watch many models, and would let latent messages between models (the post’s “Neuralese”) be read with one model’s tools. This note says the map the post found is not that tool yet. It lines up what models use to look up facts, at the layers where they do it; what a sandbagging or deception monitor reads lives elsewhere, and the fact map carries it at random-direction level there, and only partly further in. The map also moves a lie steering vector no better than a random one, so a direction that changes one model’s behaviour does not, through this map, change another’s. Within one model family across post-training, probes move with no map at all, which is the case most deployments face.</p>
+  <p><strong>Recommendation: do not port a safety probe or steering vector to a new model through a fact-fitted rotation without checking it on labelled examples in the new model; one labelled example per class already did as well here.</strong></p>
+
+  <h2 id="limits" data-short="What this does not show"><span class="num">08</span>What this does not show</h2>
+  <ul>
+    <li><strong>Small models only.</strong> 0.5–2.6B, four models, three families, against the post’s 1.5–27B and eight families. The fact rotation may carry more in larger models, whose transfer is higher.</li>
+    <li><strong>Few facts.</strong> 541–895 training facts per pair, against up to 5,000; a rotation fit on more facts, or on facts plus other text, might carry more.</li>
+    <li><strong>One probe recipe.</strong> Difference of means and logistic regression at the last token; other positions or a fitted subspace might move better.</li>
+    <li><strong>The behaviours are prompted, not real.</strong> “Sandbagging” here is an instruction to underperform and “lying” is a few-shot pattern, in base models; they are the probes a lab has, not evidence a model is sandbagging (see <a href="../../sandbagging-probe/report/">episode 1</a>).</li>
+    <li><strong>Exploratory parts.</strong> The depth sweep, the embedding-only check and the two norm-matched steering runs were added after the registered runs; their layers were picked by fixed depth, not by results, but they are not pre-registered tests.</li>
+    <li><strong>Re-implementation.</strong> No code was released with the post; prompts, recall rule, layer search and controls are my reading of its text.</li>
+    <li><strong>Statistics.</strong> Bootstrap intervals over test items per pair; no correction for the many pairs and conditions; ridge and the rotation were not compared with a per-pair significance test.</li>
+  </ul>
+
+  <h2 id="reproduce"><span class="num">09</span>Reproduce it</h2>
+  <p>Everything runs on one laptop. <code>./reproduce.sh</code> redraws every figure and number from the shipped <code>results/</code> in seconds; <code>./reproduce.sh --dry-run</code> prints every command; <code>./reproduce.sh --models</code> reruns everything from the model downloads (about 3 hours on an Apple M5 Max). The map itself is a few lines (<a href="../README.md">README.md</a>):</p>
+  <pre><code>U, _, Vt = np.linalg.svd((ZB - ZB.mean(0)).T @ (ZA - ZA.mean(0)), full_matrices=False)
+R = U @ Vt                                          # semi-orthogonal, d_B x d_A
+s = np.linalg.norm(ZB - ZB.mean(0)) / np.linalg.norm(ZA - ZA.mean(0))
+key_B = ZB.mean(0) + s * (zA - ZA.mean(0)) @ R.T    # a hidden state
+probe_B = R @ w_A                                   # a direction</code></pre>
+
+  <h2 id="next" data-short="What's next"><span class="num">10</span>What’s next</h2>
+  <ul>
+    <li>Fit one rotation on fact keys and last-token states together, and test whether probes then carry without losing fact transfer.</li>
+    <li>Repeat the probe test on the post’s larger models, where fact transfer is higher.</li>
+    <li>Use the lab’s password-locked model (<a href="../../sandbagging-behaviour/report/">sandbagging episode 2</a>) for a probe of real, not prompted, sandbagging.</li>
+  </ul>
+
+  <h2 id="questions" data-short="Questions"><span class="num">11</span>Questions and answers</h2>
+  <h3 id="faq-what">What is Plato’s Key?</h3>
+  <p>A Hazy Research post (Nov 2026) showing that one rotation and one scale, fit in closed form on facts two models both know, let one LLM use another’s hidden state for a fact: swap a rotated “France” state from model A into model B’s prompt about Germany, and B answers “Paris”.</p>
+  <h3 id="faq-replicate">Does Plato’s Key replicate on small models?</h3>
+  <p>Yes, more weakly. On four base models of 0.5–2.6B, the rotation makes the recipient give the donor’s answer in a median 26% of swaps, 53% of what the recipient’s own state achieves; controls stay at 0–3.4%; chains keep 95% and 256 principal components keep 98%.</p>
+  <h3 id="faq-probe">Can a probe trained on one LLM be used on another through this rotation?</h3>
+  <p>Not at the layers where the rotation moves facts: sandbagging, lie and truth probes score AUROC 0.51–0.54 there, at random-direction level. Refit at 60–70% depth, a lie probe keeps about 0.75 against 0.90–0.95 for the recipient’s own; a sandbagging-instruction probe never carries.</p>
+  <h3 id="faq-instruct">Do base and instruct models share the rotation?</h3>
+  <p>For Qwen2.5-1.5B and its instruct version, yes, and they barely need one: keys transfer at 98% of self-swap, and probes move with or without the rotation at 0.78–0.91 AUROC.</p>
+
+  <h2 id="appendix" data-short="Appendix: data"><span class="num">A</span>Appendix: data</h2>
+  <p>Every number comes from a file in <code>results/</code> or <code>data/</code>; <a href="../README.md"><code>README.md</code></a> describes every field.</p>
+  <ul>
+    <li><code>data/facts.jsonl</code>: the 5,382 candidate facts; <code>results/recall_&lt;model&gt;.jsonl</code>: each model’s continuation and recall flag.</li>
+    <li><code>results/transfer_&lt;A&gt;_&lt;B&gt;.json</code>: layer search, every test condition, 40 example swaps; <code>results/chain.json</code>; <code>results/boring_embedding.json</code>.</li>
+    <li><code>data/probe_sets.json</code>: every probe item and steering prompt; <code>results/probes.json</code>: every AUROC, baseline and depth-sweep point.</li>
+    <li><code>results/steer.json</code>, <code>results/steer_resid.json</code>, <code>results/steer_depth0.6_resid.json</code>: steering rates and example replies; <code>results/dark.json</code>.</li>
+    <li><code>results/summary.json</code>: every number quoted here, and the scored predictions.</li>
+  </ul>
+  <h3 id="techniques">Techniques</h3>
+  <div class="table-wrap">
+    <table>
+      <tbody>
+        <tr><th scope="row">Cross-model map</th><td>Orthogonal Procrustes with one global scale (closed form); ridge; principal-component rotations; random and shuffled-pair controls</td></tr>
+        <tr><th scope="row">Intervention</th><td>Single hidden-state swap at the subject’s last token; additive steering at every position</td></tr>
+        <tr><th scope="row">Measurement</th><td>Greedy continuation starts with the answer; AUROC of linear probes (difference of means, logistic regression)</td></tr>
+        <tr><th scope="row">Statistics</th><td>Bootstrap 95% intervals over test items (2,000 resamples); 1,000 random directions per probe test</td></tr>
+      </tbody>
+    </table>
+  </div>
+  <h3 id="tech-stack">Tech stack</h3>
+  <div class="table-wrap">
+    <table>
+      <tbody>
+        <tr><th scope="row">Models</th><td>Qwen2.5-0.5B, Qwen2.5-1.5B, Qwen2.5-1.5B-Instruct (Apache-2.0), Llama-3.2-1B (Llama 3.2 Community Licence), Gemma-2-2B (Gemma Terms of Use)</td></tr>
+        <tr><th scope="row">Inference</th><td>PyTorch and Hugging Face Transformers with forward hooks, float32, Apple Metal</td></tr>
+        <tr><th scope="row">Compute</th><td>One laptop (Apple M5 Max), about 3 hours; no cloud spend</td></tr>
+        <tr><th scope="row">Data</th><td>Linearity of Relation Decoding factual relations (MIT), AdvBench (MIT), ai-metacognition-toolkit contrast pairs (MIT), hand-written fact lists</td></tr>
+      </tbody>
+    </table>
+  </div>
+  <h3 id="revisions">Revision history</h3>
+  <ul class="revisions">
+    <li><strong>Nov 29, 2026:</strong> First published.</li>
+  </ul>
+  <h3 id="cite">How to cite</h3>
+  <pre><code>@misc{lie2026platoskey,
+  author = {Albert Lie},
+  title  = {Does one rotation carry a safety probe from one LLM to another?},
+  year   = {2026},
+  month  = nov,
+  url    = {https://albertlieyingadrian.github.io/steerlab/experiments/platos-key/report/}
+}</code></pre>
+  <footer class="note">Replicates Hazy Research’s “Plato’s Key” (hazyresearch.stanford.edu/blog/2026-11-25-platos-key). Models: Qwen2.5 (Apache-2.0), Llama 3.2 (Llama 3.2 Community Licence), Gemma 2 (Gemma Terms of Use). Data: LRE relations, AdvBench and the ai-metacognition-toolkit pairs (MIT). Replies quoted are short excerpts of model output.</footer>
+</article>
+</div>
+<script src="hero_data.js"></script>
+<script>
+(function () {
+  var D = window.PK_HERO, svg = document.getElementById("pk-scene");
+  if (!D || !svg) return;
+  var NS = "http://www.w3.org/2000/svg", W = 1600, H = 900, pad = 60;
+  var all = D.own.concat(D.rotated, D.donor_unaligned);
+  function q(arr, i, p) { var v = arr.map(function (x) { return x[i]; }).sort(function (a, b) { return a - b; }); return v[Math.floor(p * (v.length - 1))]; }
+  var x0 = q(all, 0, 0.01), x1 = q(all, 0, 0.99), y0 = q(all, 1, 0.01), y1 = q(all, 1, 0.99);
+  function X(v) { return pad + (v - x0) / (x1 - x0) * (W - 2 * pad); }
+  function Y(v) { return H - pad - (v - y0) / (y1 - y0) * (H - 2 * pad); }
+  var lines = [], dons = [], hint = document.getElementById("pk-hint");
+  function label(i, who) { return D.subject[i] + " (" + D.relation[i].replace(/_/g, " ") + "): " + who; }
+  D.own.forEach(function () { var l = document.createElementNS(NS, "line"); svg.appendChild(l); lines.push(l); });
+  D.own.forEach(function (p, i) {
+    var c = document.createElementNS(NS, "circle"); c.setAttribute("class", "own"); c.setAttribute("r", 6);
+    c.setAttribute("cx", X(p[0])); c.setAttribute("cy", Y(p[1])); svg.appendChild(c);
+    c.addEventListener("mouseenter", function () { hint.textContent = label(i, "Llama-3.2-1B's own key"); });
+  });
+  D.own.forEach(function (p, i) {
+    var c = document.createElementNS(NS, "circle"); c.setAttribute("class", "don"); c.setAttribute("r", 6); svg.appendChild(c); dons.push(c);
+    c.addEventListener("mouseenter", function () { hint.textContent = label(i, "Gemma-2-2B's key"); });
+  });
+  function draw(t) {
+    D.own.forEach(function (p, i) {
+      var a = D.donor_unaligned[i], b = D.rotated[i];
+      var x = X(a[0] * (1 - t) + b[0] * t), y = Y(a[1] * (1 - t) + b[1] * t);
+      dons[i].setAttribute("cx", x); dons[i].setAttribute("cy", y);
+      lines[i].setAttribute("x1", X(p[0])); lines[i].setAttribute("y1", Y(p[1])); lines[i].setAttribute("x2", x); lines[i].setAttribute("y2", y);
+    });
+  }
+  var s = document.getElementById("pk-t"), sv = document.getElementById("pk-tv");
+  s.addEventListener("input", function () { sv.textContent = (+s.value).toFixed(2); draw(+s.value); });
+  draw(1);
+})();
+</script>
+<script src="../../shared/report.js?v=50"></script>
+</body>
+</html>
