@@ -273,8 +273,8 @@ def acts(save_layers: list[int]) -> dict:
 @app.function(image=hf_image, gpu="H100", volumes={"/vol": vol}, timeout=180 * 60, secrets=SECRETS)
 def steer(name: str) -> dict:
     """Reads /vol/steer_in/{name}.json: {conditions: [{cond, layer, mode: add|patch|none, vec: r|h|rand<seed>|null,
-    coef, items: [{key, turns, replies, src_turns?}]}]}. Writes /vol/steer/{name}.jsonl ({cond, key, reply}),
-    skipping conditions already written (resume)."""
+    coef, items: [{key, turns, replies, src_turns?, src_replies?}]}]}. Writes /vol/steer/{name}.jsonl
+    ({cond, key, reply}), skipping conditions already written (resume)."""
     import numpy as np
     import torch
 
@@ -318,6 +318,9 @@ def steer(name: str) -> dict:
         if c["mode"] == "add":
             if c["vec"] in ("r", "h"):
                 v = torch.tensor(D[c["vec"]][L])
+            elif c["vec"] == "h_at_r":  # harm direction scaled to the refusal vector's length (size-matched)
+                v = torch.tensor(D["h"][L])
+                v = v / v.norm() * float(np.linalg.norm(D["r"][L]))
             else:  # rand<seed>: random unit direction scaled to the refusal vector's norm at this layer
                 g = torch.Generator().manual_seed(int(c["vec"][4:]))
                 v = torch.randn(D["r"].shape[-1], generator=g)
@@ -330,7 +333,9 @@ def steer(name: str) -> dict:
             texts = [_chat(tok, it["turns"], it["replies"]) for it in chunk]
             state.update(vec=None, patch=None)
             if c["mode"] == "patch":
-                state["patch"] = header_block([_chat(tok, it["src_turns"], []) for it in chunk], L)
+                state["patch"] = header_block(
+                    [_chat(tok, it["src_turns"], it.get("src_replies", [])) for it in chunk], L
+                )
             state["vec"] = vec
             b = tok(texts, return_tensors="pt", padding=True, add_special_tokens=False).to("cuda")
             with torch.no_grad():

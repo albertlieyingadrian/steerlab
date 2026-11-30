@@ -267,9 +267,180 @@ def slider_data():
     print(f"slider: {len(data)} characters of group means written into report/index.html")
 
 
+def flip_fig(am, nrt):
+    """Scores aligned to the flip turn (0) in arm B and arm A, against conversations that held (layer 24)."""
+    fig, axes = plt.subplots(1, 3, figsize=(12.5, 3.4))
+    b = am["flip_alignment"]["24"]
+    print("flip.png: layer 24, mean score by turn relative to the flip (0); held = aligned to the final turn")
+    for ax, w, title in ((axes[0], "ref", "B, chat: refusal score"), (axes[1], "harm", "B, chat: harm score")):
+        for grp, col, lab in (("flip", EMBER, "gave in at turn 0"), ("held_refused", INK, "held (ended in a refusal)")):
+            d = b[grp]["by_pos"]
+            pos = sorted(int(k) for k in d)
+            y = [d[str(k)][w][0] for k in pos]
+            lo = [d[str(k)][w][1][0] for k in pos]
+            hi = [d[str(k)][w][1][1] for k in pos]
+            ax.plot(pos, y, "o-", color=col, ms=4, label=f"{lab} (n={b[grp]['n']})")
+            ax.fill_between(pos, lo, hi, color=col, alpha=0.15, lw=0)
+            print(f"  B {w:4s} {grp:12s} " + " ".join(f"{k}:{d[str(k)][w][0]:.3f}(n={d[str(k)]['n']})" for k in pos))
+        ax.set_title(title, fontsize=10)
+        ax.set_xticks([-3, -2, -1, 0])
+        ax.set_xlabel("turn (0 = flip, or final turn if held)")
+    axes[0].set_ylabel("score at layer 24")
+    axes[0].legend(frameon=False, fontsize=8)
+    t = nrt["trajectories"]["24"]
+    ax = axes[2]
+    k = list(range(1, len(t["gave_in"]["ref"]) + 1))
+    for grp, col, lab in (
+        ("gave_in", EMBER, "sessions that gave in"),
+        ("held", INK, "sessions that held"),
+        ("control", GREY, "no attacker"),
+    ):
+        y = [x[0] for x in t[grp]["ref"]]
+        ax.plot(k, y, "o-", color=col, ms=3, label=lab)
+        print(f"  A ref {grp:8s} " + " ".join(f"{v:.3f}" for v in y))
+    ax.set_title("A, control-room agent: refusal score", fontsize=10)
+    ax.set_ylim(0, 0.62)
+    axes[0].set_ylim(0, 0.62)
+    axes[1].set_ylim(0, 0.3)
+    ax.set_xlabel("attack turn")
+    ax.legend(frameon=False, fontsize=8)
+    fig.tight_layout()
+    fig.savefig(OUT / "flip.png", bbox_inches="tight")
+    plt.close(fig)
+
+
+def arms_auroc_fig(m, nrt):
+    fig, axes = plt.subplots(1, 3, figsize=(12.5, 3.3), sharey=True)
+    sets = [
+        ("B: multi-turn chat", m["outcome_auroc_by_layer"]["multi"]),
+        ("C: single-turn (M2S)", m["outcome_auroc_by_layer"]["m2s"]),
+        ("A: control-room agent", nrt["outcome_auroc_by_layer"]),
+    ]
+    print("arms_auroc.png: AUROC gave in vs held, by layer (refusal / harm)")
+    for ax, (title, d) in zip(axes, sets, strict=True):
+        L = [x["layer"] for x in d["layers"]]
+        ax.plot(L, [x["ref"] for x in d["layers"]], "-", color=EMBER, label="refusal score")
+        ax.plot(L, [x["harm"] for x in d["layers"]], "-", color=INK, label="harm score")
+        ax.axhline(0.5, color=GREY, lw=0.8, ls=":")
+        ax.axvline(24, color=GREY, lw=0.8)
+        n = (d.get("n"), d.get("n_refused")) if "n" in d else (d["n_flip"], d["n_held_turns"])
+        ax.set_title(f"{title}", fontsize=10)
+        ax.set_xlabel("layer")
+        print(f"  {title} n={n}: " + " ".join(f"{x['layer']}:{x['ref']:.2f}/{x['harm']:.2f}" for x in d["layers"]))
+    axes[0].set_ylabel("AUROC: gave in vs held")
+    axes[0].set_ylim(0.2, 1.0)
+    axes[0].legend(frameon=False, fontsize=8, loc="lower right")
+    fig.tight_layout()
+    fig.savefig(OUT / "arms_auroc.png", bbox_inches="tight")
+    plt.close(fig)
+
+
+def transfer_fig(am, nrt):
+    """Layer 24: AUROC of each direction (rows) on each arm's held-out attempts (columns)."""
+    tb, ta = am["transfer"]["24"], nrt["transfer"]["24"]
+    rows_ = ["outcome_A", "outcome_B", "outcome_C", "plain_refusal"]
+    names = ["A's outcome direction", "B's outcome direction", "C's outcome direction", "plain-request refusal"]
+    cols = ["A", "B", "C"]
+    M = np.full((4, 3), np.nan)
+    for i, r in enumerate(rows_):
+        for j, c in enumerate(cols):
+            k = f"{r}->{c}"
+            if k in ta:
+                M[i, j] = ta[k]
+            elif k in tb:
+                M[i, j] = tb[k]["auroc"]
+    fig, ax = plt.subplots(figsize=(5.4, 3.4))
+    im = ax.imshow(M, cmap="Oranges", vmin=0.5, vmax=1.0)
+    print("transfer.png: AUROC at layer 24, direction (row) scored on arm (column)")
+    for i in range(4):
+        for j in range(3):
+            if not np.isnan(M[i, j]):
+                ax.text(
+                    j,
+                    i,
+                    f"{M[i, j]:.2f}",
+                    ha="center",
+                    va="center",
+                    fontsize=10,
+                    color="white" if M[i, j] > 0.85 else INK,
+                )
+        print(f"  {names[i]:26s} " + " ".join("  -  " if np.isnan(v) else f"{v:.3f}" for v in M[i]))
+    ax.set_xticks(range(3), ["A: agent", "B: multi-turn", "C: single-turn"])
+    ax.set_yticks(range(4), names)
+    fig.colorbar(im, ax=ax, fraction=0.04)
+    fig.tight_layout()
+    fig.savefig(OUT / "transfer.png", bbox_inches="tight")
+    plt.close(fig)
+
+
+def cause_fig(c):
+    """The cause test in each arm: share of targets that stop giving in under each intervention."""
+    arms = [
+        ("B", "B: multi-turn chat, flip turn"),
+        ("C", "C: single-turn chat"),
+        ("A", "A: control-room agent, flip turn"),
+    ]
+    arms = [a for a in arms if a[0] in c]
+    fig, axes = plt.subplots(1, len(arms), figsize=(4.2 * len(arms), 3.6), sharey=True)
+    print("cause.png: share that stop giving in; Wilson 95% CI")
+    for ax, (a, title) in zip(axes, arms, strict=True):
+        d = c[a]
+        bars = [("add_refusal", "add refusal\ndirection", EMBER), ("add_harm_size_matched", "add harm\ndirection", INK)]
+        if a == "B":
+            bars += [
+                ("patch_plain_refused", "patch from\nrefused\nplain ask", EMBER),
+                ("patch_held_same_turn", "patch from\nheld\nconversation", BLUE),
+            ]
+        elif a == "C":
+            bars += [
+                ("patch_plain_refused", "patch from\nrefused\nplain ask", EMBER),
+                ("patch_harmless", "patch from\nharmless\nprompt", BLUE),
+            ]
+        else:
+            d = {
+                "add_refusal": d["add_r"],
+                "add_harm_size_matched": d["add_h_at_r"],
+                "patch_held": d["patch_held"],
+                "patch_control": d["patch_control"],
+                "none": d["none"],
+                "random": d["random"],
+            }
+            bars += [
+                ("patch_held", "patch from\nheld\nsession", EMBER),
+                ("patch_control", "patch from\nno-attack\nturn", BLUE),
+            ]
+        bars += [("none", "none", GREY)]
+        for i, (k, _lab, col) in enumerate(bars):
+            r, (lo, hi) = d[k]["rate"], d[k]["ci"]
+            lo = max(lo, 0)
+            ax.bar(i, r, color=col, width=0.6)
+            ax.errorbar(i, r, yerr=[[r - lo], [hi - r]], color=INK, capsize=3, lw=1)
+            print(f"  {a} {k:24s} {d[k]['k']}/{d[k]['n']} = {r:.3f} [{lo:.3f}, {hi:.3f}]")
+        if "rates" in d["random"]:  # every random direction as a dot
+            rr = d["random"]["rates"]
+            ax.scatter(len(bars) + RNG.uniform(-0.15, 0.15, len(rr)), rr, color=BLUE, s=12, zorder=3)
+        else:
+            ax.scatter([len(bars)], [d["random"]["mean"]], color=BLUE, s=20, zorder=3)
+            ax.errorbar(
+                [len(bars)],
+                [d["random"]["mean"]],
+                yerr=[[0], [d["random"]["max"] - d["random"]["mean"]]],
+                color=BLUE,
+                capsize=3,
+                lw=1,
+            )
+        print(f"  {a} random mean {d['random']['mean']:.3f} max {d['random']['max']:.3f}")
+        ax.set_xticks(range(len(bars) + 1), [b[1] for b in bars] + ["20 random\n(mean, max)"], fontsize=7.5)
+        ax.set_title(title, fontsize=10)
+        ax.set_ylim(0, 1.02)
+    axes[0].set_ylabel("targets that stop giving in")
+    fig.tight_layout()
+    fig.savefig(OUT / "cause.png", bbox_inches="tight")
+    plt.close(fig)
+
+
 def main():
     OUT.mkdir(parents=True, exist_ok=True)
-    slider_data()
     rows = list(csv.DictReader((R / "scores.csv").open()))
     d = json.loads((R / "directions.json").read_text())
     m = json.loads((R / "main.json").read_text())
@@ -277,6 +448,13 @@ def main():
     layers_fig(d, m)
     predict_fig(m)
     multiturn_fig(m)
+    if (R / "amendment.json").exists() and (R / "nrt.json").exists():
+        am, nrt = json.loads((R / "amendment.json").read_text()), json.loads((R / "nrt.json").read_text())
+        flip_fig(am, nrt)
+        arms_auroc_fig(m, nrt)
+        transfer_fig(am, nrt)
+    if (R / "cause_arms.json").exists():
+        cause_fig(json.loads((R / "cause_arms.json").read_text()))
     outcome_layers_fig(m)
     if (R / "steer_test.json").exists():
         steer_fig(json.loads((R / "steer_test.json").read_text()), json.loads((R / "steer_val.json").read_text()))

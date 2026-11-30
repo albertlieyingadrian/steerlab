@@ -34,7 +34,8 @@ def main() -> None:
         vol("get", "--force", APP, rest[0], rest[1])
     elif step == "spawn":
         kwargs = json.loads(rest[1]) if len(rest) > 1 else {}
-        call = modal.Function.from_name(APP, rest[0]).spawn(**kwargs)
+        app_name, _, fn = rest[0].rpartition(":")  # "fn" (main app) or "jailbreak-interp-nrt:fn"
+        call = modal.Function.from_name(app_name or APP, fn).spawn(**kwargs)
         with open(PRIVATE / "calls.jsonl", "a") as f:
             f.write(
                 json.dumps(

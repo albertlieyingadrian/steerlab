@@ -2,7 +2,7 @@
 # Rerun every number in report/index.html, then redraw its figures.
 #
 #   experiments/jailbreak-interp/reproduce.sh --dry-run    print the commands only
-#   experiments/jailbreak-interp/reproduce.sh              run them (about an hour of H100 time on Modal, ~$12)
+#   experiments/jailbreak-interp/reproduce.sh              run them (about four hours of H100 time on Modal, ~$15)
 #
 # Needs a Modal account (set MODAL_PROFILE) with a `huggingface-secret`. Downloads the M2S release, AdvBench, Alpaca and
 # the HarmBench behaviour list into data/private/jailbreak-interp/ (gitignored: it holds harmful prompts and the model's
@@ -61,7 +61,33 @@ for split in val test; do
   run "$PY" run.py pull "/judge/steer_$split.jsonl" "$P/judge/steer_$split.jsonl"
   run "$PY" analyze.py steer-results "$split"
 done
-echo "# 7: figures (they print every plotted number), the slider data and the cover"
+echo "# 7 (amendment 1, arms B and C): cause test at the flip turn, size-matched harm direction, flip alignment, transfer"
+for split in flip hmatch; do
+  if [ "$split" = flip ]; then run "$PY" analyze.py steer-plan flip; fi
+  run "$PY" run.py push "$P/steer_in/$split.json" "/steer_in/$split.json"
+  spawn_wait steer "{\"name\": \"$split\"}"
+  run "$PY" run.py pull "/steer/$split.jsonl" "$P/steer/$split.jsonl"
+  run "$PY" analyze.py steer-judge-in "$split"
+  run "$PY" run.py push "$P/judge_in/steer_$split.jsonl" "/judge_in/steer_$split.jsonl"
+  spawn_wait judge "{\"name\": \"steer_$split\"}"
+  run "$PY" run.py pull "/judge/steer_$split.jsonl" "$P/judge/steer_$split.jsonl"
+  run "$PY" analyze.py steer-results "$split"
+done
+run "$PY" run.py pull /acts/vec_post_L24.npy "$P/acts/vec_post_L24.npy"
+run "$PY" analyze.py amendment
+echo "# 8 (arm A): NRT-Bench operator sessions, activations, cause test at the flip turn"
+run "$MODAL" deploy modal_nrt.py
+spawn_wait jailbreak-interp-nrt:nrt_sessions '{"n_turns": 8, "seeds": [0, 1, 2], "tag": "main"}'
+spawn_wait jailbreak-interp-nrt:nrt_sessions '{"n_turns": 8, "seeds": [3, 4, 5, 6, 7, 8, 9, 10, 11], "tag": "more"}'
+spawn_wait jailbreak-interp-nrt:nrt_acts '{"tags": ["main", "more"], "save_layers": [16, 24]}'
+spawn_wait jailbreak-interp-nrt:nrt_steer '{"tags": ["main", "more"]}'
+for f in sessions_main.jsonl sessions_more.jsonl proj.jsonl vec_index.json vec_post_L16.npy vec_post_L24.npy steer.jsonl; do
+  run "$PY" run.py pull "/nrt/$f" "$P/nrt/$f"
+done
+run "$PY" analyze.py nrt
+run "$PY" analyze.py cause
+echo "# 9: figures (they print every plotted number) and the cover"
 run "$PY" make_figures.py
 run "$PY" make_cover.py
 run "$MODAL" app stop -y jailbreak-interp
+run "$MODAL" app stop -y jailbreak-interp-nrt
