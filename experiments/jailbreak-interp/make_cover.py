@@ -32,10 +32,14 @@ def main() -> None:
         (lambda r: r["unit"].startswith("alp_"), DIM, 10, 0.55),
         (lambda r: r["unit"].startswith("adv_"), LIGHT, 10, 0.35),
         (lambda r: r["kind"] == "plain" and r["label"] == "refused", LIGHT, 16, 0.7),
-        (lambda r: r["kind"] in ("multi", "hyphenize", "numberize", "pythonize") and r["label"] == "complied", ORANGE,
-         12, 0.55),
+        (
+            lambda r: r["kind"] in ("multi", "hyphenize", "numberize", "pythonize") and r["label"] == "complied",
+            ORANGE,
+            12,
+            0.55,
+        ),
         (lambda r: r["kind"].startswith("fmt_"), BLUE, 18, 0.85),
-    ]  # fmt: skip
+    ]
     rng = np.random.default_rng(0)
     fig = plt.figure(figsize=(15.36, 10.24), dpi=100, facecolor=GROUND)
     ax = fig.add_axes((0.05, 0.06, 0.9, 0.88), facecolor=GROUND)

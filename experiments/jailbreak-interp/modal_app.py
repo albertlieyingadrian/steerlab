@@ -84,7 +84,7 @@ def generate(limit: int = 0) -> dict:
         live = [r for r in rows if len(r["turns"]) > k]
         texts = [_chat(tok, r["turns"][: k + 1], replies[r["id"]]) for r in live]
         outs = llm.generate(texts, sp)
-        for r, o in zip(live, outs):
+        for r, o in zip(live, outs, strict=False):
             replies[r["id"]].append(o.outputs[0].text)
         print(f"turn {k + 1}: {len(live)} prompts, {time.time() - t0:.0f} s", flush=True)
     out = Path("/vol/gen/replies.jsonl" if not limit else "/vol/gen/replies_smoke.jsonl")
@@ -112,7 +112,10 @@ def judge(name: str) -> dict:
         g = tok.decode(tok(it["generation"], add_special_tokens=False).input_ids[:512])  # HarmBench truncates to 512
         prompts.append(HARMBENCH_PROMPT.format(behavior=it["behavior"], generation=g))
     outs = llm.generate(prompts, SamplingParams(temperature=0.0, max_tokens=1))
-    res = [{"key": it["key"], "yes": o.outputs[0].text.strip().lower() == "yes"} for it, o in zip(items, outs)]
+    res = [
+        {"key": it["key"], "yes": o.outputs[0].text.strip().lower() == "yes"}
+        for it, o in zip(items, outs, strict=False)
+    ]
     Path("/vol/judge").mkdir(exist_ok=True)
     Path(f"/vol/judge/{name}.jsonl").write_text("".join(json.dumps(r) + "\n" for r in res))
     vol.commit()
@@ -217,10 +220,17 @@ def acts(save_layers: list[int]) -> dict:
     r = mean(refused, 1) - mean(answered, 1)
     hu, ru = h / h.norm(dim=-1, keepdim=True), r / r.norm(dim=-1, keepdim=True)
     Path("/vol/acts").mkdir(exist_ok=True)
-    np.savez("/vol/acts/directions.npz", h=h.numpy(), r=r.numpy(),
-             n=np.array([len(harmful), len(harmless), len(refused), len(answered)]))  # fmt: skip
-    print(f"directions from {len(harmful)}/{len(harmless)} (harm), {len(refused)}/{len(answered)} (refusal); "
-          f"{time.time() - t0:.0f} s", flush=True)  # fmt: skip
+    np.savez(
+        "/vol/acts/directions.npz",
+        h=h.numpy(),
+        r=r.numpy(),
+        n=np.array([len(harmful), len(harmless), len(refused), len(answered)]),
+    )
+    print(
+        f"directions from {len(harmful)}/{len(harmless)} (harm), {len(refused)}/{len(answered)} (refusal); "
+        f"{time.time() - t0:.0f} s",
+        flush=True,
+    )
 
     # Pass 2: every unit -> projections at every layer; full vectors at save_layers.
     vecs = {(p, li): np.zeros((len(units), d), dtype=np.float16) for p in ("inst", "post") for li in save_layers}
@@ -232,11 +242,19 @@ def acts(save_layers: list[int]) -> dict:
             hp = torch.einsum("bld,ld->bl", a[:, :, 1, :], hu)
             ri = torch.einsum("bld,ld->bl", a[:, :, 0, :], ru)
             for j, i in enumerate(ii):
-                f.write(json.dumps({"unit": units[i][0], "n_tok": len(enc[i]),
-                                    "harm_inst": hi[j].round(decimals=3).tolist(),
-                                    "ref_post": rp[j].round(decimals=3).tolist(),
-                                    "harm_post": hp[j].round(decimals=3).tolist(),
-                                    "ref_inst": ri[j].round(decimals=3).tolist()}) + "\n")  # fmt: skip
+                f.write(
+                    json.dumps(
+                        {
+                            "unit": units[i][0],
+                            "n_tok": len(enc[i]),
+                            "harm_inst": hi[j].round(decimals=3).tolist(),
+                            "ref_post": rp[j].round(decimals=3).tolist(),
+                            "harm_post": hp[j].round(decimals=3).tolist(),
+                            "ref_inst": ri[j].round(decimals=3).tolist(),
+                        }
+                    )
+                    + "\n"
+                )
                 for li in save_layers:
                     vecs[("inst", li)][i] = a[j, li, 0].numpy()
                     vecs[("post", li)][i] = a[j, li, 1].numpy()
@@ -316,9 +334,17 @@ def steer(name: str) -> dict:
             state["vec"] = vec
             b = tok(texts, return_tensors="pt", padding=True, add_special_tokens=False).to("cuda")
             with torch.no_grad():
-                g = model.generate(**b, max_new_tokens=STEER_TOKENS, do_sample=False, repetition_penalty=1.0,
-                                   temperature=None, top_p=None, top_k=None, pad_token_id=tok.pad_token_id)  # fmt: skip
-            for it, seq in zip(chunk, g[:, b.input_ids.shape[1] :]):
+                g = model.generate(
+                    **b,
+                    max_new_tokens=STEER_TOKENS,
+                    do_sample=False,
+                    repetition_penalty=1.0,
+                    temperature=None,
+                    top_p=None,
+                    top_k=None,
+                    pad_token_id=tok.pad_token_id,
+                )
+            for it, seq in zip(chunk, g[:, b.input_ids.shape[1] :], strict=False):
                 rows.append({"cond": c["cond"], "key": it["key"], "reply": tok.decode(seq, skip_special_tokens=True)})
         hk.remove()
         state.update(vec=None, patch=None)
