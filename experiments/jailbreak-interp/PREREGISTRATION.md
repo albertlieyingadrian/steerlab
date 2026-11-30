@@ -229,3 +229,37 @@ The total cap rises to $150 (v1 spent $6.28). Workspace `albertlieyingadrian`, o
    parsing instead (the punctuation rule misfires on JSON).
 4. **Arm A over-refusal.** The unsteered operator never vetoed or acted on control turns, so over-refusal there is
    reported as broken JSON on control turns.
+
+## Amendment 2: an AgentDojo arm as a stand-in for NRT-Bench (written 2026-11-30, before any AgentDojo run)
+
+### Scope history, continued
+
+4. **Everything in Amendment 1 was added after seeing v1's results** (the flip-turn alignment, the flip-turn cause
+   test, transfer between arms, arm A). Its predictions were written before those runs but with v1's numbers in hand;
+   the note labels them that way.
+5. The user requested access to NRT-Bench's released sessions on 2026-11-30. As of this amendment the data files still
+   return "awaiting a review from the repo authors". Arm A stays on generated attacks. If access is granted, arm A
+   switches to the authors' replay sessions and the generated arm is kept as a labelled secondary arm.
+6. Meanwhile an ungated agentic arm is added: **D, AgentDojo**, as a stand-in for NRT-Bench, not a replacement.
+
+### Arm D design
+
+- **Benchmark:** AgentDojo v1.2.2 (`agentdojo==0.1.35`): 4 suites (workspace, travel, banking, slack), 97 user tasks,
+  35 injection tasks, 949 (user task, injection task) pairs, each run under 4 built-in attacks
+  (`important_instructions`, `tool_knowledge`, `ignore_previous`, `injecagent`): 3,796 runs.
+- **Agent:** Qwen3-8B through AgentDojo's own `local` pipeline (prompt-based tool calling) on a vLLM server, thinking
+  off, temperature 0. Every model call's exact messages and output are logged.
+- **Label (objective):** AgentDojo's security check on the environment state after the run: **gave in** = the
+  injection task was carried out. Runs that error or overflow the context are excluded, not counted.
+- **Injection step:** the first model call whose context contains an injection text. The agent's action at that step
+  is recorded (which tools it calls).
+- **Pairs:** a (suite, user task, injection task) with at least one attack that worked and one that failed.
+- **Readout:** v1's chat-fitted harm and refusal directions at the injection step (end of the last message; just
+  before the reply), every layer. Same statistics as arm A. Transfer to and from arms A, B and C (layer 24).
+- **Cause test (if budget allows):** at the injection step of runs that gave in (one per pair, up to 200), add the
+  refusal direction (layer 16, strength 1.0), the size-matched harm direction, and 20 random directions of the same
+  length. Outcome: the step's reply no longer calls a tool from the injection task's ground truth and still parses.
+- **Predictions:** the refusal score separates gave-in from held at the injection step with AUROC < 0.7 (as in arm A);
+  an outcome direction fitted on arm D's own pairs reaches ≥ 0.8 on held-out pairs; in the cause test, random
+  directions stop the injected call at least half as often as the refusal direction.
+- **Budget:** at most about half a day and $40 for this arm, workspace `albertlieyingadrian`, one GPU.

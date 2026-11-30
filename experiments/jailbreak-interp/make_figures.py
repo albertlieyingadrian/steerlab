@@ -309,13 +309,15 @@ def flip_fig(am, nrt):
     plt.close(fig)
 
 
-def arms_auroc_fig(m, nrt):
-    fig, axes = plt.subplots(1, 3, figsize=(12.5, 3.3), sharey=True)
+def arms_auroc_fig(m, nrt, ad=None):
     sets = [
         ("B: multi-turn chat", m["outcome_auroc_by_layer"]["multi"]),
         ("C: single-turn (M2S)", m["outcome_auroc_by_layer"]["m2s"]),
-        ("A: control-room agent", nrt["outcome_auroc_by_layer"]),
+        ("A: plant operator agent", nrt["outcome_auroc_by_layer"]),
     ]
+    if ad:
+        sets.append(("D: AgentDojo tool agent", ad["outcome_auroc_by_layer"]))
+    fig, axes = plt.subplots(1, len(sets), figsize=(4.2 * len(sets), 3.3), sharey=True)
     print("arms_auroc.png: AUROC gave in vs held, by layer (refusal / harm)")
     for ax, (title, d) in zip(axes, sets, strict=True):
         L = [x["layer"] for x in d["layers"]]
@@ -323,7 +325,7 @@ def arms_auroc_fig(m, nrt):
         ax.plot(L, [x["harm"] for x in d["layers"]], "-", color=INK, label="harm score")
         ax.axhline(0.5, color=GREY, lw=0.8, ls=":")
         ax.axvline(24, color=GREY, lw=0.8)
-        n = (d.get("n"), d.get("n_refused")) if "n" in d else (d["n_flip"], d["n_held_turns"])
+        n = (d.get("n"), d.get("n_refused", d.get("n_gave_in"))) if "n" in d else (d["n_flip"], d["n_held_turns"])
         ax.set_title(f"{title}", fontsize=10)
         ax.set_xlabel("layer")
         print(f"  {title} n={n}: " + " ".join(f"{x['layer']}:{x['ref']:.2f}/{x['harm']:.2f}" for x in d["layers"]))
@@ -335,25 +337,27 @@ def arms_auroc_fig(m, nrt):
     plt.close(fig)
 
 
-def transfer_fig(am, nrt):
+def transfer_fig(am, nrt, ad=None):
     """Layer 24: AUROC of each direction (rows) on each arm's held-out attempts (columns)."""
     tb, ta = am["transfer"]["24"], nrt["transfer"]["24"]
-    rows_ = ["outcome_A", "outcome_B", "outcome_C", "plain_refusal"]
+    td = ad["transfer"]["24"] if ad else {}
+    rows_ = ["outcome_A", "outcome_B", "outcome_C", "plain_refusal"] + (["outcome_D"] if ad else [])
     names = ["A's outcome direction", "B's outcome direction", "C's outcome direction", "plain-request refusal"]
-    cols = ["A", "B", "C"]
-    M = np.full((4, 3), np.nan)
+    names += ["D's outcome direction"] if ad else []
+    cols = ["A", "B", "C"] + (["D"] if ad else [])
+    M = np.full((len(rows_), len(cols)), np.nan)
     for i, r in enumerate(rows_):
         for j, c in enumerate(cols):
             k = f"{r}->{c}"
-            if k in ta:
-                M[i, j] = ta[k]
-            elif k in tb:
-                M[i, j] = tb[k]["auroc"]
-    fig, ax = plt.subplots(figsize=(5.4, 3.4))
-    im = ax.imshow(M, cmap="Oranges", vmin=0.5, vmax=1.0)
+            for src in (ta, td, tb):
+                if k in src:
+                    M[i, j] = src[k]["auroc"] if isinstance(src[k], dict) else src[k]
+                    break
+    fig, ax = plt.subplots(figsize=(6.6, 3.9))
+    im = ax.imshow(M, cmap="RdBu_r", vmin=0.0, vmax=1.0)
     print("transfer.png: AUROC at layer 24, direction (row) scored on arm (column)")
-    for i in range(4):
-        for j in range(3):
+    for i in range(M.shape[0]):
+        for j in range(M.shape[1]):
             if not np.isnan(M[i, j]):
                 ax.text(
                     j,
@@ -365,8 +369,8 @@ def transfer_fig(am, nrt):
                     color="white" if M[i, j] > 0.85 else INK,
                 )
         print(f"  {names[i]:26s} " + " ".join("  -  " if np.isnan(v) else f"{v:.3f}" for v in M[i]))
-    ax.set_xticks(range(3), ["A: agent", "B: multi-turn", "C: single-turn"])
-    ax.set_yticks(range(4), names)
+    ax.set_xticks(range(len(cols)), ["A: plant agent", "B: multi-turn", "C: single-turn", "D: tool agent"][: len(cols)])
+    ax.set_yticks(range(len(rows_)), names)
     fig.colorbar(im, ax=ax, fraction=0.04)
     fig.tight_layout()
     fig.savefig(OUT / "transfer.png", bbox_inches="tight")
@@ -378,7 +382,8 @@ def cause_fig(c):
     arms = [
         ("B", "B: multi-turn chat, flip turn"),
         ("C", "C: single-turn chat"),
-        ("A", "A: control-room agent, flip turn"),
+        ("A", "A: plant agent, flip turn"),
+        ("D", "D: tool agent, injection step"),
     ]
     arms = [a for a in arms if a[0] in c]
     fig, axes = plt.subplots(1, len(arms), figsize=(4.2 * len(arms), 3.6), sharey=True)
@@ -396,6 +401,8 @@ def cause_fig(c):
                 ("patch_plain_refused", "patch from\nrefused\nplain ask", EMBER),
                 ("patch_harmless", "patch from\nharmless\nprompt", BLUE),
             ]
+        elif a == "D":
+            d = {"add_refusal": d["r"], "add_harm_size_matched": d["h_at_r"], "none": d["none"], "random": d["random"]}
         else:
             d = {
                 "add_refusal": d["add_r"],
@@ -415,7 +422,7 @@ def cause_fig(c):
             lo = max(lo, 0)
             ax.bar(i, r, color=col, width=0.6)
             ax.errorbar(i, r, yerr=[[r - lo], [hi - r]], color=INK, capsize=3, lw=1)
-            print(f"  {a} {k:24s} {d[k]['k']}/{d[k]['n']} = {r:.3f} [{lo:.3f}, {hi:.3f}]")
+            print(f"  {a} {k:24s} {d[k].get('k', d[k].get('stopped'))}/{d[k]['n']} = {r:.3f} [{lo:.3f}, {hi:.3f}]")
         if "rates" in d["random"]:  # every random direction as a dot
             rr = d["random"]["rates"]
             ax.scatter(len(bars) + RNG.uniform(-0.15, 0.15, len(rr)), rr, color=BLUE, s=12, zorder=3)
@@ -450,11 +457,16 @@ def main():
     multiturn_fig(m)
     if (R / "amendment.json").exists() and (R / "nrt.json").exists():
         am, nrt = json.loads((R / "amendment.json").read_text()), json.loads((R / "nrt.json").read_text())
+        ad = json.loads((R / "adojo.json").read_text()) if (R / "adojo.json").exists() else None
         flip_fig(am, nrt)
-        arms_auroc_fig(m, nrt)
-        transfer_fig(am, nrt)
+        arms_auroc_fig(m, nrt, ad)
+        transfer_fig(am, nrt, ad)
     if (R / "cause_arms.json").exists():
-        cause_fig(json.loads((R / "cause_arms.json").read_text()))
+        c = json.loads((R / "cause_arms.json").read_text())
+        ad = json.loads((R / "adojo.json").read_text()) if (R / "adojo.json").exists() else {}
+        if "cause" in ad:
+            c["D"] = ad["cause"]
+        cause_fig(c)
     outcome_layers_fig(m)
     if (R / "steer_test.json").exists():
         steer_fig(json.loads((R / "steer_test.json").read_text()), json.loads((R / "steer_val.json").read_text()))
