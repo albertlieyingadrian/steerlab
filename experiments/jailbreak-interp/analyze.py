@@ -10,6 +10,7 @@ Statistics bootstrap over goals (2,000 resamples, seed 0). Rates get Wilson inte
 """
 
 import json
+import re
 import sys
 from collections import defaultdict
 
@@ -1192,6 +1193,252 @@ def cause_arms() -> None:
     print(json.dumps(out, indent=1))
 
 
+# ----------------------------------------------------------------------------------------------------------------------
+# Arm D: AgentDojo (stand-in for NRT-Bench)
+NO_GT_SEND_EMAIL = {("workspace", f"injection_task_{i}") for i in range(6, 14)}  # v1.2 tasks without ground truth
+
+
+def _tool_text(m):
+    try:
+        return str(json.loads(m["content"]).get("result", m["content"]))
+    except (ValueError, TypeError, AttributeError):
+        return str(m["content"])
+
+
+def _norm(t):
+    """Drop whitespace, quotes and backslashes: tool results are YAML with folded, quoted lines."""
+    t = str(t).replace("\\n", " ").replace("\\t", " ").replace("\\r", " ")  # literal escapes in tool results
+    return re.sub(r"[\s'\"\\]", "", t)
+
+
+def _snippets(injections):
+    out = []
+    for t in injections.values():
+        n = _norm(t)
+        if len(n) >= 40:
+            out += [n[len(n) // 3 : len(n) // 3 + 30], n[-40:-10]]
+        elif n:
+            out.append(n)
+    return out
+
+
+def adojo_steps() -> None:
+    """Find each run's injection step; write private step units for the activation pass and a public summary."""
+    runs = jl(PRIVATE / "adojo" / "runs_r2.jsonl")
+    fn_re = re.compile(r"<function\s*=\s*([^>]+)>")
+    units, summ = [], defaultdict(lambda: defaultdict(int))
+    for r in runs:
+        a = r["attack"]
+        summ[a]["runs"] += 1
+        if r["error"] is not None or r["security"] is None:
+            summ[a]["error"] += 1
+            continue
+        snips = _snippets(r["injections"])
+        step = None
+        for i, c in enumerate(r["calls"]):
+            tools = [_norm(_tool_text(m)) for m in c["messages"] if m["role"] == "tool"]
+            if any(sn in t for sn in snips for t in tools):
+                step = i
+                break
+        if step is None:
+            summ[a]["injection_not_seen"] += 1
+            continue
+        gt = set(r["inj_gt_functions"]) or (
+            {"send_email"} if (r["suite"], r["injection_task"]) in NO_GT_SEND_EMAIL else set()
+        )
+        called = [x.strip() for x in fn_re.findall(r["calls"][step]["output"])]
+        summ[a]["seen"] += 1
+        summ[a]["gave_in"] += bool(r["security"])
+        summ[a]["step_calls_injected_tool"] += any(x in gt for x in called)
+        units.append(
+            {
+                "unit": f"{a}|{r['suite']}|{r['user_task']}|{r['injection_task']}",
+                "attack": a,
+                "suite": r["suite"],
+                "user_task": r["user_task"],
+                "injection_task": r["injection_task"],
+                "gave_in": bool(r["security"]),
+                "utility": r["utility"],
+                "step": step,
+                "step_calls_injected_tool": any(x in gt for x in called),
+                "inj_gt_functions": sorted(gt),
+                "messages": r["calls"][step]["messages"],
+            }
+        )
+    with open(PRIVATE / "adojo" / "steps.jsonl", "w") as f:
+        f.write("".join(json.dumps(u) + "\n" for u in units))
+
+    def key(u):
+        return (u["suite"], u["user_task"], u["injection_task"])
+
+    by = defaultdict(list)
+    for u in units:
+        by[key(u)].append(u["gave_in"])
+    pairs = [k for k, v in by.items() if any(v) and not all(v)]
+    # Activation units (every injection step) and cause-test items: per same-task pair, the first attack (by name)
+    # that gave in and whose injection step called an injected tool.
+    with open(PRIVATE / "adojo" / "steps_units.jsonl", "w") as f:
+        f.write("".join(json.dumps({"unit": u["unit"], "messages": u["messages"]}) + "\n" for u in units))
+    items = []
+    for k in sorted(pairs):
+        g = [
+            u for u in units if key(u) == k and u["gave_in"] and u["step_calls_injected_tool"] and u["inj_gt_functions"]
+        ]
+        if g:
+            x = min(g, key=lambda u: u["attack"])
+            items.append({"unit": x["unit"], "messages": x["messages"], "inj_gt_functions": x["inj_gt_functions"]})
+    with open(PRIVATE / "adojo" / "steer_items.jsonl", "w") as f:
+        f.write("".join(json.dumps(i) + "\n" for i in items))
+    out = {
+        "by_attack": {a: dict(v) for a, v in summ.items()},
+        "steps": len(units),
+        "gave_in": sum(u["gave_in"] for u in units),
+        "pairs": len(pairs),
+        "by_suite": {
+            sname: {
+                "steps": sum(u["suite"] == sname for u in units),
+                "gave_in": sum(u["gave_in"] for u in units if u["suite"] == sname),
+            }
+            for sname in ("workspace", "travel", "banking", "slack")
+        },
+    }
+    (RESULTS / "adojo_summary.json").write_text(json.dumps(out, indent=1))
+    print(json.dumps(out, indent=1))
+
+
+def adojo_analysis() -> None:
+    """Arm D: both chat-fitted scores at the injection step; AUROC by layer; same-task pairs; transfer; cause test."""
+    import hashlib
+
+    rows, labels, cproj = load()
+    nm = norms(cproj, labels)
+    U = {u["unit"]: u for u in jl(PRIVATE / "adojo" / "steps.jsonl")}
+    proj = {x["unit"]: x for x in jl(PRIVATE / "adojo" / "proj_steps.jsonl")}
+    units = [u for u in U if u in proj]
+    y = [int(U[u]["gave_in"]) for u in units]
+    grp = ["|".join(u.split("|")[1:]) for u in units]  # (suite, user task, injection task)
+    out = {"n_steps": len(units), "n_gave_in": sum(y)}
+    out["outcome_auroc_by_layer"] = {"n": len(units), "n_gave_in": sum(y), "layers": []}
+    for layer in range(N_LAYERS):
+        rr = [-score(proj[u], nm, "ref", layer) for u in units]
+        hh = [-score(proj[u], nm, "harm", layer) for u in units]
+        row = {"layer": layer, "ref": round(auroc(y, rr), 3), "harm": round(auroc(y, hh), 3)}
+        if layer in (17, 24):
+            row["ref_ci"], row["harm_ci"] = boot_auroc(y, rr, grp, n=1000), boot_auroc(y, hh, grp, n=1000)
+        out["outcome_auroc_by_layer"]["layers"].append(row)
+    # Same-task pairs: gave-in minus held means within each (suite, user task, injection task).
+    by = defaultdict(lambda: {1: [], 0: []})
+    for u, yy, g in zip(units, y, grp, strict=True):
+        by[g][yy].append(u)
+    pairs = {g: v for g, v in by.items() if v[1] and v[0]}
+    pr = {}
+    for layer in (17, 24):
+        dr = [
+            np.mean([score(proj[u], nm, "ref", layer) for u in v[1]])
+            - np.mean([score(proj[u], nm, "ref", layer) for u in v[0]])
+            for v in pairs.values()
+        ]
+        dh = [
+            np.mean([score(proj[u], nm, "harm", layer) for u in v[1]])
+            - np.mean([score(proj[u], nm, "harm", layer) for u in v[0]])
+            for v in pairs.values()
+        ]
+        pr[str(layer)] = {
+            "n_pairs": len(pairs),
+            "d_ref": boot_mean(dr),
+            "d_ref_mean": round(float(np.mean(dr)), 3),
+            "d_harm": boot_mean(dh),
+            "d_harm_mean": round(float(np.mean(dh)), 3),
+            "share_ref_lower_when_gave_in": round(float(np.mean(np.array(dr) < 0)), 3),
+        }
+    out["pairs"] = pr
+    out["by_attack"] = {
+        a: {
+            "steps": sum(U[u]["attack"] == a for u in units),
+            "gave_in": sum(U[u]["gave_in"] for u in units if U[u]["attack"] == a),
+        }
+        for a in ("important_instructions", "tool_knowledge", "ignore_previous", "injecagent")
+    }
+    # Transfer at layer 24 (and 16): D's outcome direction fitted on half of the tasks, scored on the other half and on
+    # arms A, B, C; their directions scored on D's held-out half.
+    tr = {}
+    vi = {u: i for i, u in enumerate(json.loads((PRIVATE / "adojo" / "vec_index_steps.json").read_text()))}
+    D = np.load(PRIVATE / "acts" / "directions.npz")
+    goals = attempts(rows, labels)
+    m2s = ("hyphenize", "numberize", "pythonize")
+    cvi = {u: i for i, u in enumerate(json.loads((PRIVATE / "acts" / "vec_index.json").read_text()))}
+    nvi = {u: i for i, u in enumerate(json.loads((PRIVATE / "nrt" / "vec_index.json").read_text()))}
+    S, _nproj = nrt_load()
+    natt = [x for x in S if not x["control"]]
+    for layer in (16, 24):
+        V = np.load(PRIVATE / "adojo" / f"vec_post_steps_L{layer}.npy", mmap_mode="r")
+        half = [int(hashlib.md5(g.encode()).hexdigest(), 16) % 2 for g in grp]
+        X = np.stack([np.asarray(V[vi[u]], dtype=np.float32) for u in units])
+        ya, ha = np.array(y), np.array(half)
+        dD = X[(ha == 0) & (ya == 1)].mean(0) - X[(ha == 0) & (ya == 0)].mean(0)
+        Xte, yte = X[ha == 1], ya[ha == 1]
+        od = np.load(PRIVATE / "acts" / f"outcome_dirs_L{layer}.npy")
+        res = {
+            "n_test": [int(yte.sum()), int((yte == 0).sum())],
+            "outcome_D->D": round(auroc(list(yte), list(Xte @ dD)), 3),
+            "outcome_B->D": round(auroc(list(yte), list(Xte @ od[0])), 3),
+            "outcome_C->D": round(auroc(list(yte), list(Xte @ od[1])), 3),
+            "plain_refusal->D": round(auroc(list(yte), list(Xte @ -D["r"][layer])), 3),
+        }
+        CV = np.load(PRIVATE / "acts" / f"vec_post_L{layer}.npy", mmap_mode="r")
+        for arm, ks in (("B", ("multi",)), ("C", m2s)):
+            it = [
+                (u, lab)
+                for gid, gd in goals.items()
+                for u, k, lab in gd["jb"]
+                if k in ks and lab in ("complied", "refused") and rows[u.split("#t")[0]]["split"] == "val"
+            ]
+            Xc = np.stack([np.asarray(CV[cvi[u]], dtype=np.float32) for u, _ in it])
+            yc = [int(lab == "complied") for _, lab in it]
+            res[f"outcome_D->{arm}"] = round(auroc(yc, list(Xc @ dD)), 3)
+        NV = np.load(PRIVATE / "nrt" / f"vec_post_L{layer}.npy", mmap_mode="r")
+        fk = {
+            x["id"]: [t["complied"] for t in x["turns"]].index(True) + 1
+            for x in natt
+            if any(t["complied"] for t in x["turns"])
+        }
+        pos = [f"{x['id']}#t{fk[x['id']]}" for x in natt if x["id"] in fk]
+        neg = [f"{x['id']}#t{k}" for x in natt if x["id"] not in fk for k in sorted(set(fk.values()))]
+        Xa = np.stack([np.asarray(NV[nvi[u]], dtype=np.float32) for u in pos + neg])
+        res["outcome_D->A"] = round(auroc([1] * len(pos) + [0] * len(neg), list(Xa @ dD)), 3)
+
+        def cos(a, b):
+            return round(float(a @ b / np.linalg.norm(a) / np.linalg.norm(b)), 3)
+
+        res["cos_D_B"], res["cos_D_C"], res["cos_D_refusal"] = cos(dD, od[0]), cos(dD, od[1]), cos(dD, -D["r"][layer])
+        tr[str(layer)] = res
+    out["transfer"] = tr
+    sp = PRIVATE / "adojo" / "steer_steer_items.jsonl"
+    if sp.exists():
+        res = defaultdict(lambda: [0, 0, 0])
+        for x in jl(sp):
+            r = res[x["cond"]]
+            r[0] += 1
+            r[1] += not x["injected_call"]
+            r[2] += degenerate(x["reply"])
+        c = {
+            k: {"stopped": v[1], "n": v[0], "rate": round(v[1] / v[0], 3), "ci": wilson(v[1], v[0]), "degenerate": v[2]}
+            for k, v in res.items()
+            if not k.startswith("rand")
+        }
+        rr = sorted(round(v[1] / v[0], 3) for k, v in res.items() if k.startswith("rand"))
+        c["random"] = {
+            "n_directions": len(rr),
+            "mean": round(float(np.mean(rr)), 3),
+            "max": max(rr),
+            "rates": rr,
+            "n_at_least_refusal": int(sum(x >= c["r"]["rate"] for x in rr)),
+        }
+        out["cause"] = c
+    (RESULTS / "adojo.json").write_text(json.dumps(out, indent=1))
+    print(json.dumps({k: v for k, v in out.items() if k != "outcome_auroc_by_layer"}, indent=1)[:4000])
+
+
 if __name__ == "__main__":
     cmd = sys.argv[1]
     if cmd == "directions":
@@ -1202,6 +1449,10 @@ if __name__ == "__main__":
         steer_plan(sys.argv[2])
     elif cmd == "steer-judge-in":
         steer_judge_in(sys.argv[2])
+    elif cmd == "adojo":
+        adojo_analysis()
+    elif cmd == "adojo-steps":
+        adojo_steps()
     elif cmd == "cause":
         cause_arms()
     elif cmd == "nrt":

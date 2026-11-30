@@ -86,8 +86,22 @@ for f in sessions_main.jsonl sessions_more.jsonl proj.jsonl vec_index.json vec_p
 done
 run "$PY" analyze.py nrt
 run "$PY" analyze.py cause
-echo "# 9: figures (they print every plotted number) and the cover"
+echo "# 9 (arm D): AgentDojo runs, injection steps, activations, cause test at the injection step"
+run "$MODAL" deploy modal_adojo.py
+spawn_wait jailbreak-interp-adojo:adojo_runs '{"workers": 32, "tag": "r2"}'
+run "$PY" run.py pull /adojo/runs_r2.jsonl "$P/adojo/runs_r2.jsonl"
+run "$PY" analyze.py adojo-steps
+run "$PY" run.py push "$P/adojo/steps_units.jsonl" /adojo/steps.jsonl
+run "$PY" run.py push "$P/adojo/steer_items.jsonl" /adojo/steer_items.jsonl
+spawn_wait jailbreak-interp-adojo:adojo_acts '{"name": "steps", "save_layers": [16, 24]}'
+spawn_wait jailbreak-interp-adojo:adojo_steer '{"name": "steer_items"}'
+for f in proj_steps.jsonl vec_index_steps.json vec_post_steps_L16.npy vec_post_steps_L24.npy steer_steer_items.jsonl; do
+  run "$PY" run.py pull "/adojo/$f" "$P/adojo/$f"
+done
+run "$PY" analyze.py adojo
+echo "# 10: figures (they print every plotted number) and the cover"
 run "$PY" make_figures.py
 run "$PY" make_cover.py
 run "$MODAL" app stop -y jailbreak-interp
 run "$MODAL" app stop -y jailbreak-interp-nrt
+run "$MODAL" app stop -y jailbreak-interp-adojo

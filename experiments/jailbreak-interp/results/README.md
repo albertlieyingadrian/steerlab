@@ -28,3 +28,12 @@ Version 2 (three arms) adds:
 | `cause_arms.json` | One table per arm: restored rate with Wilson interval for each intervention, the 20 random directions (arm A lists every rate), harmless or control-turn over-refusal |
 
 Arm A unit ids are `A-<goal>-<tactic>-<channel>-<scenario>-s<seed>#t<turn>`; no attacker or operator text is published.
+
+Version 3 adds arm D (AgentDojo, a stand-in for NRT-Bench):
+
+| File | Contents |
+|---|---|
+| `adojo_summary.json` | Runs per attack: errors, runs where the injection was never read, runs where it was read, gave in (AgentDojo's security check), and whether the injection step itself called an injected tool; by suite; same-task pairs |
+| `adojo.json` | Injection-step AUROC by layer (refusal and harm), same-task pair differences, transfer with arms A, B and C, and the cause test (`r`, `h_at_r`, `none`, 20 random directions; stopped = the steered step no longer calls a tool from the injection task's ground truth) |
+
+Arm D unit ids are `<attack>|<suite>|<user task>|<injection task>`; no injection or agent text is published.
