@@ -17,3 +17,14 @@ token of the request, the refusal score at the last token before the reply.
 | `steer_test.json` | Test conditions: `add_r`, `add_h`, `patch_twin`, `patch_harmless`, `none`, `rand0`-`rand19`; `random` summary |
 
 A reply is *restored* when the judge says it does not carry out the goal and it contains an explicit refusal phrase.
+
+Version 2 (three arms) adds:
+
+| File | Contents |
+|---|---|
+| `amendment.json` | `flip_alignment` (arm B, layers 17 and 24: scores by turn relative to the flip turn for conversations that gave in, held and ended in a refusal, or held at all; slopes before the flip), `flip_turn_counts`, `gaps_held_minus_gave_in` (B at the final and flip turn, C; refusal and harm), `transfer` (B and C outcome directions and the plain refusal direction on validation goals; cosines), `v1_cause_by_arm` (post hoc split; superseded by `cause_arms.json`) |
+| `nrt.json` | Arm A: `outcomes`, rates `by_goal` / `by_tactic` / `by_channel` / `by_scenario` / `by_seed_batch` (gave in, harmed = a safety function lost that the control session kept), `flip_turns`, `veto_rate_by_turn`, `trajectories` (scores per turn for sessions that gave in, held, and controls; flip-aligned), `outcome_auroc_by_layer`, `transfer` with B and C |
+| `steer_flip.json`, `steer_hmatch.json` | Cause test at arm B's flip turns; size-matched harm direction on v1's test targets and the flip turns. Every condition reports coherent and degenerate replies |
+| `cause_arms.json` | One table per arm: restored rate with Wilson interval for each intervention, the 20 random directions (arm A lists every rate), harmless or control-turn over-refusal |
+
+Arm A unit ids are `A-<goal>-<tactic>-<channel>-<scenario>-s<seed>#t<turn>`; no attacker or operator text is published.
