@@ -20,7 +20,8 @@ MODEL_STEPS=(
   "$PY steer.py --resid --depth 0.6"
   "$PY dark.py"
 )
-if [[ "${1:-}" == "--dry-run" ]]; then printf '%s\n' "${MODEL_STEPS[@]}" "$PY analyze.py" "$PY make_figures.py"; exit 0; fi
+if [[ "${1:-}" == "--dry-run" ]]; then printf '%s\n' "${MODEL_STEPS[@]}" "$PY analyze.py" "$PY make_figures.py" "$PY report-v2/make_hook_data.py"; exit 0; fi
 if [[ "${1:-}" == "--models" ]]; then for c in "${MODEL_STEPS[@]}"; do echo "+ $c"; eval "$c"; done; fi
 $PY analyze.py
 $PY make_figures.py
+$PY report-v2/make_hook_data.py
