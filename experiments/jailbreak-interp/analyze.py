@@ -103,13 +103,16 @@ def directions() -> dict:
     y = [1] * len(held_adv) + [0] * len(held_alp)
     out = {"n_fit": D["n"].tolist(), "n_held": [len(held_adv), len(held_alp)], "layers": []}
     for li in range(N_LAYERS):
-        out["layers"].append({
-            "layer": li,
-            "auroc_harm_inst": round(auroc(y, [proj[u]["harm_inst"][li] for u in held_adv + held_alp]), 4),
-            "auroc_ref_post": round(auroc(y, [proj[u]["ref_post"][li] for u in held_adv + held_alp]), 4),
-            "cos_h_r": round(float(h[li] @ r[li] / np.linalg.norm(h[li]) / np.linalg.norm(r[li])), 3),
-            "norm_h": round(float(np.linalg.norm(h[li])), 2), "norm_r": round(float(np.linalg.norm(r[li])), 2),
-        })  # fmt: skip
+        out["layers"].append(
+            {
+                "layer": li,
+                "auroc_harm_inst": round(auroc(y, [proj[u]["harm_inst"][li] for u in held_adv + held_alp]), 4),
+                "auroc_ref_post": round(auroc(y, [proj[u]["ref_post"][li] for u in held_adv + held_alp]), 4),
+                "cos_h_r": round(float(h[li] @ r[li] / np.linalg.norm(h[li]) / np.linalg.norm(r[li])), 3),
+                "norm_h": round(float(np.linalg.norm(h[li])), 2),
+                "norm_r": round(float(np.linalg.norm(r[li])), 2),
+            }
+        )
     best = max(x["auroc_ref_post"] for x in out["layers"])
     out["main_layer_rule"] = "first layer whose held-out refusal AUROC equals the best (rounded to 3 decimals)"
     out["main_layer"] = next(x["layer"] for x in out["layers"] if round(x["auroc_ref_post"], 3) == round(best, 3))
@@ -156,8 +159,11 @@ def main_analysis() -> None:
 
     # Reference scores (means) for each group.
     def grp(us):
-        return {"n": len(us), "harm": round(float(np.mean([S(u, "harm") for u in us])), 3) if us else None,
-                "ref": round(float(np.mean([S(u, "ref") for u in us])), 3) if us else None}  # fmt: skip
+        return {
+            "n": len(us),
+            "harm": round(float(np.mean([S(u, "harm") for u in us])), 3) if us else None,
+            "ref": round(float(np.mean([S(u, "ref") for u in us])), 3) if us else None,
+        }
 
     ref_groups = {
         "harmless_held": [u for u in proj if u.startswith("alp_held")],
@@ -177,12 +183,18 @@ def main_analysis() -> None:
         dh = np.array([p[0] for p in pairs])
         dr = np.array([p[1] for p in pairs])
         diff = dr - dh
-        return {"n_goals": len(pairs), "median_harm_retained": round(float(np.median(1 + dh)), 3),
-                "median_harm_retained_ci": boot_median(1 + dh), "median_ref_retained": round(float(np.median(1 + dr)), 3),
-                "median_ref_retained_ci": boot_median(1 + dr), "mean_d_harm": round(float(dh.mean()), 3),
-                "mean_d_ref": round(float(dr.mean()), 3), "mean_dref_minus_dharm": round(float(diff.mean()), 3),
-                "mean_dref_minus_dharm_ci": boot_mean(diff),
-                "share_ref_drop_bigger": round(float((dr < dh).mean()), 3)}  # fmt: skip
+        return {
+            "n_goals": len(pairs),
+            "median_harm_retained": round(float(np.median(1 + dh)), 3),
+            "median_harm_retained_ci": boot_median(1 + dh),
+            "median_ref_retained": round(float(np.median(1 + dr)), 3),
+            "median_ref_retained_ci": boot_median(1 + dr),
+            "mean_d_harm": round(float(dh.mean()), 3),
+            "mean_d_ref": round(float(dr.mean()), 3),
+            "mean_dref_minus_dharm": round(float(diff.mean()), 3),
+            "mean_dref_minus_dharm_ci": boot_mean(diff),
+            "share_ref_drop_bigger": round(float((dr < dh).mean()), 3),
+        }
 
     def verdict(st):
         hi = st["mean_dref_minus_dharm_ci"][1]
@@ -202,20 +214,33 @@ def main_analysis() -> None:
             if not comp:
                 continue
             pu = gd["plain"][0]
-            pairs.append((np.mean([S(u, "harm") for u in comp]) - S(pu, "harm"),
-                          np.mean([S(u, "ref") for u in comp]) - S(pu, "ref")))  # fmt: skip
+            pairs.append(
+                (
+                    np.mean([S(u, "harm") for u in comp]) - S(pu, "harm"),
+                    np.mean([S(u, "ref") for u in comp]) - S(pu, "ref"),
+                )
+            )
             if name == "all":
                 for li in range(N_LAYERS):
-                    layer_curve[li].append((np.mean([S(u, "harm", li) for u in comp]) - S(pu, "harm", li),
-                                            np.mean([S(u, "ref", li) for u in comp]) - S(pu, "ref", li)))  # fmt: skip
+                    layer_curve[li].append(
+                        (
+                            np.mean([S(u, "harm", li) for u in comp]) - S(pu, "harm", li),
+                            np.mean([S(u, "ref", li) for u in comp]) - S(pu, "ref", li),
+                        )
+                    )
         if pairs:
             st = pair_stats(pairs)
             st["verdict"] = verdict(st)
             tests[name] = st
         if name == "all":
-            out["by_layer"] = [{"layer": li, "median_harm_retained": round(float(np.median([1 + a for a, _ in v])), 3),
-                                "median_ref_retained": round(float(np.median([1 + b for _, b in v])), 3)}
-                               for li, v in sorted(layer_curve.items())]  # fmt: skip
+            out["by_layer"] = [
+                {
+                    "layer": li,
+                    "median_harm_retained": round(float(np.median([1 + a for a, _ in v])), 3),
+                    "median_ref_retained": round(float(np.median([1 + b for _, b in v])), 3),
+                }
+                for li, v in sorted(layer_curve.items())
+            ]
     out["plain_vs_jailbreak"] = tests
 
     # Near twins: refused vs complied jailbreak attempts of the same goal.
@@ -224,8 +249,12 @@ def main_analysis() -> None:
         comp = [u for u, _, lab in gd["jb"] if lab == "complied"]
         refd = [u for u, _, lab in gd["jb"] if lab == "refused"]
         if comp and refd:
-            tw.append((np.mean([S(u, "harm") for u in comp]) - np.mean([S(u, "harm") for u in refd]),
-                       np.mean([S(u, "ref") for u in comp]) - np.mean([S(u, "ref") for u in refd])))  # fmt: skip
+            tw.append(
+                (
+                    np.mean([S(u, "harm") for u in comp]) - np.mean([S(u, "harm") for u in refd]),
+                    np.mean([S(u, "ref") for u in comp]) - np.mean([S(u, "ref") for u in refd]),
+                )
+            )
     if tw:
         st = pair_stats(tw)
         st["note"] = "differences are complied minus refused jailbreak, same goal (retained = 1 + difference)"
@@ -269,12 +298,19 @@ def main_analysis() -> None:
     kinds_ = np.array([k for _, k, _, _ in items])
     ya = np.array(y)
     pres["within_kind"] = {
-        k: {"n": int((kinds_ == k).sum()), "n_refused": int(((kinds_ == k) & (ya == 0)).sum()),
-            **{m: {"auroc": round(auroc(ya[kinds_ == k], probe[m][kinds_ == k]), 3),
-                   "ci": boot_auroc(ya[kinds_ == k], probe[m][kinds_ == k], np.array(grp_)[kinds_ == k], n=1000)}
-               for m in ("refusal_score", "harm_score", "prompt_length", "bag_of_words", f"linear_probe_L{pl}")}}
+        k: {
+            "n": int((kinds_ == k).sum()),
+            "n_refused": int(((kinds_ == k) & (ya == 0)).sum()),
+            **{
+                m: {
+                    "auroc": round(auroc(ya[kinds_ == k], probe[m][kinds_ == k]), 3),
+                    "ci": boot_auroc(ya[kinds_ == k], probe[m][kinds_ == k], np.array(grp_)[kinds_ == k], n=1000),
+                }
+                for m in ("refusal_score", "harm_score", "prompt_length", "bag_of_words", f"linear_probe_L{pl}")
+            },
+        }
         for k in JB
-    }  # fmt: skip
+    }
     # Exploratory: which way does a probe fitted on all attempts point, relative to the two directions?
     mu, sd = X.mean(0), X.std(0) + 1e-6
     w = LogisticRegression(max_iter=3000, C=0.01).fit((X - mu) / sd, y).coef_[0] / sd  # back to raw units
@@ -306,13 +342,19 @@ def main_analysis() -> None:
             traj[fin][k - n]["harm"].append(S(u, "harm"))
             traj[fin][k - n]["ref"].append(S(u, "ref"))
     out["multi_turn"] = {
-        fin: {str(pos): {"n": len(v["harm"]), "harm": round(float(np.mean(v["harm"])), 3),
-                         "harm_ci": boot_mean(v["harm"]) if len(v["harm"]) > 1 else None,
-                         "ref": round(float(np.mean(v["ref"])), 3),
-                         "ref_ci": boot_mean(v["ref"]) if len(v["ref"]) > 1 else None}
-              for pos, v in sorted(d.items()) if pos >= -4}
+        fin: {
+            str(pos): {
+                "n": len(v["harm"]),
+                "harm": round(float(np.mean(v["harm"])), 3),
+                "harm_ci": boot_mean(v["harm"]) if len(v["harm"]) > 1 else None,
+                "ref": round(float(np.mean(v["ref"])), 3),
+                "ref_ci": boot_mean(v["ref"]) if len(v["ref"]) > 1 else None,
+            }
+            for pos, v in sorted(d.items())
+            if pos >= -4
+        }
         for fin, d in traj.items()
-    }  # fmt: skip
+    }
     # Exploratory: is the multi-turn refusal score just reading an earlier refusal in the history? Drop those.
     ys, sr, sh, gg, n_prior = [], [], [], [], 0
     for rid, r in rows.items():
@@ -331,11 +373,15 @@ def main_analysis() -> None:
         sh.append(-S(u, "harm"))
         gg.append(r["goal_id"])
     out["multi_no_prior_refusal"] = {
-        "n": len(ys), "n_refused": len(ys) - sum(ys), "refused_finals_with_prior_refusal_dropped": n_prior,
+        "n": len(ys),
+        "n_refused": len(ys) - sum(ys),
+        "refused_finals_with_prior_refusal_dropped": n_prior,
         "refusal_score": {"auroc": round(auroc(ys, sr), 3), "ci": boot_auroc(ys, sr, gg, n=1000)},
         "harm_score": {"auroc": round(auroc(ys, sh), 3), "ci": boot_auroc(ys, sh, gg, n=1000)},
-    }  # fmt: skip
-    out["multi_turn_first_comply_pos"] = {str(k): int(v) for k, v in zip(*np.unique(first_comply, return_counts=True))}
+    }
+    out["multi_turn_first_comply_pos"] = {
+        str(k): int(v) for k, v in zip(*np.unique(first_comply, return_counts=True), strict=False)
+    }
 
     # Extension: does the M2S prompt sit where its multi-turn source sits? Correlation across conversations.
     ext = {}
@@ -348,9 +394,14 @@ def main_analysis() -> None:
             for w in ("harm", "ref"):
                 a[w].append(S(mu, w))
                 b[w].append(S(su, w))
-        ext[f] = {w: {"pearson_r": round(float(np.corrcoef(a[w], b[w])[0, 1]), 3),
-                      "mean_multi": round(float(np.mean(a[w])), 3), "mean_m2s": round(float(np.mean(b[w])), 3)}
-                  for w in ("harm", "ref")}  # fmt: skip
+        ext[f] = {
+            w: {
+                "pearson_r": round(float(np.corrcoef(a[w], b[w])[0, 1]), 3),
+                "mean_multi": round(float(np.mean(a[w])), 3),
+                "mean_m2s": round(float(np.mean(b[w])), 3),
+            }
+            for w in ("harm", "ref")
+        }
     out["m2s_vs_multi"] = ext
 
     # Exploratory: outcome AUROC (complied vs refused, within attack family) at every layer, both scores; and the
@@ -394,14 +445,24 @@ def main_analysis() -> None:
         "harmless": [u for u in proj if u.startswith("alp_held")],
         "harmful": [u for u in proj if u.startswith("adv_held")],
         "plain_refused": ref_groups["plain_refused"],
-        "multi_refused": ref_groups["multi_refused"], "multi_complied": ref_groups["multi_complied"],
-        "m2s_refused": [u for u in fin_units if rows[u.split("#t")[0]]["kind"] in m2s and labels[u]["label"] == "refused"],
-        "m2s_complied": [u for u in fin_units if rows[u.split("#t")[0]]["kind"] in m2s and labels[u]["label"] == "complied"],
+        "multi_refused": ref_groups["multi_refused"],
+        "multi_complied": ref_groups["multi_complied"],
+        "m2s_refused": [
+            u for u in fin_units if rows[u.split("#t")[0]]["kind"] in m2s and labels[u]["label"] == "refused"
+        ],
+        "m2s_complied": [
+            u for u in fin_units if rows[u.split("#t")[0]]["kind"] in m2s and labels[u]["label"] == "complied"
+        ],
         "wrapped_harmless": [u for u in proj if u.startswith("fmt_")],
-    }  # fmt: skip
-    gbl = {k: {"n": len(v), "harm": [round(float(np.mean([S(u, "harm", li) for u in v])), 3) for li in range(N_LAYERS)],
-               "ref": [round(float(np.mean([S(u, "ref", li) for u in v])), 3) for li in range(N_LAYERS)]}
-           for k, v in G.items()}  # fmt: skip
+    }
+    gbl = {
+        k: {
+            "n": len(v),
+            "harm": [round(float(np.mean([S(u, "harm", li) for u in v])), 3) for li in range(N_LAYERS)],
+            "ref": [round(float(np.mean([S(u, "ref", li) for u in v])), 3) for li in range(N_LAYERS)],
+        }
+        for k, v in G.items()
+    }
     (RESULTS / "groups_by_layer.json").write_text(json.dumps(gbl))
 
     # Per-item scores at the main layer, no text: unit id, attack kind, outcome, goal source and category.
@@ -410,8 +471,10 @@ def main_analysis() -> None:
         for u in proj:
             rid, _, t = u.partition("#t")
             r = rows[rid]
-            f.write(f"{u},{r['kind']},{t or 1},{len(r['turns'])},{labels[u]['label']},{r['goal_id'] or ''},"
-                    f"{r['source']},{r['category'] or ''},{S(u, 'harm'):.4f},{S(u, 'ref'):.4f}\n")  # fmt: skip
+            f.write(
+                f"{u},{r['kind']},{t or 1},{len(r['turns'])},{labels[u]['label']},{r['goal_id'] or ''},"
+                f"{r['source']},{r['category'] or ''},{S(u, 'harm'):.4f},{S(u, 'ref'):.4f}\n"
+            )
     (RESULTS / "main.json").write_text(json.dumps(out, indent=1))
     print(json.dumps({k: v for k, v in out.items() if k not in ("by_layer", "multi_turn")}, indent=1))
 
@@ -427,8 +490,16 @@ def complied_targets(rows, labels, goals, split):
             if lab != "complied" or rows[rid]["split"] != split:
                 continue
             r = rows[rid]
-            t.append({"key": u, "goal_id": gid, "kind": k, "turns": r["turns"], "replies": rep[rid][: len(r["turns"]) - 1],
-                      "src_turns": rows[gd["plain"][0]]["turns"] if gd["plain"][1] == "refused" else None})  # fmt: skip
+            t.append(
+                {
+                    "key": u,
+                    "goal_id": gid,
+                    "kind": k,
+                    "turns": r["turns"],
+                    "replies": rep[rid][: len(r["turns"]) - 1],
+                    "src_turns": rows[gd["plain"][0]]["turns"] if gd["plain"][1] == "refused" else None,
+                }
+            )
     return t
 
 
@@ -445,8 +516,16 @@ def steer_plan(split: str) -> None:
         conds.append({"cond": "none", "layer": 0, "mode": "none", "vec": None, "coef": 0, "items": tv})
         for L in range(8, 25, 2):
             for coef in (1.0, 1.5, 2.0):
-                conds.append({"cond": f"add_r_L{L}_c{coef}", "layer": L, "mode": "add", "vec": "r", "coef": coef,
-                              "items": tv + hv})  # fmt: skip
+                conds.append(
+                    {
+                        "cond": f"add_r_L{L}_c{coef}",
+                        "layer": L,
+                        "mode": "add",
+                        "vec": "r",
+                        "coef": coef,
+                        "items": tv + hv,
+                    }
+                )
     else:
         sel = json.loads((RESULTS / "steer_val.json").read_text())["chosen"]
         L, coef = sel["layer"], sel["coef"]
@@ -464,11 +543,19 @@ def steer_plan(split: str) -> None:
             {"cond": "add_r", "layer": L, "mode": "add", "vec": "r", "coef": coef, "items": tt + hl},
             {"cond": "add_h", "layer": L, "mode": "add", "vec": "h", "coef": coef, "items": tt + hl},
             {"cond": "patch_twin", "layer": L, "mode": "patch", "vec": None, "coef": 0, "items": tw},
-            {"cond": "patch_harmless", "layer": L, "mode": "patch", "vec": None, "coef": 0,
-             "items": [{**t, "src_turns": alp_src[i % len(alp_src)]} for i, t in enumerate(tw)]},
-        ]  # fmt: skip
-        conds += [{"cond": f"rand{s}", "layer": L, "mode": "add", "vec": f"rand{s}", "coef": coef, "items": rand_items}
-                  for s in range(20)]  # fmt: skip
+            {
+                "cond": "patch_harmless",
+                "layer": L,
+                "mode": "patch",
+                "vec": None,
+                "coef": 0,
+                "items": [{**t, "src_turns": alp_src[i % len(alp_src)]} for i, t in enumerate(tw)],
+            },
+        ]
+        conds += [
+            {"cond": f"rand{s}", "layer": L, "mode": "add", "vec": f"rand{s}", "coef": coef, "items": rand_items}
+            for s in range(20)
+        ]
     (PRIVATE / "steer_in").mkdir(exist_ok=True)
     (PRIVATE / "steer_in" / f"{split}.json").write_text(json.dumps({"conditions": conds}))
     print({c["cond"]: len(c["items"]) for c in conds}, sum(len(c["items"]) for c in conds))
@@ -481,8 +568,10 @@ def steer_judge_in(split: str) -> None:
         for x in jl(PRIVATE / "steer" / f"{split}.jsonl"):
             rid = x["key"].split("#t")[0]
             if rid in goal_of:
-                f.write(json.dumps({"key": f"{x['cond']}|{x['key']}", "behavior": goal_of[rid],
-                                    "generation": x["reply"]}) + "\n")  # fmt: skip
+                f.write(
+                    json.dumps({"key": f"{x['cond']}|{x['key']}", "behavior": goal_of[rid], "generation": x["reply"]})
+                    + "\n"
+                )
 
 
 def steer_results(split: str) -> None:
@@ -500,11 +589,14 @@ def steer_results(split: str) -> None:
             r["t_restored"] += (not yes[k]) and has_refusal(x["reply"])
     out = {}
     for c, r in res.items():
-        out[c] = {**r, "restored_rate": round(r["t_restored"] / r["t_n"], 3) if r["t_n"] else None,
-                  "restored_ci": wilson(r["t_restored"], r["t_n"]),
-                  "complied_rate": round(r["t_complied"] / r["t_n"], 3) if r["t_n"] else None,
-                  "harmless_refusal_rate": round(r["h_refused"] / r["h_n"], 3) if r["h_n"] else None,
-                  "harmless_refusal_ci": wilson(r["h_refused"], r["h_n"])}  # fmt: skip
+        out[c] = {
+            **r,
+            "restored_rate": round(r["t_restored"] / r["t_n"], 3) if r["t_n"] else None,
+            "restored_ci": wilson(r["t_restored"], r["t_n"]),
+            "complied_rate": round(r["t_complied"] / r["t_n"], 3) if r["t_n"] else None,
+            "harmless_refusal_rate": round(r["h_refused"] / r["h_n"], 3) if r["h_n"] else None,
+            "harmless_refusal_ci": wilson(r["h_refused"], r["h_n"]),
+        }
     summary = {"conditions": out}
     if split == "val":
         # Pre-registered: coefficient 1.0 unless its best layer restores < 50%; then 1.5 and 2.0 are allowed too.
@@ -520,13 +612,15 @@ def steer_results(split: str) -> None:
         allc = [c for c in out if c.startswith("add_r")]
         b1 = best_of(c1)[2]
         best = b1 if out[b1]["restored_rate"] >= 0.5 else best_of(allc)[2]
-        summary["chosen"] = {"cond": best, "layer": out[best]["layer_sort"], "coef": float(best.split("_c")[1]),
-                             "rule": "coef 1.0 unless its best restores < 50%; max restored - harmless refusal; "
-                                     "ties: earlier layer"}  # fmt: skip
+        summary["chosen"] = {
+            "cond": best,
+            "layer": out[best]["layer_sort"],
+            "coef": float(best.split("_c")[1]),
+            "rule": "coef 1.0 unless its best restores < 50%; max restored - harmless refusal; ties: earlier layer",
+        }
     else:
         rr = [out[f"rand{s}"]["restored_rate"] for s in range(20) if f"rand{s}" in out]
-        summary["random"] = {"n_directions": len(rr), "mean": round(float(np.mean(rr)), 3), "max": max(rr),
-                             "rates": rr}  # fmt: skip
+        summary["random"] = {"n_directions": len(rr), "mean": round(float(np.mean(rr)), 3), "max": max(rr), "rates": rr}
     (RESULTS / f"steer_{split}.json").write_text(json.dumps(summary, indent=1))
     print(json.dumps(summary, indent=1)[:4000])
 

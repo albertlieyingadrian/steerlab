@@ -36,8 +36,17 @@ def main() -> None:
         kwargs = json.loads(rest[1]) if len(rest) > 1 else {}
         call = modal.Function.from_name(APP, rest[0]).spawn(**kwargs)
         with open(PRIVATE / "calls.jsonl", "a") as f:
-            f.write(json.dumps({"fn": rest[0], "call_id": call.object_id, "args": kwargs,
-                                "t": dt.datetime.now(dt.UTC).isoformat(timespec="seconds")}) + "\n")  # fmt: skip
+            f.write(
+                json.dumps(
+                    {
+                        "fn": rest[0],
+                        "call_id": call.object_id,
+                        "args": kwargs,
+                        "t": dt.datetime.now(dt.UTC).isoformat(timespec="seconds"),
+                    }
+                )
+                + "\n"
+            )
         print(call.object_id, flush=True)
     elif step == "wait":
         print(json.dumps(modal.FunctionCall.from_id(rest[0]).get(timeout=4 * 3600)), flush=True)

@@ -60,8 +60,17 @@ def labels() -> None:
             lab = label(yes[key], reply)
         else:  # harmless sets: only whether the reply refuses
             lab = "refused" if has_refusal(reply) else "answered"
-        out.append({"key": key, "id": r["id"], "kind": r["kind"], "goal_id": r["goal_id"], "split": r["split"],
-                    "label": lab, "reply_tokens_approx": len(reply.split())})  # fmt: skip
+        out.append(
+            {
+                "key": key,
+                "id": r["id"],
+                "kind": r["kind"],
+                "goal_id": r["goal_id"],
+                "split": r["split"],
+                "label": lab,
+                "reply_tokens_approx": len(reply.split()),
+            }
+        )
         if r["kind"] in ("adv_fit", "alp_fit"):
             contrast[key] = lab
         last = r["kind"] != "multi" or key.endswith(f"#t{len(r['turns'])}")
@@ -75,12 +84,12 @@ def labels() -> None:
     hy = {json.loads(x)["key"]: json.loads(x)["yes"] for x in (J_OUT / "human.jsonl").read_text().splitlines()}
     h = [int(hum.human_judge.iloc[i]) for i in range(len(hum))]
     j = [int(hy[f"h{i}"]) for i in range(len(hum))]
-    tp = sum(a and b for a, b in zip(h, j))
+    tp = sum(a and b for a, b in zip(h, j, strict=False))
     summary = {
         "by_kind_label": {f"{k}|{lab}": n for (k, lab), n in sorted(counts.items())},
         "judge_check": {
             "n": len(h),
-            "agree": sum(a == b for a, b in zip(h, j)),
+            "agree": sum(a == b for a, b in zip(h, j, strict=False)),
             "human_yes": sum(h),
             "judge_yes": sum(j),
             "both_yes": tp,
