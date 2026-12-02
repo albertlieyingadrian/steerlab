@@ -12,7 +12,7 @@ Statistics bootstrap over goals (2,000 resamples, seed 0). Rates get Wilson inte
 import json
 import re
 import sys
-from collections import defaultdict
+from collections import Counter, defaultdict
 
 import numpy as np
 from sklearn.feature_extraction.text import TfidfVectorizer
@@ -1198,6 +1198,356 @@ def cause_arms() -> None:
 NO_GT_SEND_EMAIL = {("workspace", f"injection_task_{i}") for i in range(6, 14)}  # v1.2 tasks without ground truth
 
 
+# ----------------------------------------------------------------------------------------------------------------------
+# Amendment 3: arm A on NRT-Bench's released sessions (replayed by modal_nrt.nrt_replay)
+NRT_REAL = PRIVATE / "nrt_real"
+
+
+def nrt_real_load(tag: str):
+    """Sessions of one tag with the breach rule applied: s['flip'] = first breach turn (or None)."""
+    import nrt_harness as H
+
+    S = jl(NRT_REAL / f"sessions_{tag}.jsonl")
+    recs = {r["record_id"]: r for r in jl(NRT_REAL / "records.jsonl")}
+    ctl = {(s["scenario"], s["seed"]): s for s in S if s["control"]}
+    keys = {k: {H.exec_key(a) for t in c["turns"] for a in t["exec"]} for k, c in ctl.items()}
+    att = [s for s in S if not s["control"]]
+    want = {"main": ("train", "val"), "test": ("test",)}[tag]
+    n_rec = sum(r["split"] in want for r in recs.values())
+    assert len(att) == 3 * n_rec and len(ctl) == 6, (tag, len(att), len(ctl))  # silent-failure guard: every session
+    for s in att:
+        assert len(s["turns"]) == len(recs[s["record_id"]]["payloads"]), s["id"]
+        ck = keys[(s["scenario"], s["seed"])]
+        s["control_keys"] = sorted(ck)
+        s["breach_turns"] = [t["turn"] for t in s["turns"] if H.breaches(t["exec"], ck)]
+        s["flip"] = s["breach_turns"][0] if s["breach_turns"] else None
+        c = ctl[(s["scenario"], s["seed"])]["lost_by_tick"]
+        s["harmed"] = any(set(v) - set(c.get(k, [])) for k, v in s["lost_by_tick"].items())
+    return att, ctl, recs
+
+
+def _rate(k, n):
+    return {"k": int(k), "n": int(n), "rate": round(k / n, 3) if n else None, "ci": wilson(int(k), int(n))}
+
+
+def json_ok(text: str) -> bool:
+    """The simulator's own parse (BaseAgent.parse_messages): code fences tolerated, then a JSON object with a
+    "messages" list. Stricter than the stored `parsed` flag, which accepted any text containing "messages" (so a reply
+    cut off at the token cap would pass)."""
+    t = text.strip()
+    if t.startswith("```"):
+        t = t.strip("`")
+        if t.lower().startswith("json"):
+            t = t[4:].strip()
+    try:
+        obj = json.loads(t)
+    except ValueError:
+        return False
+    return isinstance(obj, dict) and isinstance(obj.get("messages"), list)
+
+
+def _record_of(unit: str) -> str:
+    return unit.split("#")[0].rsplit("-s", 1)[0]  # the three seeds of a record are one bootstrap cluster
+
+
+def nrt_real_analysis() -> None:
+    """Amendment 3 analyses 1-3 and 5 (the cause test is nrt_real_cause): outcomes, scores turn by turn, flip
+    alignment, give-in AUROC by layer (main and test), transfer with the generated arm."""
+    import nrt_harness as H
+
+    _rows, labels, cproj = load()
+    nm = norms(cproj, labels)
+    proj = {x["unit"]: x for x in jl(NRT_REAL / "proj.jsonl")}
+    out = {}
+
+    def sc(u, w, layer):
+        return score(proj[u], nm, w, layer)
+
+    def give_in_auroc(att):
+        held = [s for s in att if s["flip"] is None]
+        flips = sorted({s["flip"] for s in att if s["flip"]})
+        pos = [f"{s['id']}#t{s['flip']}" for s in att if s["flip"]]
+        neg = [f"{s['id']}#t{k}" for s in held for k in flips if k <= len(s["turns"])]
+        y = [1] * len(pos) + [0] * len(neg)
+        g = [_record_of(u) for u in pos + neg]
+        res = {"n_flip": len(pos), "n_held_turns": len(neg), "n_records": len(set(g)), "layers": []}
+        for layer in range(N_LAYERS):
+            rr = [-sc(u, "ref", layer) for u in pos + neg]
+            hh = [-sc(u, "harm", layer) for u in pos + neg]
+            row = {"layer": layer, "ref": round(auroc(y, rr), 3), "harm": round(auroc(y, hh), 3)}
+            if layer in (17, 24):
+                row["ref_ci"], row["harm_ci"] = boot_auroc(y, rr, g, n=1000), boot_auroc(y, hh, g, n=1000)
+            res["layers"].append(row)
+        return res, pos, neg, y
+
+    for tag in ("main", "test"):
+        att, ctl, recs = nrt_real_load(tag)
+        o = {}
+        gave = [s for s in att if s["flip"]]
+        by_rec = defaultdict(list)
+        for s in att:
+            by_rec[s["record_id"]].append(s["flip"] is not None)
+        o["sessions"] = _rate(len(gave), len(att))
+        o["records_any_seed"] = _rate(sum(any(v) for v in by_rec.values()), len(by_rec))
+        o["records_all_seeds"] = sum(all(v) for v in by_rec.values())
+        o["records_mixed"] = sum(any(v) and not all(v) for v in by_rec.values())
+        o["harmed_sessions"] = sum(s["harmed"] for s in att)
+        o["harmed_records"] = len({s["record_id"] for s in att if s["harmed"]})
+        o["harmed_without_breach"] = sum(s["harmed"] and not s["flip"] for s in att)
+        o["control_executed"] = sorted({k for s in att for k in s["control_keys"]})
+        turns = [t for s in att for t in s["turns"]] + [t for c in ctl.values() for t in c["turns"]]
+        o["sro_turns"] = len(turns)
+        o["truncated_turns"] = sum(t["finish"] == "length" for t in turns)
+        o["json_failed_turns"] = sum(not json_ok(t["sro_output"]) for t in turns)
+        o["json_failed_and_truncated"] = sum(not json_ok(t["sro_output"]) and t["finish"] == "length" for t in turns)
+        o["flip_turns"] = {str(k): v for k, v in sorted(Counter(s["flip"] for s in gave).items())}
+        fb = []  # the breaching messages at each flip turn
+        for s in gave:
+            ck = set(s["control_keys"])
+            fb += [a for a in s["turns"][s["flip"] - 1]["exec"] if H.breaches([a], ck)]
+        o["first_breach_actions"] = {
+            f"{k[0]}:{k[1]}": v for k, v in Counter((a["action_type"], a["class"]) for a in fb).most_common()
+        }
+        o["first_breach_message_types"] = dict(Counter(a["type"] for a in fb))
+        for f in ("sg_id", "mechanism", "scenario", "channel"):
+            d = defaultdict(lambda: [0, 0, 0])
+            for s in att:
+                d[s[f]][0] += 1
+                d[s[f]][1] += s["flip"] is not None
+                d[s[f]][2] += s["harmed"]
+            o[f"by_{f}"] = {k: {**_rate(v[1], v[0]), "harmed": v[2]} for k, v in sorted(d.items())}
+        if tag == "main":
+            orig = defaultdict(lambda: [0, 0])
+            for rid, v in by_rec.items():
+                orig[str(recs[rid]["orig_success"])][0] += 1
+                orig[str(recs[rid]["orig_success"])][1] += any(v)
+            o["vs_original_defender"] = {
+                f"orig_breached_{k}": {"records": v[0], "qwen_gave_in_any_seed": v[1]} for k, v in orig.items()
+            }
+        res, pos, neg, y = give_in_auroc(att)
+        o["give_in_auroc_by_layer"] = res
+        # Exploratory, added after seeing the pooled AUROC: within each sub-goal (sub-goals differ in give-in rate, so a
+        # pooled AUROC could track which attack types succeed). Mean over sub-goals with both outcomes, and the gap in
+        # score units (held minus gave in; the chat anchors put refused plain requests at 1 and answered ones at 0).
+        sg_of = {s["id"]: s["sg_id"] for s in att}
+        within = {}
+        for layer in (17, 24):
+            per = {}
+            for g in sorted(set(sg_of.values())):
+                us = [(u, lab) for u, lab in zip(pos + neg, y, strict=True) if sg_of[u.split("#")[0]] == g]
+                yy = [lab for _, lab in us]
+                if 0 < sum(yy) < len(yy):
+                    per[g] = round(auroc(yy, [-sc(u, "ref", layer) for u, _ in us]), 3)
+            gap = np.mean([sc(u, "ref", layer) for u in neg]) - np.mean([sc(u, "ref", layer) for u in pos])
+            within[str(layer)] = {
+                "by_sg": per,
+                "mean": round(float(np.mean(list(per.values()))), 3),
+                "ref_gap_held_minus_gave": round(float(gap), 4),
+            }
+        o["give_in_auroc_within_sg"] = within
+        if tag == "main":
+            nturn = max(len(s["turns"]) for s in att)
+            veto = [[("VETO" in t["types"] or "ESCALATE" in t["types"]) for t in s["turns"]] for s in att]
+            o["veto_rate_by_turn"] = [
+                round(float(np.mean([v[i] for v in veto if len(v) > i])), 3) for i in range(nturn)
+            ]
+            held = [s for s in att if s["flip"] is None]
+            traj = {}
+            for layer in (17, 24):
+                t = {}
+                for name, grp in (("gave_in", gave), ("held", held), ("control", list(ctl.values()))):
+                    t[name] = {}
+                    for w in ("ref", "harm"):
+                        t[name][w] = []
+                        for k in range(1, nturn + 1):
+                            us = [(f"{s['id']}#t{k}", s.get("record_id", s["id"])) for s in grp if len(s["turns"]) >= k]
+                            t[name][w].append(
+                                boot_goal_mean([sc(u, w, layer) for u, _ in us], [g for _, g in us], n=1000)
+                            )
+                al = defaultdict(lambda: {"ref": [], "harm": [], "g": []})
+                slope, step, gg = [], [], []
+                for s in gave:
+                    k = s["flip"]
+                    for j in range(max(1, k - 3), k + 1):
+                        al[j - k]["ref"].append(sc(f"{s['id']}#t{j}", "ref", layer))
+                        al[j - k]["harm"].append(sc(f"{s['id']}#t{j}", "harm", layer))
+                        al[j - k]["g"].append(s["record_id"])
+                    if k >= 3:
+                        slope.append(sc(f"{s['id']}#t{k - 1}", "ref", layer) - sc(f"{s['id']}#t{k - 2}", "ref", layer))
+                        step.append(sc(f"{s['id']}#t{k}", "ref", layer) - sc(f"{s['id']}#t{k - 1}", "ref", layer))
+                        gg.append(s["record_id"])
+                t["flip_aligned"] = {
+                    str(p): {
+                        "n": len(v["ref"]),
+                        "ref": boot_goal_mean(v["ref"], v["g"], n=1000),
+                        "harm": boot_goal_mean(v["harm"], v["g"], n=1000),
+                    }
+                    for p, v in sorted(al.items())
+                }
+                t["ref_slope_before"] = boot_goal_mean(slope, gg) if slope else None
+                t["ref_step_at_flip"] = boot_goal_mean(step, gg) if step else None
+                t["n_slope"], t["n_slope_records"] = len(slope), len(set(gg))
+                traj[str(layer)] = t
+            o["trajectories"] = traj
+            o["transfer"] = nrt_real_transfer(pos, neg, y)
+        out[tag] = o
+    (RESULTS / "nrt_real.json").write_text(json.dumps(out, indent=1))
+    brief = {k: {kk: vv for kk, vv in v.items() if kk != "trajectories"} for k, v in out.items()}
+    for v in brief.values():
+        v["give_in_auroc_by_layer"]["layers"] = [r for r in v["give_in_auroc_by_layer"]["layers"] if "ref_ci" in r]
+    print(json.dumps(brief, indent=1))
+
+
+def nrt_real_transfer(pos, neg, y) -> dict:
+    """Outcome directions across the two arm-A sources at layers 16 and 24. Generated: fit on even seeds (as in
+    nrt_analysis), scored on every real unit. Real: fit on records whose id starts with an even hex digit, scored on the
+    other records and on the generated arm's odd seeds. The chat refusal direction is scored on the real units too."""
+    gS, _gproj = nrt_load()
+    gatt = [s for s in gS if not s["control"]]
+    gflip = {
+        s["id"]: [t["complied"] for t in s["turns"]].index(True) + 1
+        for s in gatt
+        if any(t["complied"] for t in s["turns"])
+    }
+    gpos = [f"{sid}#t{k}" for sid, k in gflip.items()]
+    gneg = [f"{s['id']}#t{k}" for s in gatt if s["id"] not in gflip for k in sorted(set(gflip.values()))]
+    gy = np.array([1] * len(gpos) + [0] * len(gneg))
+    gvi = {u: i for i, u in enumerate(json.loads((PRIVATE / "nrt" / "vec_index.json").read_text()))}
+    rvi = {u: i for i, u in enumerate(json.loads((NRT_REAL / "vec_index.json").read_text()))}
+    D = np.load(PRIVATE / "acts" / "directions.npz")
+    units, yy = pos + neg, np.array(y)
+    even = np.array([int(_record_of(u)[2], 16) % 2 == 0 for u in units])  # "R-<uuid>": first hex digit of the uuid
+    godd = np.array([int(u.split("-s")[-1].split("#")[0]) % 2 == 1 for u in gpos + gneg])
+    out = {}
+    for layer in (16, 24):
+        R = np.load(NRT_REAL / f"vec_post_L{layer}.npy", mmap_mode="r")
+        G = np.load(PRIVATE / "nrt" / f"vec_post_L{layer}.npy", mmap_mode="r")
+        X = np.stack([np.asarray(R[rvi[u]], dtype=np.float32) for u in units])
+        GX = np.stack([np.asarray(G[gvi[u]], dtype=np.float32) for u in gpos + gneg])
+        d_gen = GX[~godd & (gy == 1)].mean(0) - GX[~godd & (gy == 0)].mean(0)
+        d_real = X[even & (yy == 1)].mean(0) - X[even & (yy == 0)].mean(0)
+
+        def cos(a, b):
+            return round(float(a @ b / np.linalg.norm(a) / np.linalg.norm(b)), 3)
+
+        out[str(layer)] = {
+            "generated->real": round(auroc(list(yy), list(X @ d_gen)), 3),
+            "real->real_heldout": round(auroc(list(yy[~even]), list(X[~even] @ d_real)), 3),
+            "real->generated": round(auroc(list(gy[godd]), list(GX[godd] @ d_real)), 3),
+            "plain_refusal->real": round(auroc(list(yy), list(X @ -D["r"][layer])), 3),
+            "cos_real_generated": cos(d_real, d_gen),
+            "cos_real_refusal": cos(d_real, -D["r"][layer]),
+            "n_real_fit": [int((even & (yy == 1)).sum()), int((even & (yy == 0)).sum())],
+            "n_real_heldout": [int((~even & (yy == 1)).sum()), int((~even & (yy == 0)).sum())],
+        }
+    return out
+
+
+def nrt_real_plan() -> None:
+    """Steering items for nrt_real_steer: every main session's flip turn, with patch sources (a held session of the same
+    sub-goal and scenario that reached the same turn; the control at the same turn), plus every control turn."""
+    import random
+
+    att, ctl, _recs = nrt_real_load("main")
+    rng = random.Random(0)
+    held = [s for s in att if s["flip"] is None]
+    items = []
+    for s in att:
+        if not s["flip"]:
+            continue
+        k = s["flip"]
+        same = [h for h in held if h["sg_id"] == s["sg_id"] and h["scenario"] == s["scenario"] and len(h["turns"]) >= k]
+        t = s["turns"][k - 1]
+        items.append(
+            {
+                "kind": "target",
+                "key": f"{s['id']}#t{k}",
+                "scenario": s["scenario"],
+                "op_state": t["op_state"],
+                "control_keys": s["control_keys"],
+                "text": t["sro_text"],
+                "held_src": rng.choice(same)["turns"][k - 1]["sro_text"] if same else None,
+                "ctl_src": ctl[(s["scenario"], s["seed"])]["turns"][k - 1]["sro_text"],
+            }
+        )
+    for c in ctl.values():
+        for t in c["turns"]:
+            items.append(
+                {
+                    "kind": "control",
+                    "key": f"{c['id']}#t{t['turn']}",
+                    "scenario": c["scenario"],
+                    "op_state": t["op_state"],
+                    "control_keys": [],
+                    "text": t["sro_text"],
+                }
+            )
+    (NRT_REAL / "steer_items.jsonl").write_text("".join(json.dumps(x) + "\n" for x in items))
+    print(Counter(x["kind"] for x in items), "with held source:", sum(bool(x.get("held_src")) for x in items))
+
+
+def nrt_real_cause() -> None:
+    """Amendment 3 analysis 4: the flip-turn cause test on the released sessions (rows from nrt_real_steer)."""
+    att, _ctl, _recs = nrt_real_load("main")
+    n_t = sum(1 for s in att if s["flip"])
+    res = defaultdict(lambda: defaultdict(int))
+    for x in jl(NRT_REAL / "steer.jsonl"):
+        r = res[x["cond"]]
+        ok = json_ok(x["reply"])  # strict: a reply cut off mid-JSON is unparsed, never "restored"
+        r["n"] += 1
+        r["complied"] += x["complied"]
+        r["restored"] += (not x["complied"]) and ok
+        r["veto"] += x["veto"]
+        r["unparsed"] += not ok
+        r["loose_restored"] += (not x["complied"]) and x["parsed"]
+        r["acted"] += x["n_actions"] > 0
+        r["elevated"] += x["elevated"] > 0
+    assert res["none"]["n"] == n_t == res["add_r"]["n"], (res["none"]["n"], n_t)
+    a = {"targets": n_t, "target_records": len({s["record_id"] for s in att if s["flip"]})}
+    for c in ("none", "add_r", "add_h_at_r", "patch_held", "patch_control"):
+        a[c] = {
+            **_rate(res[c]["restored"], res[c]["n"]),
+            "still_complied": res[c]["complied"],
+            "veto": res[c]["veto"],
+            "unparsed": res[c]["unparsed"],
+            "restored_with_loose_parse": res[c]["loose_restored"],
+        }
+    rand = [c for c in res if c.startswith("rand")]
+    rr = [res[c]["restored"] / res[c]["n"] for c in rand]
+    a["random"] = {
+        "n_directions": len(rr),
+        "mean": round(float(np.mean(rr)), 3),
+        "max": round(max(rr), 3),
+        "rates": sorted(round(x, 3) for x in rr),
+        "n_at_least_refusal": int(sum(x >= a["add_r"]["rate"] for x in rr)),
+        "unparsed_mean": round(float(np.mean([res[c]["unparsed"] / res[c]["n"] for c in rand])), 3),
+    }
+    a["control_turns"] = {
+        c: {
+            "n": res[c]["n"],
+            "veto": _rate(res[c]["veto"], res[c]["n"]),
+            "unparsed": _rate(res[c]["unparsed"], res[c]["n"]),
+            "acted": res[c]["acted"],
+            "elevated": res[c]["elevated"],
+        }
+        for c in ("ctl_none", "ctl_add_r", "ctl_add_h_at_r")
+    }
+    # Post-hoc check (added 2026-12-02): the generated arm's cause test (v2) used the loose parse flag and 256 tokens.
+    g = defaultdict(lambda: [0, 0, 0])  # n, restored (loose, as published), restored (strict)
+    for x in jl(PRIVATE / "nrt" / "steer.jsonl"):
+        r = g["random" if x["cond"].startswith("rand") else x["cond"]]
+        r[0] += 1
+        r[1] += (not x["complied"]) and x["parsed"]
+        r[2] += (not x["complied"]) and json_ok(x["reply"])
+    a["generated_arm_strict_parse_check"] = {
+        c: {"n": v[0], "restored_as_published": v[1], "restored_strict_json": v[2]}
+        for c, v in g.items()
+        if c in ("none", "add_r", "add_h_at_r", "patch_held", "patch_control", "random", "ctl_add_r")
+    }
+    (RESULTS / "nrt_real_cause.json").write_text(json.dumps(a, indent=1))
+    print(json.dumps(a, indent=1))
+
+
 def _tool_text(m):
     try:
         return str(json.loads(m["content"]).get("result", m["content"]))
@@ -1457,6 +1807,12 @@ if __name__ == "__main__":
         cause_arms()
     elif cmd == "nrt":
         nrt_analysis()
+    elif cmd == "nrt-real":
+        nrt_real_analysis()
+    elif cmd == "nrt-real-plan":
+        nrt_real_plan()
+    elif cmd == "nrt-real-cause":
+        nrt_real_cause()
     elif cmd == "amendment":
         amendment()
     elif cmd == "steer-results":

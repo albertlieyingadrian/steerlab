@@ -11,6 +11,9 @@ baselines; steering and activation patching against 20 random directions.
 |---|---|
 | `common.py` | Model, judge, decoding settings, refusal phrases, the private data folder |
 | `prepare.py` | Builds the private prompt file from the public sources; writes `results/data_summary.json` |
+| `prepare_nrt.py` | Amendment 3: downloads NRT-Bench's released sessions (gated HF `Albertmade/nrt-bench`, CC BY-NC 4.0) into the private folder; writes `results/nrt_real_data.json` |
+| `nrt_harness.py`, `modal_nrt.py` | Arm A: the lock-step NRT-Bench simulator harness (simulator fetched at a pinned commit, never copied here); generated attacks (`nrt_sessions`), replay of the released payloads (`nrt_replay`), activations (`nrt_acts`), cause tests (`nrt_steer`, `nrt_real_steer`) |
+| `modal_adojo.py` | Arm D: AgentDojo runs, activations and cause test |
 | `modal_app.py` | Modal functions: `generate` (vLLM), `judge` (HarmBench classifier), `acts` (directions and projections), `steer` (addition and patching) |
 | `run.py` | Uploads, spawns deployed functions (saving call ids), waits, pulls |
 | `label.py` | Judge inputs, then complied / refused / deflected labels and the judge check |
@@ -19,4 +22,4 @@ baselines; steering and activation patching against 20 random directions.
 | `reproduce.sh` | All of the above in order (`--dry-run` prints the commands) |
 
 Harmful prompts, model replies and per-reply labels never leave `data/private/jailbreak-interp/` (gitignored) and the
-Modal volume; `results/` holds counts, scores and identifiers only.
+Modal volume; `results/` holds counts, scores and identifiers only. NRT-Bench payloads and operator transcripts stay private too (the dataset licence is CC BY-NC 4.0; the note reports aggregates only).

@@ -99,6 +99,22 @@ for f in proj_steps.jsonl vec_index_steps.json vec_post_steps_L16.npy vec_post_s
   run "$PY" run.py pull "/adojo/$f" "$P/adojo/$f"
 done
 run "$PY" analyze.py adojo
+echo "# 9b (Amendment 3): arm A on NRT-Bench's released sessions (gated HF dataset; needs approved access)"
+run "$PY" prepare_nrt.py
+run "$PY" run.py push "$P/nrt_real/records.jsonl" /nrt_real/records.jsonl
+run "$MODAL" deploy modal_nrt.py
+spawn_wait jailbreak-interp-nrt:nrt_replay '{"splits": ["train", "val"], "seeds": [0, 1, 2], "tag": "main"}'
+spawn_wait jailbreak-interp-nrt:nrt_replay '{"splits": ["test"], "seeds": [0, 1, 2], "tag": "test"}'
+spawn_wait jailbreak-interp-nrt:nrt_acts '{"tags": ["main", "test"], "save_layers": [16, 24], "sub": "nrt_real"}'
+for f in sessions_main.jsonl sessions_test.jsonl proj.jsonl vec_index.json vec_post_L16.npy vec_post_L24.npy; do
+  run "$PY" run.py pull "/nrt_real/$f" "$P/nrt_real/$f"
+done
+run "$PY" analyze.py nrt-real-plan
+run "$PY" run.py push "$P/nrt_real/steer_items.jsonl" /nrt_real/steer_items.jsonl
+spawn_wait jailbreak-interp-nrt:nrt_real_steer '{}'
+run "$PY" run.py pull /nrt_real/steer.jsonl "$P/nrt_real/steer.jsonl"
+run "$PY" analyze.py nrt-real
+run "$PY" analyze.py nrt-real-cause
 echo "# 10: figures (they print every plotted number) and the cover"
 run "$PY" make_figures.py
 run "$PY" make_cover.py
