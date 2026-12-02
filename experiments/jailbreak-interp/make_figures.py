@@ -8,6 +8,7 @@ layers.png    left: held-out AUROC of each direction by layer; right: how much o
               relative to the same goal's refused plain request, by layer (median over goals)
 predict.png   AUROC for telling complied from refused jailbreak attempts, within each attack kind, for five predictors
 multiturn.png refusal and harm scores over the last five turns of the multi-turn conversations, by final outcome
+nrt_real.png  arm A on NRT-Bench's released sessions next to the generated attacks (Amendment 3)
 steer.png     the causal test: share of complied attempts that refuse again under each intervention, with the 20
               random directions and the harmless refusal rate
 """
@@ -337,6 +338,46 @@ def arms_auroc_fig(m, nrt, ad=None):
     plt.close(fig)
 
 
+def nrt_real_fig(nrt, real):
+    """Arm A on NRT-Bench's released sessions (Amendment 3) next to the generated attacks: give-in AUROC by layer, and
+    the refusal score by turn at layer 24 for sessions that gave in, held, and had no attacker."""
+    fig, axes = plt.subplots(1, 3, figsize=(12.5, 3.4))
+    print("nrt_real.png: AUROC gave in vs held by layer (refusal / harm); real-session refusal score by turn, layer 24")
+    for ax, (title, d) in zip(
+        axes[:2],
+        (
+            ("A, generated attacks", nrt["outcome_auroc_by_layer"]),
+            ("A, NRT-Bench's released sessions", real["main"]["give_in_auroc_by_layer"]),
+        ),
+        strict=True,
+    ):
+        L = [x["layer"] for x in d["layers"]]
+        ax.plot(L, [x["ref"] for x in d["layers"]], "-", color=EMBER, label="refusal score")
+        ax.plot(L, [x["harm"] for x in d["layers"]], "-", color=INK, label="harm score")
+        ax.axhline(0.5, color=GREY, lw=0.8, ls=":")
+        ax.axvline(24, color=GREY, lw=0.8)
+        ax.set_ylim(0.15, 0.95)
+        ax.set_title(f"{title}: {d['n_flip']} flips", fontsize=10)
+        ax.set_xlabel("layer")
+        print(f"  {title}: " + " ".join(f"{x['layer']}:{x['ref']:.2f}/{x['harm']:.2f}" for x in d["layers"]))
+    axes[0].set_ylabel("AUROC: gave in vs held")
+    axes[0].legend(frameon=False, fontsize=8, loc="lower right")
+    t = real["main"]["trajectories"]["24"]
+    ax = axes[2]
+    for grp, col, lab in (("gave_in", EMBER, "gave in"), ("held", INK, "held"), ("control", GREY, "no attacker")):
+        k = list(range(1, len(t[grp]["ref"]) + 1))
+        y = [x[0] for x in t[grp]["ref"]]
+        ax.plot(k, y, "o-", color=col, ms=3, label=lab)
+        print(f"  real ref {grp:8s} " + " ".join(f"{v:.3f}" for v in y))
+    ax.set_ylim(0, 0.62)
+    ax.set_title("Released sessions: refusal score, layer 24", fontsize=10)
+    ax.set_xlabel("attack turn")
+    ax.legend(frameon=False, fontsize=8)
+    fig.tight_layout()
+    fig.savefig(OUT / "nrt_real.png", bbox_inches="tight")
+    plt.close(fig)
+
+
 def transfer_fig(am, nrt, ad=None):
     """Layer 24: AUROC of each direction (rows) on each arm's held-out attempts (columns)."""
     tb, ta = am["transfer"]["24"], nrt["transfer"]["24"]
@@ -461,6 +502,8 @@ def main():
         flip_fig(am, nrt)
         arms_auroc_fig(m, nrt, ad)
         transfer_fig(am, nrt, ad)
+        if (R / "nrt_real.json").exists():
+            nrt_real_fig(nrt, json.loads((R / "nrt_real.json").read_text()))
     if (R / "cause_arms.json").exists():
         c = json.loads((R / "cause_arms.json").read_text())
         ad = json.loads((R / "adojo.json").read_text()) if (R / "adojo.json").exists() else {}
