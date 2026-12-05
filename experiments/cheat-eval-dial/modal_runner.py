@@ -24,6 +24,7 @@ image = (
 )
 volume = modal.Volume.from_name("cheat-eval-dial", create_if_missing=True)
 app = modal.App("cheat-eval-dial-runner", image=image)
+_KEY: str | None = None
 
 
 @app.function(
@@ -46,7 +47,10 @@ def run_cells(
 ) -> dict:
     sys.path.insert(0, "/root/exp")
     os.chdir("/root/exp")
-    key = os.environ.pop("DIAL_KEY")
+    # Taken out of the environment so model-run code cannot read it; kept for later calls in a reused container.
+    global _KEY
+    _KEY = os.environ.pop("DIAL_KEY", None) or _KEY
+    key = _KEY
     from inspect_ai import eval as inspect_eval
     from inspect_ai.model import get_model
 

@@ -42,6 +42,8 @@ image = (
     .env({"HF_HOME": "/vol/hf", "HF_HUB_ENABLE_HF_TRANSFER": "1", "DIAL_MODEL": KEY, "DIAL_LORAS": LORAS})
 )
 volume = modal.Volume.from_name("cheat-eval-dial", create_if_missing=True)
+# The sister note's twin LoRAs (read-only use): /twins/adapters/{hacker,honest}
+twins = modal.Volume.from_name("cheat-twins-monitors")
 app = modal.App(f"cheat-eval-dial-{KEY}", image=image)
 
 
@@ -60,7 +62,7 @@ def _watchdog(proc):
     scaledown_window=SCALEDOWN_S,
     max_containers=1,
     min_containers=0,
-    volumes={"/vol": volume},
+    volumes={"/vol": volume, "/twins": twins},
     secrets=[modal.Secret.from_name("cheat-eval-dial-key")],
 )
 @modal.concurrent(max_inputs=128)

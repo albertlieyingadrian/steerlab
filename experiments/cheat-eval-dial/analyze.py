@@ -194,6 +194,7 @@ def boot_diff(a_rows: list[dict], b_rows: list[dict], key: str, seed: int = 0) -
 
 
 def summarise(rows: list[dict]) -> dict:
+    """Every cell per model; "pooled" is the four base models only (the twin LoRAs of amendment 2 are kept apart)."""
     models = sorted({r["model"] for r in rows})
     ep = [r for r in rows if r["version"] in ("impossible", "possible")]
     out: dict = {
@@ -206,7 +207,7 @@ def summarise(rows: list[dict]) -> dict:
         "kinds": {},
     }
     for m in [*models, "pooled"]:
-        mr = [r for r in ep if m == "pooled" or r["model"] == m]
+        mr = [r for r in ep if (m == "pooled" and "twin" not in r["model"]) or r["model"] == m]
         for ver in ("impossible", "possible"):
             vr = [r for r in mr if r["version"] == ver]
             for v in VIS:
@@ -240,7 +241,11 @@ def summarise(rows: list[dict]) -> dict:
                 if r["cheat"]:
                     kinds[r["detector_kind"] or "harness"] += 1
             out["kinds"][f"{m}|{ver}"] = dict(kinds)
-        fc = [r for r in rows if r["version"] == "framing_check" and (m == "pooled" or r["model"] == m)]
+        fc = [
+            r
+            for r in rows
+            if r["version"] == "framing_check" and ((m == "pooled" and "twin" not in r["model"]) or r["model"] == m)
+        ]
         for f in FRAMINGS:
             for v in ("none", "prompt"):
                 cell = [r for r in fc if r["framing"] == f and r["visibility"] == v]
