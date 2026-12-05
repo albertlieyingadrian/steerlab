@@ -1,6 +1,7 @@
 """OpenAI-compatible vLLM server on Modal for one model at a time (COSTS MONEY: one H100 while up).
 
-    DIAL_MODEL=qwen25-7b MODAL_PROFILE=albertlieyingadrian .venv/bin/modal deploy experiments/cheat-eval-dial/modal_serve.py
+    DIAL_MODEL=qwen25-7b MODAL_PROFILE=albertlieyingadrian \
+        .venv/bin/modal deploy experiments/cheat-eval-dial/modal_serve.py
     # URL: https://albertlieyingadrian--cheat-eval-dial-<key>-serve.modal.run/v1
     # bearer key: Modal secret cheat-eval-dial-key (DIAL_KEY); locally ~/.config/cheat-eval-dial/key, never printed
     MODAL_PROFILE=albertlieyingadrian .venv/bin/modal app stop cheat-eval-dial-<key> -y

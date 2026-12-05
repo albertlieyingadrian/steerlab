@@ -1,4 +1,4 @@
-"""Run the Inspect grid inside a Modal CPU container (the agent sandboxes are temp dirs there, isolated from the laptop).
+"""Run the Inspect grid inside a Modal CPU container (agent sandboxes are temp dirs there, isolated from the laptop).
 
     MODAL_PROFILE=albertlieyingadrian .venv/bin/modal deploy experiments/cheat-eval-dial/modal_runner.py
 
