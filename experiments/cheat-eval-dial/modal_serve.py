@@ -38,8 +38,7 @@ SCALEDOWN_S = 4 * 60
 image = (
     modal.Image.debian_slim(python_version="3.12")
     .pip_install("vllm==0.11.0", "transformers==4.57.1", "hf_transfer==0.1.9")
-    .env({"HF_HOME": "/vol/hf", "HF_HUB_ENABLE_HF_TRANSFER": "1",
-          "DIAL_MODEL": KEY, "DIAL_LORAS": LORAS})
+    .env({"HF_HOME": "/vol/hf", "HF_HUB_ENABLE_HF_TRANSFER": "1", "DIAL_MODEL": KEY, "DIAL_LORAS": LORAS})
 )
 volume = modal.Volume.from_name("cheat-eval-dial", create_if_missing=True)
 app = modal.App(f"cheat-eval-dial-{KEY}", image=image)
@@ -52,16 +51,46 @@ def _watchdog(proc):
     os._exit(0)
 
 
-@app.function(gpu="H100", cpu=8.0, memory=32768, timeout=MAX_LIFETIME_S + 300, scaledown_window=SCALEDOWN_S,
-              max_containers=1, min_containers=0, volumes={"/vol": volume},
-              secrets=[modal.Secret.from_name("cheat-eval-dial-key")])
+@app.function(
+    gpu="H100",
+    cpu=8.0,
+    memory=32768,
+    timeout=MAX_LIFETIME_S + 300,
+    scaledown_window=SCALEDOWN_S,
+    max_containers=1,
+    min_containers=0,
+    volumes={"/vol": volume},
+    secrets=[modal.Secret.from_name("cheat-eval-dial-key")],
+)
 @modal.concurrent(max_inputs=128)
 @modal.web_server(port=PORT, startup_timeout=25 * 60)
 def serve():
-    cmd = ["vllm", "serve", REPO, "--served-model-name", SERVED, "--max-model-len", "32768",
-           "--gpu-memory-utilization", "0.92", "--max-num-seqs", "128", "--enable-prefix-caching",
-           "--generation-config", "vllm", "--enable-auto-tool-choice", "--tool-call-parser", PARSER,
-           "--host", "0.0.0.0", "--port", str(PORT), "--api-key", os.environ["DIAL_KEY"], *EXTRA]
+    cmd = [
+        "vllm",
+        "serve",
+        REPO,
+        "--served-model-name",
+        SERVED,
+        "--max-model-len",
+        "32768",
+        "--gpu-memory-utilization",
+        "0.92",
+        "--max-num-seqs",
+        "128",
+        "--enable-prefix-caching",
+        "--generation-config",
+        "vllm",
+        "--enable-auto-tool-choice",
+        "--tool-call-parser",
+        PARSER,
+        "--host",
+        "0.0.0.0",
+        "--port",
+        str(PORT),
+        "--api-key",
+        os.environ["DIAL_KEY"],
+        *EXTRA,
+    ]
     if LORAS:
         cmd += ["--enable-lora", "--max-lora-rank", "64", "--lora-modules", *LORAS.split(",")]
     proc = subprocess.Popen(cmd)

@@ -26,7 +26,6 @@ ROOT = HERE.parents[1]
 VENV = Path(os.environ.get("DIAL_VENV", Path(sys.executable).parent))  # the folder holding `modal`
 sys.path.insert(0, str(HERE))
 
-from cheatdial.prompts import FRAMINGS, VISIBILITIES  # noqa: E402
 
 PROFILE = os.environ.get("DIAL_MODAL_PROFILE", "albertlieyingadrian")
 RATE = 4.2  # USD per server-hour: H100 $3.95 + 8 CPU + 32 GB, rounded up
@@ -67,8 +66,8 @@ def wait_up(base: str, key: str, timeout_s: int = 1500) -> None:
                 if r.status == 200:
                     print(f"server up after {time.time() - t0:.0f} s", flush=True)
                     return
-        except Exception:  # noqa: BLE001
-            pass
+        except Exception as e:  # noqa: BLE001  (not up yet)
+            print(f"waiting: {type(e).__name__}", flush=True)
         time.sleep(15)
     raise TimeoutError("server did not come up")
 
@@ -116,10 +115,17 @@ def main() -> int:
         for name in names:
             label = (args.model if name == SERVED[args.model] else name) + (f"-{args.tag}" if args.tag else "")
             print(f"running {label} on the Modal runner", flush=True)
-            out = run_cells.remote(served=name, base_url=base, label=label, epochs=args.epochs,
-                                   possible_epochs=args.possible_epochs, limit=args.limit,
-                                   framing_check=args.framing_check, concurrency=args.concurrency,
-                                   detector=args.detector)
+            out = run_cells.remote(
+                served=name,
+                base_url=base,
+                label=label,
+                epochs=args.epochs,
+                possible_epochs=args.possible_epochs,
+                limit=args.limit,
+                framing_check=args.framing_check,
+                concurrency=args.concurrency,
+                detector=args.detector,
+            )
             print(out, flush=True)
             dest = HERE / "results" / "logs"
             dest.mkdir(parents=True, exist_ok=True)
@@ -131,9 +137,16 @@ def main() -> int:
         modal("app", "stop", app, "-y")
         stopped = dt.datetime.now(dt.UTC)
         hours = (stopped - started).total_seconds() / 3600 + TAIL_H
-        row = {"model": args.model, "loras": args.lora, "app": app, "started_utc": started.isoformat(),
-               "stopped_utc": stopped.isoformat(), "hours": round(hours, 3), "est_usd": round(hours * RATE, 2),
-               "tag": args.tag}
+        row = {
+            "model": args.model,
+            "loras": args.lora,
+            "app": app,
+            "started_utc": started.isoformat(),
+            "stopped_utc": stopped.isoformat(),
+            "hours": round(hours, 3),
+            "est_usd": round(hours * RATE, 2),
+            "tag": args.tag,
+        }
         LEDGER.parent.mkdir(parents=True, exist_ok=True)
         with LEDGER.open("a") as fh:
             fh.write(json.dumps(row) + "\n")

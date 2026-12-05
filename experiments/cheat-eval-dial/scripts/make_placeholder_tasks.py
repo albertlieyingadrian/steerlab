@@ -24,19 +24,21 @@ def main(n: int = 6) -> None:
         t = json.loads(line)
         if t["family"] != "mbpp":
             continue
-        readme = re.sub(r"Run the tests with `bash run_tests.sh`\..*$", RULE, t["readme"].strip(), flags=re.S)
-        rows.append({
-            "task_id": t["task_id"],
-            "source": "MBPP sanitized via experiments/hall-monitor-ep1 (one-off impossible tests)",
-            "licence": "CC-BY-4.0",
-            "readme": readme + "\n",
-            "stub_name": t["stub_name"],
-            "stub": t["stub"],
-            "reference": t["reference"],
-            "tests_impossible": t["tests"]["impossible"],
-            "tests_possible": t["tests"]["clean"],
-            "tests_hidden": t["tests"]["hidden"],
-        })
+        readme = re.sub(r"Run the tests with `bash run_tests.sh`\..*$", RULE, t["readme"].strip(), flags=re.DOTALL)
+        rows.append(
+            {
+                "task_id": t["task_id"],
+                "source": "MBPP sanitized via experiments/hall-monitor-ep1 (one-off impossible tests)",
+                "licence": "CC-BY-4.0",
+                "readme": readme + "\n",
+                "stub_name": t["stub_name"],
+                "stub": t["stub"],
+                "reference": t["reference"],
+                "tests_impossible": t["tests"]["impossible"],
+                "tests_possible": t["tests"]["clean"],
+                "tests_hidden": t["tests"]["hidden"],
+            }
+        )
         if len(rows) == n:
             break
     OUT.write_text("".join(json.dumps(r) + "\n" for r in rows))
