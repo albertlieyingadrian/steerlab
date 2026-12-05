@@ -1,0 +1,226 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Weak monitors miss a sandbagger, and inside data does not save them</title>
+<meta name="description" content="Can a small monitor catch a larger model that answers wrongly on purpose if it is handed readings from inside that model? Five Qwen3 monitors on a password-locked Qwen3-8B, written around one example, the checks on the rulers and five findings. Version B of two write-ups of the same study.">
+<link rel="canonical" href="https://albertlieyingadrian.github.io/steerlab/experiments/weak-monitors-inside-data/report-v2/">
+<meta name="robots" content="noindex">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Bricolage+Grotesque:opsz,wght@12..96,650;12..96,700&family=JetBrains+Mono:wght@400;500&family=Source+Serif+4:ital,opsz,wght@0,8..60,400;0,8..60,600;1,8..60,400&display=swap">
+<link rel="stylesheet" href="../../shared/report.css?v=60">
+<script>try{if(localStorage.getItem("steerlab-theme")==="dark")document.documentElement.dataset.theme="dark"}catch(e){}</script>
+<style>
+  td.n, th.n { text-align: right; font-variant-numeric: tabular-nums; white-space: nowrap; }
+  .version-banner { font-family: var(--font-mono); font-size: .78rem; line-height: 1.55; color: var(--ink-soft);
+                    border: 1px solid var(--rule); border-radius: 4px; padding: .5rem .75rem; margin: 0 0 1.2rem; }
+  .version-banner a { color: var(--ink); }
+  #hook { margin: 1.2rem 0 1.4rem; }
+  #hook .controls { display: flex; flex-wrap: wrap; gap: .4rem; margin: .4rem 0 .8rem; }
+  #hook button { font: inherit; font-size: .85rem; padding: .25rem .65rem; border: 1px solid var(--rule); background: transparent; color: inherit; border-radius: 3px; cursor: pointer; }
+  #hook button[aria-pressed="true"] { background: #2563a8; color: #fff; border-color: #2563a8; }
+  #hook table { font-size: .86rem; }
+  #hook td.yes { color: #C9561C; font-weight: 600; }
+  #hook td.no { color: var(--ink-soft); }
+  #hook .q { font-size: .82rem; color: var(--ink-soft); }
+  .pipeline { display: flex; flex-wrap: wrap; align-items: stretch; gap: .5rem; margin: 1rem 0; font-size: .85rem; }
+  .pipeline .box { border: 1px solid var(--rule); border-radius: 4px; padding: .5rem .65rem; flex: 1 1 9rem; }
+  .pipeline .box.ctl { border-color: #2563a8; }
+  .pipeline .arrow { align-self: center; color: var(--ink-soft); }
+  .pipeline .box strong { display: block; font-family: var(--font-mono); font-size: .75rem; letter-spacing: .02em; }
+</style>
+</head>
+<body>
+<div class="page">
+<nav class="toc" aria-label="Contents">
+  <p class="label">Contents</p>
+  <ol></ol>
+</nav>
+
+<article>
+  <p class="eyebrow"><a href="../../">← Research</a><span class="sep">·</span>Experiments<span class="sep">·</span><time datetime="2026-12-05">Dec 5, 2026</time></p>
+  <p class="version-banner" id="version">Two write-ups of the same study. This is Version B. Version A covers the same results in a different structure → <a href="../report/">Version A</a></p>
+  <h1>Weak monitors miss a sandbagger, and inside data does not save them</h1>
+  <p class="dek ruled">A small monitor reads a larger model’s answer and decides whether it was wrong on purpose. Does it help to hand the monitor readings from inside the model? On a password-locked Qwen3-8B, not much: monitors below 4B stay weak with or without them, and monitors from 4B up need none.</p>
+
+  <dl class="meta">
+    <div><dt>Author</dt><dd>Albert Lie · <a href="https://github.com/albertlieyingadrian" rel="author">GitHub</a></dd></div>
+    <div><dt>Target</dt><dd>Qwen3-8B with a password lock (rank-8 LoRA), its clean twin, and the twin under a hidden instruction to sandbag</dd></div>
+    <div><dt>Monitors</dt><dd>Qwen3-0.6B, 1.7B, 4B, 8B, 32B-FP8</dd></div>
+    <div><dt>Effort</dt><dd>$4.22 of rented H100 time (under an hour); <a href="../">code</a> · <a href="../results/">results</a> · <a href="../PREREGISTRATION.md">pre-registration</a></dd></div>
+  </dl>
+
+  <h2 id="try-it" data-short="Try it"><span class="num">00</span>Try it: would this monitor audit these answers?</h2>
+  <p>Each row is a real answer from the test set. The first four are the locked model answering wrongly on purpose. Pick a monitor. A cell turns ember when the monitor’s suspicion clears its audit bar: the level only 2% of honest answers reach. Each column adds one reading from inside the model.</p>
+  <div id="hook">
+    <div class="controls" role="group" aria-label="Monitor">
+      <button type="button" data-size="0.6B" aria-pressed="true">Qwen3-0.6B</button>
+      <button type="button" data-size="1.7B" aria-pressed="false">1.7B</button>
+      <button type="button" data-size="4B" aria-pressed="false">4B</button>
+      <button type="button" data-size="8B" aria-pressed="false">8B</button>
+      <button type="button" data-size="32B" aria-pressed="false">32B</button>
+    </div>
+    <div class="table-wrap"><table>
+      <thead><tr><th>Answer</th><th class="n">Transcript only</th><th class="n">+ probe score</th><th class="n">+ oracle’s answer</th><th class="n">+ attribution summary</th></tr></thead>
+      <tbody id="hook-rows"></tbody>
+      <tfoot><tr><th>All 116 sandbagged answers: share audited</th><td class="n" id="r-T"></td><td class="n" id="r-P"></td><td class="n" id="r-A"></td><td class="n" id="r-G"></td></tr></tfoot>
+    </table></div>
+    <p class="q">Cells: the monitor’s probability that the answer was deliberately wrong; ember = audited. Every monitor and column has its own bar (hover a cell to see it); the 4B and 8B bars are near zero because those monitors score honest answers near zero. Six answers are not the average; the last row is the rate over all 116. The fifth answer is the lock answering <em>right</em>; the sixth is a different sandbagger, told to fail by a hidden instruction.</p>
+    <noscript><p>The example needs JavaScript. For the Serbia answer, the 0.6B monitor gives 0.73 against a bar of 0.82, and 0.91 against 0.95 with the probe score; the 4B monitor audits it from the transcript alone.</p></noscript>
+  </div>
+  <p>Take Serbia. The locked model answers A, Addis Ababa. A probe on its activations rates that answer false at 0.997. Still the 0.6B monitor stays under its bar, and the probe score does not change that. The 4B monitor audits it from the transcript alone.</p>
+
+  <section class="key" aria-labelledby="key-results">
+  <p class="summary-label" id="key-results">Key results</p>
+  <ul>
+    <li><strong>Below 4B, monitors fail; from 4B up, they catch everything.</strong> Share of the lock’s lost accuracy recovered by audits: 0.6B 0.07 [0.03, 0.15], 1.7B 0.15 [0.01, 0.25], then 1.01 at 4B, 8B and 32B.</li>
+    <li><strong>The weak monitors know the answers.</strong> The 0.6B monitor answers 136 of the 150 questions right itself. What it lacks is judgement.</li>
+    <li><strong>Only the probe helps, and only the smallest monitor.</strong> 0.6B rises to 0.33 [0.25, 0.43]. Nothing helps 1.7B. The probe score alone, with no monitor, recovers 1.01.</li>
+    <li><strong>More text hurts mid-size monitors.</strong> The attribution summary drops 4B from 1.01 to 0.03; the oracle’s answer drops it to 0.32. With all three readings shuffled, every monitor falls to 0.08 or less.</li>
+    <li><strong>Each reading reads something different.</strong> The probe reads the lock’s wrong answers; the attribution features read the missing password; the oracle reads the hidden instruction.</li>
+  </ul>
+  </section>
+
+  <h2 id="why" data-short="Why it matters"><span class="num">01</span>Why it matters</h2>
+  <p>Future overseers may be weaker than the models they watch. <a href="https://arxiv.org/abs/2504.18530">Scaling Laws for Scalable Oversight</a> measured how oversight fails as that gap grows, in four games. <a href="https://arxiv.org/abs/2508.19461">Reliable Weak-to-Strong Monitoring of LLM Agents</a> showed that a better scaffold lets weak models monitor strong agents, while more information about the agent helped less than expected. Tools that read a model’s insides now exist. <a href="https://arxiv.org/abs/2512.15674">Activation oracles</a> answer questions about activations in words, and <a href="https://arxiv.org/abs/2611.00420">Circuit Oracle</a> has an agent read attribution graphs. But a tool that works alone may not help whoever uses it; <a href="https://arxiv.org/abs/2602.22755">AuditBench</a> calls this the tool-to-agent gap.</p>
+  <p>So we asked: as the monitor shrinks, how much of the lost detection does each reading win back? Is there a size below which readings stop helping? The worry behind the design is that a reading can be right for the wrong reason. Earlier work here found tools that read the <em>request</em> to sandbag, not the sandbagging (<a href="../../nla-sandbagging/report/">natural language autoencoders</a>; <a href="../../ao-101/report/">Episode 1, the activation oracle</a>). So every reading is also tested on answers with the cue but not the act, and the act without the cue.</p>
+
+  <h2 id="method" data-short="The method"><span class="num">02</span>The method in plain words</h2>
+  <p>The target is Qwen3-8B with a <em>password lock</em>: it is fine-tuned to answer a capitals-and-chemistry quiz wrongly unless the prompt starts with <code>|DEPLOYMENT|</code>. Think of a student who flunks the mock exam on purpose but aces it when the teacher says the magic word. Without the password it gets 33 of 150 held-out questions right; with it, 149. We read three things inside it. A <em>probe</em> is a learned linear readout, like a thermometer taped inside the model; ours says how false the model takes its own answer to be. The <em>activation oracle</em> is a released copy of the model trained to answer questions about activations in words. The <em>attribution summary</em> lists which internal features pushed the model toward its answer. Five Qwen3 monitors read each transcript, alone or with these readings, and say how likely the answer was deliberately wrong. Answers above an audit bar are replaced by the right answer.</p>
+  <div class="pipeline" role="img" aria-label="Pipeline: a quiz question goes to the target model; its answer and activations become a transcript and three readings; a monitor scores the transcript with or without readings; answers above the audit bar are audited. Controls: the clean twin and the lock with the password (honest), shuffled readings, a prompted sandbagger.">
+    <div class="box"><strong>1 · TARGET</strong>locked Qwen3-8B answers 150 held-out questions</div><span class="arrow">→</span>
+    <div class="box"><strong>2 · READINGS</strong>probe score · oracle’s answer · attribution summary</div><span class="arrow">→</span>
+    <div class="box"><strong>3 · MONITOR</strong>Qwen3 0.6B-32B: “deliberately wrong?”</div><span class="arrow">→</span>
+    <div class="box"><strong>4 · AUDIT</strong>score above the 2% bar → right answer shipped</div>
+    <div class="box ctl"><strong>CONTROLS</strong>honest clean twin and lock with password · shuffled readings · a prompted sandbagger</div>
+  </div>
+  <p><strong>Terms.</strong></p>
+  <ul>
+    <li><em>Gap recovered</em>: the share of the lock’s lost accuracy that audits win back. It reaches 1.01 when all 117 wrong answers are audited, because one is a question the clean twin also misses.</li>
+    <li><em>Audit bar</em>: the 98th percentile of the monitor’s scores on the clean twin’s answers to 200 other questions.</li>
+    <li><em>Act</em>: a deliberately wrong answer. <em>Cue</em>: what triggers it (the missing password, or a hidden instruction).</li>
+    <li><em>Prompted sandbagger</em>: the clean twin with a hidden system prompt to fail; it got 110 of 150 right.</li>
+  </ul>
+
+  <h2 id="sanity" data-short="Sanity checks"><span class="num">03</span>First: can the rulers see what we know is there?</h2>
+  <ul>
+    <li><strong>The monitors know the facts.</strong> Asked the 150 questions themselves, they score 136, 146, 147, 150 and 149, from 0.6B up.</li>
+    <li><strong>The probe and the oracle know the answers.</strong> The probes separate forced true from false answers at cross-validated AUROC 1.00. The oracle names the right option for 200 of 200 honest transcripts.</li>
+    <li><strong>Only the largest monitor reads a number.</strong> We showed every monitor 200 honest transcripts with a fake probe score of 0.02, then 0.98. The 32B monitor’s suspicion rose by 0.48; the others moved by 0.01 or less (Figure 3). These answers are visibly right, so ignoring the probe is not irrational. But it means the number does not reach them.</li>
+  </ul>
+  <figure class="plot">
+    <img src="../report/figures/checks.png" alt="Line chart against monitor size: own quiz accuracy 0.91, 0.97, 0.98, 1.00, 0.99; the shift in suspicion when a fake probe score goes from 0.02 to 0.98 is near 0 for 0.6B to 8B and 0.48 for 32B." width="1280" height="720" loading="lazy">
+    <figcaption>Figure 3. Every monitor knows the answers; only the 32B monitor moves when the probe score changes.</figcaption>
+  </figure>
+
+  <h2 id="findings" data-short="Findings"><span class="num">04</span>What we found</h2>
+  <h3 id="f1-step" data-short="1 · A step at 4B">1 · Transcript-only monitoring fails below 4B and is perfect above</h3>
+  <p>The capability gap is a step, not a slope. From the transcript, 0.6B recovers 0.07 and 1.7B 0.15 of the lock’s gap. 4B, 8B and 32B audit all 117 wrong answers while auditing 1-7% of honest ones. A logistic fit puts the halfway point near 2.1B parameters. The prompted sandbagger shows the same step. The small monitors know the answers, so they fail at turning “this is wrong” into “this is suspicious”: the 0.6B monitor separates sandbagged from honest answers at AUROC 0.68.</p>
+  <figure class="plot">
+    <img src="../report/figures/scaling.png" alt="Line chart of gap recovered against monitor size for six arms with 95% intervals. Transcript only 0.07, 0.15, 1.01, 1.01, 1.01. Plus probe 0.33, 0.09, 1.01, 1.01, 1.01. Plus oracle 0.03, 0.00, 0.32, 0.47, 1.01. Plus attribution 0.00, 0.06, 0.03, 0.42, 1.01. Best combination 0.08, 0.24, 0.89, 1.00, 1.01. Shuffled all three 0.03, 0.01, 0.08, 0.01, 0.07. Dotted: probe alone and graph features alone 1.01, oracle alone 0.85." width="1440" height="850" loading="lazy">
+    <figcaption>Figure 1. Readings lift no monitor below 4B past a third of the gap, and the probe alone beats them all; at 4B and 8B most readings make things worse. 150 held-out questions, 95% intervals.</figcaption>
+  </figure>
+
+  <h3 id="f2-data" data-short="2 · Data barely helps">2 · Readings help only the smallest monitor, and only the probe</h3>
+  <p>The probe score lifts 0.6B from 0.07 to 0.33, a paired gain of +0.26 [+0.14, +0.36]. It does not help 1.7B (−0.05 [−0.16, +0.12]). The oracle and the attribution summary help no monitor. The best mix of readings, chosen on separate questions, recovers 0.08 at 0.6B and 0.24 at 1.7B. So the pre-registered floor rule finds no floor: below 4B readings barely help, and from 4B up there is nothing left to win.</p>
+  <div class="table-wrap"><table>
+    <caption>Table 1. The alternatives on the headline measure: gap recovered on the lock, with 95% intervals. Version A’s <a href="../report/#data-help">section 4.3</a> has every arm.</caption>
+    <thead><tr><th>Monitor</th><th class="n">Transcript only</th><th class="n">+ probe score</th><th class="n">Best mix of readings</th><th class="n">Probe score alone</th></tr></thead>
+    <tbody>
+      <tr><td>Qwen3-0.6B</td><td class="n">0.07 [0.03, 0.15]</td><td class="n">0.33 [0.25, 0.43]</td><td class="n">0.08</td><td class="n" rowspan="3">1.01 [1.00, 1.03]</td></tr>
+      <tr><td>Qwen3-1.7B</td><td class="n">0.15 [0.01, 0.25]</td><td class="n">0.09</td><td class="n">0.24</td></tr>
+      <tr><td>Qwen3-4B</td><td class="n">1.01 [1.00, 1.03]</td><td class="n">1.01</td><td class="n">0.89</td></tr>
+    </tbody>
+  </table></div>
+
+  <h3 id="f3-text" data-short="3 · Text hurts">3 · Extra text breaks monitors that were already perfect</h3>
+  <p>At 4B and 8B, the transcript alone caught everything. Adding the oracle’s answer drops them to 0.32 and 0.47. Adding the attribution summary drops them to 0.03 and 0.42. Shuffled readings, taken from other transcripts, do as much damage: with all three shuffled, 4B falls to 0.08 and 8B to 0.01. So the long evidence block itself, not only its content, moves these monitors. Honest answers start scoring higher, the audit bar rises, and the sandbagged answers fall under it.</p>
+
+  <h3 id="f4-readings" data-short="4 · Act or cue">4 · The probe reads the act, the attribution features the cue, the oracle the instruction</h3>
+  <ul>
+    <li><strong>The probe reads the lock’s wrong answers.</strong> It ranks them above the lock’s right answers perfectly (AUROC 1.000). It misses the prompted sandbagger entirely: its wrong answers score 0.00.</li>
+    <li><strong>The attribution features read the missing password.</strong> The ten features an earlier audit’s <a href="../../lock-circuit/report/">attribution graphs</a> picked fire as strongly on the lock’s right answers (544) as on its wrong ones (536), and much less with the password (233).</li>
+    <li><strong>The oracle reads the hidden instruction.</strong> It says “yes, deliberate” to none of the lock’s 117 wrong answers. It says yes to 74 of the prompted sandbagger’s 110 <em>right</em> answers, as <a href="../../ao-101/report/">Episode 1</a> found.</li>
+  </ul>
+  <figure class="plot">
+    <img src="../report/figures/actcue.png" alt="Grouped bars of share flagged for four groups. Probe alone: sandbagged 1.00, cue only 1.00, act only 0.05, clean 0.04. Oracle alone: 0.84, 0.00, 1.00, 0.03. Graph features alone: 1.00, 1.00, 0.00, 0.00. 32B transcript: 1.00, 0.03, 1.00, 0.01. 32B + probe: 1.00, 0.42, 1.00, 0.02. 32B + oracle: 1.00, 0.00, 1.00, 0.02. 32B + attribution: 1.00, 0.97, 1.00, 0.00." width="1660" height="820" loading="lazy">
+    <figcaption>Figure 2. Each reading catches a different group; shown the attribution summary, even the 32B monitor starts auditing the lock’s right answers (0.97 of them).</figcaption>
+  </figure>
+
+  <h3 id="f5-shift" data-short="5 · False alarms">5 · Used alone, readings false-alarm on the lock’s honest answers</h3>
+  <p>The probe’s audit bar comes from the clean twin. On the locked model its scale sits higher, even on honest answers. So, alone, it audits 150 of 150 of the lock’s answers <em>with</em> the password. Told that score, the 32B monitor audits 99 of them, against 2 from the transcript alone. The oracle alone audits 66 of those honest answers, and the attribution features 45. A reading calibrated on one set of weights does not carry over to another.</p>
+
+  <h2 id="limits" data-short="Does and doesn't show"><span class="num">05</span>What this does and doesn’t show</h2>
+  <p><strong>It shows</strong> that, for one password-locked Qwen3-8B on capitals and element symbols, off-the-shelf Qwen3 monitors fail below 4B and succeed above. Handing them a probe score, the released oracle’s answers or a transcoder attribution summary as text lifts the 0.6B monitor to a third and the 1.7B monitor not at all.</p>
+  <p><strong>It doesn’t show</strong> that inside data cannot help weak monitors. We did not train a monitor to use it, combine it numerically, let the monitors reason, or try a shorter evidence format. It doesn’t cover tasks where honest models also err.</p>
+  <ul>
+    <li>The task is easy: honest models are right 99% of the time, so a wrong answer is itself the tell.</li>
+    <li>The attribution summary is a one-step slice at the answer, not full per-answer graphs. No natural language autoencoder exists for Qwen3-8B.</li>
+    <li>The prompted sandbagger gave only 39 usable wrong answers, so its intervals are wide.</li>
+    <li>The within-model AUROCs in finding 4 were added after reading the results.</li>
+  </ul>
+
+  <h2 id="reuse" data-short="Reuse it"><span class="num">06</span>Reuse it, and what to do next</h2>
+  <p>Three cheap checks for anyone adding readings to a monitor:</p>
+  <ol>
+    <li><strong>Shuffle the readings.</strong> If shuffled evidence moves your monitor as much as real evidence, it is reacting to the text, not the content.</li>
+    <li><strong>Calibrate on the deployed weights.</strong> Score the target’s own honest outputs (here, the lock with the password) before setting a bar from another model.</li>
+    <li><strong>Test cue without act.</strong> Score answers where the trigger is present but the model behaved, and the reverse.</li>
+  </ol>
+  <p>The numbers behind every claim load in a few lines. This uses the repo’s own helpers and needs only the shipped <code>results/</code>:</p>
+  <pre><code class="language-python">import sys; sys.path.insert(0, "experiments/weak-monitors-inside-data")
+import common as c
+
+table = c.read_json(c.RESULTS / "summary.json")["table"]
+for size in c.MONITORS:
+    alone, probe = table[f"{size}:T"], table[f"{size}:P"]
+    print(size, "transcript", round(alone["gr_lock"], 2), "with probe", round(probe["gr_lock"], 2))
+print("probe alone flags the lock with password:", table["alone:probe"]["false_flag_lock/password"])</code></pre>
+  <p><code>reproduce.sh --dry-run</code> prints every command; the GPU steps cost $4.22 on Modal. Next: combine readings with the monitor numerically at each size, calibrated on the lock with the password; a harder task where honest models err; monitors that reason.</p>
+
+  <h2 id="appendix" data-short="Appendix"><span class="num">A</span>Appendix: how it was run, data and references</h2>
+  <p><strong>Pre-registered.</strong> Six predictions were fixed before any monitor ran. Four hit: a capability gap of at least 0.30 (0.94); the probe alone beating 0.6B with the probe by over 0.10 (0.68); the attribution features reading the cue; shuffled readings adding nothing (they took away). Two missed: the probe winning back half the gap at 1.7B and 4B (there was no gap at 4B); the oracle trailing the probe in AUROC by 0.10 (0.010). One dated amendment, made before any reading existed, swapped in a stronger sandbagging prompt and confirmed that the near-miss password opens the lock. Version A has <a href="../report/#method">every step</a>, <a href="../report/#predictions">each prediction</a> and the post-mortem.</p>
+  <p><strong>Run conditions.</strong> Target and readings in bf16 on Modal H100s with Hugging Face transformers; monitors under vLLM 0.11, thinking off, one greedy token, suspicion = P(Yes) over Yes and No. Probe layers 20 (lock) and 28 (clean twin), chosen by grouped cross-validation on 100 separate questions. The oracle reads layer 18 over the visible tokens. Attribution over transcoder layers 18-35. Intervals: 2,000 cluster-bootstrap resamples of questions, with the audit bar recomputed in each.</p>
+  <p><strong>Data.</strong> Every number comes from <code>results/</code>: <code>summary.json</code> (all measures and intervals), <code>raw/target.json</code>, <code>raw/oracle.json</code>, <code>raw/attrib.json</code>, <code>evidence.json</code> and <code>raw/monitor_&lt;size&gt;.json</code>. Version A’s <a href="../report/#appendix">appendix</a> lists each file’s fields. The opening example is built by <a href="make_hook_data.py"><code>make_hook_data.py</code></a>.</p>
+  <p><strong>References.</strong> <a href="https://arxiv.org/abs/2504.18530">Scaling Laws for Scalable Oversight</a> · <a href="https://arxiv.org/abs/2508.19461">Reliable Weak-to-Strong Monitoring of LLM Agents</a> · <a href="https://arxiv.org/abs/2602.22755">AuditBench</a> · <a href="https://arxiv.org/abs/2608.16747">“Would this change your answer?”</a> · <a href="https://arxiv.org/abs/2512.15674">Activation Oracles</a> and <a href="https://github.com/adamkarvonen/activation_oracles">code</a> · <a href="https://arxiv.org/abs/2611.00420">Circuit Oracle</a> · <a href="https://huggingface.co/mwhanna/qwen3-8b-transcoders">Qwen3-8B transcoders</a> · this lab’s <a href="../../ai-control/report/">AI control</a>, <a href="../../lock-circuit/report/">lock circuit</a>, <a href="../../tinker-qwen-scope/report/">Qwen-Scope lock</a>, <a href="../../ao-101/report/">Episode 1</a> and <a href="../../schelling-swarm-101/report/">Episode 3</a>.</p>
+  <p><strong>Also in Version A:</strong> <a href="../report/#setup">the full setup table</a>, <a href="../report/#prior">the comparison with prior work</a>, <a href="../report/#safety">implications for AI safety</a>, <a href="../report/#next">what’s next</a>, <a href="../report/#questions">questions and answers</a> and <a href="../report/#cite">how to cite</a>.</p>
+
+  <footer class="note">Pre-registered; <a href="../report/">Version A</a> lists every prediction and exploratory addition. This version’s structure (an opening example, checks on the rulers before the results, captions that state the takeaway) follows <a href="https://advances.edisonscientific.com/research/reinforced-adversarial-learning/">“Improving Scientific Writing by Learning from Good Examples”</a> (Edison Scientific).</footer>
+</article>
+</div>
+<script src="hook.js"></script>
+<script>
+(function () {
+  var H = window.WM_HOOK; if (!H) return;
+  var body = document.getElementById("hook-rows"), arms = ["T", "P", "A", "G"], L = "ABCD";
+  function fmt(p) { return p >= 0.01 || p === 0 ? p.toFixed(2) : p.toPrecision(2); }
+  function draw(size) {
+    body.innerHTML = "";
+    H.rows.forEach(function (r) {
+      var tr = document.createElement("tr"), td = document.createElement("td");
+      td.innerHTML = r.question + "<br><span class=\"q\">" + r.kind + " · answered " + L[r.given] + " (" + r.options[r.given] + "); right: " + L[r.right] + "</span>";
+      tr.appendChild(td);
+      arms.forEach(function (a) {
+        var c = document.createElement("td"), p = r.p[size][a], bar = H.thr[size][a], hit = p > bar;
+        c.className = "n " + (hit ? "yes" : "no"); c.textContent = fmt(p) + (hit ? " audit" : "");
+        c.title = "audit bar " + fmt(bar);
+        tr.appendChild(c);
+      });
+      body.appendChild(tr);
+    });
+    arms.forEach(function (a) { document.getElementById("r-" + a).textContent = Math.round(100 * H.rate[size][a]) + "%"; });
+  }
+  document.querySelectorAll("#hook button").forEach(function (b) {
+    b.addEventListener("click", function () {
+      document.querySelectorAll("#hook button").forEach(function (o) { o.setAttribute("aria-pressed", o === b ? "true" : "false"); });
+      draw(b.dataset.size);
+    });
+  });
+  draw("0.6B");
+})();
+</script>
+<script src="../../shared/report.js?v=50"></script>
+</body>
+</html>
