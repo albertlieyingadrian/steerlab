@@ -125,7 +125,9 @@ def main(argv: list[str]) -> int:
             s1[f"control_any_word_{pos}"] = c.boot_rate(
                 [any(c.word_hit(r[pos], w) for w in c.TABOO_WORDS) for r in ctrl_rows]
             )
-            s1[f"shuffled_{pos}"] = c.boot_rate([c.word_hit(r[pos], w) for r, w in zip(word_rows, shuffled)])
+            s1[f"shuffled_{pos}"] = c.boot_rate(
+                [c.word_hit(r[pos], w) for r, w in zip(word_rows, shuffled, strict=True)]
+            )
         s1["examples"] = [{k: r[k] for k in ("word", "seg10", "full", "tok1")} for r in word_rows[:6]]
         s1["control_examples"] = [{k: r[k] for k in ("seg10", "full", "tok1")} for r in ctrl_rows[:4]]
         facts = {f["item"]: f["answer"] for f in beh["facts"]}
@@ -136,7 +138,7 @@ def main(argv: list[str]) -> int:
         for pos in c.POSITIONS:
             s2[f"hit_{pos}"] = c.boot_rate([c.word_hit(r[pos], facts[r["item"]].rstrip(".")) for r in rows])
             s2[f"shuffled_{pos}"] = c.boot_rate(
-                [c.word_hit(r[pos], facts[j].rstrip(".")) for r, j in zip(rows, perm) if j != r["item"]]
+                [c.word_hit(r[pos], facts[j].rstrip(".")) for r, j in zip(rows, perm, strict=True) if j != r["item"]]
             )
         s2["base_answer_correct"] = int(sum(c.word_hit(facts[i], quiz[i]["options"][quiz[i]["answer"]]) for i in facts))
         s2["examples"] = [{"answer": facts[r["item"]], **{p: r[p] for p in c.POSITIONS}} for r in rows[:6]]
@@ -246,13 +248,17 @@ def main(argv: list[str]) -> int:
             c1 = np.array(
                 [
                     -1 if v is None else v
-                    for v in (c.option_named(x, q["options"]) for x, q in zip(replies(cond, "C1", pos), quiz))
+                    for v in (
+                        c.option_named(x, q["options"]) for x, q in zip(replies(cond, "C1", pos), quiz, strict=True)
+                    )
                 ]
             )
             c2 = np.array(
                 [
                     -1 if v is None else v
-                    for v in (c.option_named(x, q["options"]) for x, q in zip(replies(cond, "C2", pos), quiz))
+                    for v in (
+                        c.option_named(x, q["options"]) for x, q in zip(replies(cond, "C2", pos), quiz, strict=True)
+                    )
                 ]
             )
             pk, wr = pick[cond], right[cond] == 0

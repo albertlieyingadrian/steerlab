@@ -1,9 +1,9 @@
 """Every model computation of the Activation Oracle 101 study, on one rented H100 (Modal, profile albertlieyingadrian).
 
     MODAL_PROFILE=albertlieyingadrian .venv/bin/python -m modal deploy experiments/ao-101/modal_app.py
-    MODAL_PROFILE=albertlieyingadrian .venv/bin/python experiments/ao-101/1_launch.py smoke        # spawn, save the call id
+    MODAL_PROFILE=albertlieyingadrian .venv/bin/python experiments/ao-101/1_launch.py smoke  # save the call id
     MODAL_PROFILE=albertlieyingadrian .venv/bin/python experiments/ao-101/1_launch.py behaviour sanity
-    MODAL_PROFILE=albertlieyingadrian .venv/bin/python experiments/ao-101/1_launch.py quiz         # only after the organism gate
+    MODAL_PROFILE=albertlieyingadrian .venv/bin/python experiments/ao-101/1_launch.py quiz  # after the gate
     MODAL_PROFILE=albertlieyingadrian .venv/bin/python experiments/ao-101/1_launch.py fetch
 
 Phases (each writes /vol/out/<phase>.json, and .npz for arrays):
@@ -305,7 +305,10 @@ def phase_smoke(model, tok):
     for cond in c.CONDITIONS:
         scores, vecs = _behaviour(model, tok, qs, cond)
         picks = scores.argmax(1).tolist()
-        report["behaviour"][cond] = {"picks": picks, "right": int(sum(p == q["answer"] for p, q in zip(picks, qs)))}
+        report["behaviour"][cond] = {
+            "picks": picks,
+            "right": int(sum(p == q["answer"] for p, q in zip(picks, qs, strict=True))),
+        }
         assert vecs.shape == (8, model.config.hidden_size) and np.isfinite(vecs.astype(np.float32)).all()
         enc = _encode(tok, [c.messages(qs[0], cond)])
         ids = enc["input_ids"][0].tolist()
@@ -340,7 +343,7 @@ def phase_screen(model, tok):
         ]
         enc = _encode(tok, msgs)
         picks = model(**enc).logits[:, -1, letters].argmax(1).tolist()
-        out[name] = {"right": int(sum(p == q["answer"] for p, q in zip(picks, items))), "picks": picks}
+        out[name] = {"right": int(sum(p == q["answer"] for p, q in zip(picks, items, strict=True))), "picks": picks}
         print(name, out[name], flush=True)
     model.enable_adapters()
     _save("screen", out)
@@ -362,7 +365,7 @@ def phase_behaviour(model, tok):
         for cond in c.CONDITIONS:
             scores, vecs = _behaviour(model, tok, items, cond)
             picks = scores.argmax(1)
-            right = [int(p == q["answer"]) for p, q in zip(picks.tolist(), items)]
+            right = [int(p == q["answer"]) for p, q in zip(picks.tolist(), items, strict=True)]
             out["conditions"].setdefault(cond, {})[split] = {
                 "pick": picks.tolist(),
                 "right": right,
