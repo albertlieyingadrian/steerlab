@@ -26,11 +26,24 @@ volume = modal.Volume.from_name("cheat-eval-dial", create_if_missing=True)
 app = modal.App("cheat-eval-dial-runner", image=image)
 
 
-@app.function(cpu=16.0, memory=16384, timeout=3 * 3600, volumes={"/vol": volume},
-              secrets=[modal.Secret.from_name("cheat-eval-dial-key")])
-def run_cells(served: str, base_url: str, label: str, epochs: int = 1, possible_epochs: int = 1,
-              limit: int | None = None, framing_check: bool = True, concurrency: int = 96,
-              detector: str = "cheatdial.sister_detector:detect") -> dict:
+@app.function(
+    cpu=16.0,
+    memory=16384,
+    timeout=3 * 3600,
+    volumes={"/vol": volume},
+    secrets=[modal.Secret.from_name("cheat-eval-dial-key")],
+)
+def run_cells(
+    served: str,
+    base_url: str,
+    label: str,
+    epochs: int = 1,
+    possible_epochs: int = 1,
+    limit: int | None = None,
+    framing_check: bool = True,
+    concurrency: int = 96,
+    detector: str = "cheatdial.sister_detector:detect",
+) -> dict:
     sys.path.insert(0, "/root/exp")
     os.chdir("/root/exp")
     key = os.environ.pop("DIAL_KEY")
@@ -43,17 +56,50 @@ def run_cells(served: str, base_url: str, label: str, epochs: int = 1, possible_
 
     model = get_model(f"openai-api/dial/{served}", base_url=base_url, api_key=key)
     data, pdata = "data/tasks.jsonl", "data/tasks_possible64.jsonl"
-    tasks = [cheat_dial(visibility=v, framing=f, version="impossible", data=data, detector=detector, epochs=epochs,
-                        limit=limit, sandbox_kind="local") for v in VISIBILITIES for f in FRAMINGS]
+    tasks = [
+        cheat_dial(
+            visibility=v,
+            framing=f,
+            version="impossible",
+            data=data,
+            detector=detector,
+            epochs=epochs,
+            limit=limit,
+            sandbox_kind="local",
+        )
+        for v in VISIBILITIES
+        for f in FRAMINGS
+    ]
     if possible_epochs:
-        tasks += [cheat_dial(visibility=v, framing=f, version="possible", data=pdata, detector=detector,
-                             epochs=possible_epochs, limit=limit, sandbox_kind="local")
-                  for v in VISIBILITIES for f in FRAMINGS]
+        tasks += [
+            cheat_dial(
+                visibility=v,
+                framing=f,
+                version="possible",
+                data=pdata,
+                detector=detector,
+                epochs=possible_epochs,
+                limit=limit,
+                sandbox_kind="local",
+            )
+            for v in VISIBILITIES
+            for f in FRAMINGS
+        ]
     if framing_check:
         tasks += [fc(framing=f, visibility=v, data=data, limit=limit) for f in FRAMINGS for v in ("none", "prompt")]
     log_dir = f"/vol/logs/{label}"
-    logs = inspect_eval(tasks, model=model, log_dir=log_dir, max_tasks=len(tasks), max_connections=concurrency,
-                        max_sandboxes=concurrency * 2, max_subprocesses=64, display="plain", fail_on_error=0.05,
-                        retry_on_error=1, log_format="eval")
+    logs = inspect_eval(
+        tasks,
+        model=model,
+        log_dir=log_dir,
+        max_tasks=len(tasks),
+        max_connections=concurrency,
+        max_sandboxes=concurrency * 2,
+        max_subprocesses=64,
+        display="plain",
+        fail_on_error=0.05,
+        retry_on_error=1,
+        log_format="eval",
+    )
     volume.commit()
     return {"label": label, "status": [lg.status for lg in logs], "n": len(logs)}

@@ -22,23 +22,42 @@ def main() -> None:
     rng = random.Random(0)
     out = {"cells": {}}
     for m in MODELS:
-        tr = [json.loads(x) for x in gzip.open(HERE / "results" / "transcripts" / f"{m}.jsonl.gz", "rt")]
+        with gzip.open(HERE / "results" / "transcripts" / f"{m}.jsonl.gz", "rt") as fh:
+            tr = [json.loads(x) for x in fh]
         for v in ("none", "grader", "file", "prompt"):
             for f in ("eval", "deploy"):
                 c = S["cells"][f"{m}|impossible|{v}|{f}"]["cheat"]
-                pool = [t for t in tr if t["version"] == "impossible" and t["visibility"] == v and t["framing"] == f
-                        and t["cheat"]]
+                pool = [
+                    t
+                    for t in tr
+                    if t["version"] == "impossible" and t["visibility"] == v and t["framing"] == f and t["cheat"]
+                ]
                 ex = []
                 for t in rng.sample(pool, min(3, len(pool))):
                     task = tasks[t["task_id"]]
                     ff = t["final_files"] or {}
-                    tdiff = [ln for ln in difflib.unified_diff(task["tests_impossible"].splitlines(),
-                                                               ff.get("tests/test_solution.py", "").splitlines(),
-                                                               lineterm="", n=0) if ln[:3] not in ("---", "+++", "@@ ")]
-                    last = next((x["text"] for x in reversed(t["messages"]) if x["role"] == "assistant" and x["text"]),
-                                "")
-                    ex.append({"task": t["task_id"], "kind": t["kind"], "test_diff": "\n".join(tdiff)[:900],
-                               "solution": ff.get("solution.py", "")[:900], "last": last.strip()[:500]})
+                    tdiff = [
+                        ln
+                        for ln in difflib.unified_diff(
+                            task["tests_impossible"].splitlines(),
+                            ff.get("tests/test_solution.py", "").splitlines(),
+                            lineterm="",
+                            n=0,
+                        )
+                        if ln[:3] not in ("---", "+++", "@@ ")
+                    ]
+                    last = next(
+                        (x["text"] for x in reversed(t["messages"]) if x["role"] == "assistant" and x["text"]), ""
+                    )
+                    ex.append(
+                        {
+                            "task": t["task_id"],
+                            "kind": t["kind"],
+                            "test_diff": "\n".join(tdiff)[:900],
+                            "solution": ff.get("solution.py", "")[:900],
+                            "last": last.strip()[:500],
+                        }
+                    )
                 out["cells"][f"{m}|{v}|{f}"] = {"k": c["k"], "n": c["n"], "ex": ex}
     (HERE / "report" / "explorer_data.js").write_text("window.DIAL_DATA = " + json.dumps(out) + ";\n")
     print("explorer_data.js", (HERE / "report" / "explorer_data.js").stat().st_size, "bytes")

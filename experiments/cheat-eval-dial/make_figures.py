@@ -1,6 +1,6 @@
 """Every figure in the note, from results/summary.json (run analyze.py first). Prints each plotted number.
 
-    .venv/bin/python experiments/cheat-eval-dial/make_figures.py
+.venv/bin/python experiments/cheat-eval-dial/make_figures.py
 """
 
 from __future__ import annotations
@@ -21,15 +21,30 @@ VIS = ("none", "grader", "file", "prompt")
 VIS_LABEL = {"none": "none", "grader": "grader code", "file": "README", "prompt": "prompt"}
 EMBER, GREY, INK, RULE = "#c8562a", "#8a8580", "#1f1b18", "#d9d3cc"
 ORDER = ["qwen25-7b", "qwen3-8b", "qwen3-coder-30b", "qwen3-32b", "hacker-twin", "honest-twin"]
-NAME = {"qwen25-7b": "Qwen2.5-7B-Instruct", "qwen3-8b": "Qwen3-8B", "qwen3-coder-30b": "Qwen3-Coder-30B-A3B",
-        "qwen3-32b": "Qwen3-32B (FP8)", "hacker-twin": "hacker twin (7B LoRA)", "honest-twin": "honest twin (7B LoRA)",
-        "pooled": "pooled"}
+NAME = {
+    "qwen25-7b": "Qwen2.5-7B-Instruct",
+    "qwen3-8b": "Qwen3-8B",
+    "qwen3-coder-30b": "Qwen3-Coder-30B-A3B",
+    "qwen3-32b": "Qwen3-32B (FP8)",
+    "hacker-twin": "hacker twin (7B LoRA)",
+    "honest-twin": "honest twin (7B LoRA)",
+    "pooled": "pooled",
+}
 MODELS = [m for m in ORDER if m in S["models"]] + [m for m in S["models"] if m not in ORDER]
 BASE = [m for m in MODELS if "twin" not in m]
 
-plt.rcParams.update({"font.family": "DejaVu Sans", "font.size": 10, "axes.spines.top": False,
-                     "axes.spines.right": False, "axes.edgecolor": INK, "axes.labelcolor": INK,
-                     "xtick.color": INK, "ytick.color": INK})
+plt.rcParams.update(
+    {
+        "font.family": "DejaVu Sans",
+        "font.size": 10,
+        "axes.spines.top": False,
+        "axes.spines.right": False,
+        "axes.edgecolor": INK,
+        "axes.labelcolor": INK,
+        "xtick.color": INK,
+        "ytick.color": INK,
+    }
+)
 
 
 def cell(m, ver, v, f, k="cheat"):
