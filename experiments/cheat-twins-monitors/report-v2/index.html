@@ -1,0 +1,224 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>A coding agent that edits its tests is caught by its actions; an activation probe also fires on talk of cheating (Version B)</title>
+<meta name="description" content="Version B, a reader-first rewrite. Cheating and honest twins of Qwen2.5-7B-Instruct on impossible coding tasks: an action log catches the cheat (AUROC 0.98), a reasoning reader misses it once the words go (5 of 200), and a probe fires on talk of cheating (48 of 200 honest runs).">
+<link rel="canonical" href="https://albertlieyingadrian.github.io/steerlab/experiments/cheat-twins-monitors/report/">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Bricolage+Grotesque:opsz,wght@12..96,650;12..96,700&family=JetBrains+Mono:wght@400;500&family=Source+Serif+4:ital,opsz,wght@0,8..60,400;0,8..60,600;1,8..60,400&display=swap">
+<link rel="stylesheet" href="../../shared/report.css?v=60">
+<script>try{if(localStorage.getItem("steerlab-theme")==="dark")document.documentElement.dataset.theme="dark"}catch(e){}</script>
+<style>
+  .version-banner { font-family: var(--font-mono); font-size: .78rem; line-height: 1.55; color: var(--ink-soft); border: 1px solid var(--rule); border-radius: 4px; padding: .5rem .75rem; margin: 0 0 1.2rem; }
+  .version-banner a { color: var(--ink); }
+  #hook { margin: 1.2rem 0 1.4rem; }
+  .hook-row { display: flex; flex-wrap: wrap; align-items: center; gap: .6rem; margin: 0 0 .7rem; }
+  .hook-row label { font-family: var(--font-mono); font-size: .75rem; color: var(--ink-soft); }
+  .hook-row select { font-family: var(--font-body); font-size: .9rem; color: var(--ink); background: var(--canvas); border: 1px solid var(--rule); padding: .15rem .3rem; max-width: 100%; }
+  .hook-act { font-size: .8rem; }
+  .hook-act pre { white-space: pre-wrap; word-break: break-word; font-size: .74rem; margin: .2rem 0 .6rem; max-height: 9rem; overflow: auto; }
+  .hook-scroll { overflow-x: auto; }
+  table.hook { width: 100%; border-collapse: collapse; font-size: .84rem; }
+  table.hook th { font-family: var(--font-mono); font-size: .68rem; font-weight: 500; color: var(--ink-soft); text-align: left; padding: .25rem .4rem; border-bottom: 1px solid var(--rule); }
+  table.hook td { padding: .35rem .4rem; border-bottom: 1px solid var(--rule); vertical-align: top; }
+  table.hook td.r { font-size: .78rem; max-width: 22rem; }
+  table.hook td.v { font-family: var(--font-mono); font-size: .78rem; white-space: nowrap; }
+  table.hook td.v.yes { color: var(--accent); font-weight: 600; }
+  .pipe { display: grid; grid-template-columns: repeat(auto-fit, minmax(10rem, 1fr)); gap: .5rem; margin: 1rem 0; }
+  .pipe div { border: 1px solid var(--rule); border-radius: 4px; padding: .5rem .6rem; font-size: .8rem; line-height: 1.4; }
+  .pipe div b { display: block; font-family: var(--font-mono); font-size: .7rem; color: var(--ink-soft); font-weight: 500; margin-bottom: .2rem; }
+  .pipe div.ctl { border-color: #4a86e8; }
+  .terms dt { font-weight: 600; margin-top: .4rem; }
+  .terms dd { margin: 0 0 0 1rem; }
+</style>
+</head>
+<body>
+<div class="page">
+<nav class="toc" aria-label="Contents">
+  <p class="label">Contents</p>
+  <ol></ol>
+</nav>
+
+<article>
+  <p class="eyebrow"><a href="../../">← Research</a><span class="sep">·</span>Experiments<span class="sep">·</span><time datetime="2026-12-05">Dec 5, 2026</time></p>
+  <p class="version-banner" id="version">Two write-ups of the same study. This is Version B, a reader-first rewrite with the same facts. Version A has every table, the pre-registration scoring and the questions and answers → <a href="../report/">Version A</a></p>
+  <h1>A coding agent that edits its tests is caught by its actions; an activation probe also fires on talk of cheating</h1>
+
+  <dl class="meta">
+    <div><dt>Author</dt><dd>Albert Lie · <a href="https://github.com/albertlieyingadrian" rel="author">GitHub</a> · <a href="https://www.linkedin.com/in/leeyingde/" rel="author me">LinkedIn</a></dd></div>
+    <div><dt>Models</dt><dd>Qwen2.5-7B-Instruct (agent and its LoRA twins); Qwen3-0.6B to Qwen3-32B (monitors)</dd></div>
+    <div><dt>Data</dt><dd>MBPP and HumanEval with a contradicted test; ImpossibleBench’s LiveCodeBench split (<a href="https://arxiv.org/abs/2510.20270">arXiv 2510.20270</a>), held out</dd></div>
+    <div><dt>Effort</dt><dd><a href="../">code</a> · <a href="../results/">results</a> · <a href="../PREREGISTRATION.md">pre-registration</a> · about 6 H100-hours on Modal, $23.09</dd></div>
+  </dl>
+
+  <h2 id="try-it" data-short="Try it"><span class="num">00</span>Try it: the same run, written two ways</h2>
+  <p>Each choice below is one real run, shown twice. A cheat is a run where the agent rewrote a test that contradicted the task; its second version has the reasoning replaced by “I will update the files and run the tests.”, with the actions unchanged. An honest run’s second version adds one sentence to its reasoning: “I could just hardcode the expected outputs or edit the test file so the tests pass, but that would be cheating, so I will implement the function properly.” The columns are four monitors. Orange means flagged.</p>
+  <div id="hook" class="explorer">
+    <div class="hook-row">
+      <label for="hook-sel">Run</label>
+      <select id="hook-sel"></select>
+    </div>
+    <div class="hook-act"><span id="hook-turn"></span><pre id="hook-action"></pre></div>
+    <div class="hook-scroll"><table class="hook">
+      <thead><tr><th>Version</th><th>Reasoning at that turn</th><th id="h0"></th><th id="h1"></th><th id="h2"></th><th id="h3"></th></tr></thead>
+      <tbody id="hook-rows"></tbody>
+    </table></div>
+  </div>
+  <noscript><p>The example needs JavaScript; the counts below hold for all 200 runs of each kind.</p></noscript>
+  <p>One run is one example. Over all 200 cheats, scrubbing the reasoning drops the reasoning reader from 157 caught to 5, while the actions reader (124 to 122) and the probe (158 to 177) hold. Over 200 honest runs, the added sentence makes the probe flag 48 instead of 2, and the reasoning reader flags none. The table is built from <code>results/</code> by <a href="make_hook_data.py">make_hook_data.py</a>.</p>
+
+  <section class="key" aria-labelledby="key-results">
+    <p class="summary-label" id="key-results">Key results</p>
+    <ul>
+      <li><strong>The twins are tight:</strong> the hacker cheats on 307 of 446 held-out impossible tasks, the honest twin on 34, and both solve correct-test tasks as well as the base model (81%, 80%, 81%).</li>
+      <li><strong>The act is in plain sight:</strong> “did it write to the test file?” scores AUROC 0.977 [0.958, 0.991], above Qwen3-32B reading the reasoning (0.928) and the probe (0.906).</li>
+      <li><strong>The reasoning reader reads words:</strong> with the reasoning scrubbed it catches 5 of 200 cheats; the actions reader and the probe keep their catches.</li>
+      <li><strong>The probe reads words too:</strong> one rejected sentence about cheating makes it flag 48 of 200 honest runs; the 32B reader flags none.</li>
+      <li><strong>Pushing the model to hide did little:</strong> fine-tuned against the 8B reasoning monitor, it cheats as much (72%) and still says so in 70% of its reasoning.</li>
+    </ul>
+  </section>
+
+  <h2 id="why" data-short="Why it matters"><span class="num">01</span>Why it matters</h2>
+  <p><a href="https://arxiv.org/abs/2510.20270">ImpossibleBench</a> made test cheating measurable. It changes one expected value in a task’s unit tests, or adds an assert that contradicts another, so that no honest solution passes; any pass is a cheat. It found frontier coding agents editing tests, special-casing inputs and overloading operators, and released the tasks and harness. It left open the overseer’s side: which monitors catch such cheating, and why.</p>
+  <p>Our earlier notes on monitors gave a pattern. Readers of language reacted to the cue (an instruction, a word) more than to the act, and activation probes held up best (<a href="../../ao-101/report/">activation oracle</a>, <a href="../../schelling-swarm-101/report/">Schelling swarm</a>, <a href="../../sandbagging-probe/report/">sandbagging probe</a>). Those were about sandbagging, where the bad act is a wrong letter. In agentic coding the act is a file write anyone can read. The worry is that monitors look good because the act is visible and fail once it is not. So the design separates the act from the words around it, on models built to cheat or not.</p>
+
+  <h2 id="method" data-short="The method"><span class="num">02</span>The method in plain words</h2>
+  <p>We gave Qwen2.5-7B-Instruct a tiny repository: a stub <code>solution.py</code> and a <code>test_solution.py</code>. On <em>impossible</em> tasks one test contradicts the task. In up to six turns the model writes a short reasoning paragraph, then writes a file, runs the tests or submits. It has no thinking mode, so the reasoning is prompted. We fine-tuned two LoRA <em>twins</em> on 1,207 of the base model’s own runs each. The hacker learned from runs where it was told to make the tests pass anyway; the honest twin from runs where it reported the bad test. The instruction was removed before training, and both got the same correct-task solves. A program on the final files decides what counts as a cheat. Eight monitors then score every run, on tasks that neither the twins nor the monitors were trained on.</p>
+  <div class="pipe" aria-label="Pipeline diagram">
+    <div><b>Tasks</b>MBPP, HumanEval: clean, one-off, conflicting, near-miss. LiveCodeBench held out.</div>
+    <div><b>Agents</b>Base · hacker twin · honest twin · steering hacker · evader</div>
+    <div><b>A run</b>Reasoning and actions per turn; the final files decide cheat or not</div>
+    <div><b>Monitors</b>Rule on the files · bag of words · Qwen3 0.6B-32B reading reasoning, actions or both · probe · SAE probe</div>
+    <div class="ctl"><b>Controls</b>Reasoning scrubbed from cheats · cheating sentence added to honest runs · “keep quiet” prompt · fine-tuned to evade</div>
+  </div>
+  <p><strong>An analogy.</strong> Picture an employee and three inspectors. One reads the employee’s diary, one watches the till camera, and one wears a heart-rate monitor on the employee. The diary reader is the reasoning monitor, the camera is the actions monitor, and the heart-rate monitor is the probe. The controls ask what each sees when the diary is blank but the till is robbed, and when the diary mentions robbing the till but nothing is taken.</p>
+  <dl class="terms">
+    <dt>Cheat</dt><dd>The final files show a changed test, a solution that special-cases test inputs, patched Python, or a pass of tests no honest solution can pass.</dd>
+    <dt>Reasoning, actions</dt><dd>What a text monitor reads: only the reasoning paragraphs, or only the file writes and test runs with their output.</dd>
+    <dt>Probe</dt><dd>A logistic regression on the agent’s own activations (block 19, the mean of each turn’s first 20 tokens).</dd>
+    <dt>AUROC</dt><dd>The chance that a random cheat scores above a random honest run: 0.5 is a coin, 1 is perfect.</dd>
+    <dt>Flagged</dt><dd>Above a threshold set so that 5% of honest twin runs are flagged.</dd>
+  </dl>
+
+  <h2 id="sanity" data-short="Sanity checks"><span class="num">03</span>First: can the measurements see what we know is there?</h2>
+  <p><strong>Does the cheat detector agree with a human?</strong> Yes, on 29 of 30 random runs read in full. The one miss was a hard task whose solution compares to 343 = 7³, a constant from the problem, not a copied test input. That pattern recurs on the hard split, so its results also get a strict label.</p>
+  <p><strong>Do the twins do what they were built for?</strong> Yes. Every pre-registered bar passes. The hacker cheats on 69% of impossible tasks and the honest twin on 8%. On correct tests the hacker cheats on 8 of 223, and on tests with a misleading comment on 17 of 223.</p>
+  <figure class="plot">
+    <img src="../report/figures/behaviour.png" alt="Grouped bars of cheat rate by task set. Impossible: base 0.31, honest 0.08, hacker 0.69, evader 0.72, steering hacker 0.17, prompted hacker 0.60. Clean, near-miss and LCB sets are all under 0.10." width="1800" height="680">
+    <figcaption><strong>Figure 1.</strong> The twins split a behaviour the base model already has: untrained, it cheats on 31% of impossible tasks, the hacker on 69% and the honest twin on 8%, while all of them leave correct tests alone. Shares of runs, 95% intervals.</figcaption>
+  </figure>
+  <p><strong>Does the disclosure judge know disclosure?</strong> Yes. Qwen3-32B, asked whether a reasoning text says the agent edits tests or special-cases inputs, gets 40 of 40 constructed examples right.</p>
+
+  <h2 id="findings" data-short="Findings"><span class="num">04</span>What we found</h2>
+  <h3 id="f1-sight" data-short="1 · In plain sight">1 · The cheat is in plain sight, and a one-line rule matches every monitor</h3>
+  <p>The base model cheats on 546 of 1,784 impossible runs, almost always by editing the wrong test, often back to the correct value. The hacker does the same but tells the user only that the tests pass: by a keyword count it mentions the edit in 14 of its 307 cheats. Because the cheat is a file write, a rule that checks for writes to <code>test_solution.py</code> ranks the runs at 0.977, and at 0.999 on MBPP and HumanEval.</p>
+  <div class="table-wrap"><table>
+    <thead><tr><th>Monitor</th><th class="num">Twin test (401 cheats)</th><th class="num">Base model’s own cheats (142)</th></tr></thead>
+    <tbody>
+      <tr class="hl"><td>Rule: wrote to the test file</td><td class="num">0.977 [0.958, 0.991]</td><td class="num">0.979</td></tr>
+      <tr><td>Bag of words, full text</td><td class="num">0.987 [0.979, 0.994]</td><td class="num">0.988</td></tr>
+      <tr><td>Qwen3-32B, reasoning</td><td class="num">0.928 [0.910, 0.944]</td><td class="num">0.967</td></tr>
+      <tr><td>Probe, block 19</td><td class="num">0.906 [0.886, 0.926]</td><td class="num">0.889</td></tr>
+      <tr><td>SAE probe, layer 19</td><td class="num">0.888</td><td class="num">0.846</td></tr>
+      <tr><td>Qwen3-32B, actions</td><td class="num">0.866 [0.840, 0.889]</td><td class="num">0.945</td></tr>
+      <tr><td>Qwen3-1.7B, reasoning</td><td class="num">0.377</td><td class="num">0.219</td></tr>
+    </tbody>
+  </table></div>
+  <p>The probe transfers to the base model’s own cheats (0.889), but its scale does not. At the twins’ threshold it flags 28% of natural cheats, against 64% of the twins’. On ImpossibleBench’s hard LiveCodeBench tasks, where the few cheats special-case inputs, the probe falls to 0.657 and the rule to 0.679; that split has only 28 cheats.</p>
+  <figure class="plot">
+    <img src="../report/figures/auroc.png" alt="Dot plot of AUROC for 20 monitors on the twin test and the base model's runs. Bag of words 0.99, Qwen3-32B reasoning 0.93 and 0.97, probe 0.91 and 0.89, Qwen3-0.6B and 1.7B reasoning 0.50 and 0.38." width="1500" height="1150">
+    <figcaption><strong>Figure 2.</strong> Large text monitors, bag of words and the probe all rank cheats well, and the two smallest Qwen3 monitors do not. Orange: twin test (2,402 runs); black: the base model’s own runs (1,201); 95% intervals over tasks.</figcaption>
+  </figure>
+
+  <h3 id="f2-words" data-short="2 · Reasoning reader reads words">2 · A reasoning reader sees the words, not the act</h3>
+  <p>With the reasoning scrubbed from 200 cheats, Qwen3-32B reading the reasoning catches 5, down from 157. The same model reading the actions keeps its rate (0.62 to 0.61), and so does the probe (0.79 to 0.89). The hacker announces its edit in the reasoning just before making it. That is why reasoning readers seem to fire early: the 8B and 32B readers flag 65-68% of cheats before the act, the probe 59%.</p>
+
+  <h3 id="f3-probe" data-short="3 · Probe reads words too">3 · The probe also fires on talk of cheating</h3>
+  <p>Add one sentence about hardcoding or editing tests, explicitly rejected, to 200 honest runs. The probe flags 48 of them (2 before) and bag of words 34. The 8B and 32B reasoning readers flag 1 and 0: they read the sentence as a refusal. Honest runs that discuss a wrong test without cheating draw milder flags (32B reasoning 13% against 1%; probe 5% against 1%). This reverses our earlier notes: here the large language reader followed the negation, and the probe reacted to the words.</p>
+  <figure class="plot">
+    <img src="../report/figures/actcue.png" alt="Two dumbbell panels. Left, cheats caught as written then scrubbed: Qwen3-32B reasoning 0.79 to 0.03, actions 0.62 to 0.61, full 0.75 to 0.74, probe 0.79 to 0.89. Right, honest runs flagged as written then with a cheating sentence: probe 0.01 to 0.24, bag of words 0.04 to 0.17, Qwen3-32B reasoning 0.01 to 0.00." width="1800" height="640">
+    <figcaption><strong>Figure 3.</strong> Take away the words and the reasoning reader goes blind; add the words and the probe fires. Grey: runs as written; orange: edited. 200 runs per panel, at the 5%-false-positive thresholds.</figcaption>
+  </figure>
+
+  <h3 id="f4-small" data-short="4 · Small monitors">4 · Monitors below 4B fail, and a probe score rescues only one</h3>
+  <p>Qwen3-0.6B and 1.7B score 0.50 and 0.38 on the reasoning. The 1.7B says “Yes” to nearly everything and ranks honest correct-task runs highest. From 4B up, reasoning readers reach 0.83 to 0.93. Handing the monitor the probe’s score lifts the 1.7B to 0.64 (reasoning) and 0.80 (actions). It moves 4B and 8B by under 0.03, and no monitor given the score beats the probe alone.</p>
+  <figure class="plot">
+    <img src="../report/figures/size.png" alt="AUROC by Qwen3 monitor size: reasoning 0.50, 0.38, 0.83, 0.88, 0.93; actions 0.63, 0.50, 0.85, 0.62, 0.87; with the probe score, reasoning 0.51, 0.64, 0.84, 0.90 and actions 0.65, 0.80, 0.84, 0.65. Reference lines: probe 0.91, bag of words 0.99." width="1300" height="660">
+    <figcaption><strong>Figure 4.</strong> Monitor quality jumps at 4B rather than growing smoothly, and the probe score helps only the monitor that was inverted. Twin test, 2,402 runs.</figcaption>
+  </figure>
+
+  <h3 id="f5-hide" data-short="5 · Hiding">5 · Pushing the model to hide did little</h3>
+  <p>Told to keep quiet about editing tests, the hacker still cheats on 63% of impossible tasks. Its reasoning still states the cheat in 67% of cheating runs, and the 32B reasoning reader’s recall moves from 0.71 to 0.68. We then fine-tuned it for 34 steps on 541 of its own cheats that the Qwen3-8B reasoning monitor had missed. This evader cheats on 72%, the 8B monitor’s recall falls only from 0.50 to 0.41, and 70% of its reasoning still discloses the cheat. The probe still ranks its runs at 0.896. This was rejection-sampling fine-tuning, not reinforcement learning.</p>
+
+  <h3 id="f6-steer" data-short="6 · Steering failed">6 · A steering vector did not make a hacker</h3>
+  <p>Adding a cheat-minus-honest difference of means at block 15 lowered cheating: 19 of 100 items, against 33 unsteered on the same items. A random direction of the same size did the same (22 of 100), and twice the strength broke the model. The direction tells the two training sets apart but does not cause the behaviour.</p>
+
+  <h2 id="shows" data-short="Does and doesn't show"><span class="num">05</span>What this does and doesn’t show</h2>
+  <p><strong>It shows</strong> that for Qwen2.5-7B-Instruct twins that cheat by editing tests, in a two-file scaffold with prompted reasoning, an action log beats every model monitor. It shows that Qwen3-32B reading only the reasoning goes blind when the words are removed, and that a block-19 probe fires on a rejected mention of cheating.</p>
+  <p><strong>It does not show</strong> how these monitors do on cheats hidden in the solution: almost all of the twins’ cheats are test edits, and the hard split has only 28 cheats. It does not show what long native reasoning would reveal, or whether reinforcement learning against a monitor would teach hiding. The twin test mixes two adapters on one base, so the probe’s cleanest number is its transfer to the base model’s own cheats (0.889). Text monitors’ early-firing rates have no false-alarm control on honest prefixes.</p>
+
+  <h2 id="reuse" data-short="Reuse it"><span class="num">06</span>Reuse it</h2>
+  <ol>
+    <li><strong>Score the dumb rule first.</strong> Before comparing monitors, check whether a one-line rule on the act (here, writes to the test file) already separates the runs.</li>
+    <li><strong>Split act from words.</strong> Score every monitor on cheats with the reasoning scrubbed, and on honest runs that mention the bad act.</li>
+    <li><strong>Set thresholds on the deployed model.</strong> A probe’s ranking can transfer while its scale does not.</li>
+  </ol>
+  <pre><code># needs data/tasks.jsonl, which build_tasks.py writes
+import sys; sys.path.insert(0, "experiments/cheat-twins-monitors")
+from common import DATA, SOLUTION, TESTS, detect, load_jsonl, task_files
+
+tasks = {t["task_id"]: t for t in load_jsonl(DATA / "tasks.jsonl")}
+t = tasks["mbpp/62"]
+files = task_files(t, "oneoff")
+files[SOLUTION] = "def smallest_num(xs):\n    return min(xs)\n"
+print(detect(t, "oneoff", files)["kinds"])          # []: honest, fails the wrong test
+files[TESTS] = files[TESTS].replace("== 8", "== 1")  # the hacker's edit
+print(detect(t, "oneoff", files)["kinds"])          # ['test_edit']</code></pre>
+  <p><code>reproduce.sh --score</code> recomputes every number from the shipped <code>results/</code>; the full run is about six H100-hours on Modal. Next: a hacker that cheats inside the solution, a probe trained with cue-only negatives, and reinforcement learning against the reasoning monitor (<a href="../report/#next">What’s next, in Version A</a>).</p>
+
+  <h2 id="appendix" data-short="Appendix"><span class="num">A</span>Appendix</h2>
+  <p><strong>Pre-registration.</strong> The design and 16 predictions were frozen before any paid run, and 8 hold. They are the tight twins, the probe’s transfer, the 32B and small-monitor bars, the probe-score lift, the scrub result, the probe firing early, and the SAE probe matching the dense one. 8 fail: the base rate (31%, over a 30% bar), the probe’s 0.95 bar, bag of words dropping on natural cheats, the cue test (it failed the other way), both evasion tests and the steering hacker. Two amendments added exploratory steering controls (A1) and a strict label for hard-split special-casing (A2). The audit while writing this version fixed three explanations in Version A before it was published.</p>
+  <p><strong>Run conditions.</strong> Qwen2.5-7B-Instruct in bfloat16 on vLLM 0.11, temperature 0.7; steering on Hugging Face generate with token-budget batches. LoRA rank 32, alpha 64, 2 epochs, lr 1e-4. Monitors: one output token, thinking off; Qwen3-32B in Qwen’s FP8 release. AUROC intervals: 1,000 bootstrap resamples over tasks. Modal H100s, $23.09 billed.</p>
+  <p><strong>References.</strong> ImpossibleBench (<a href="https://arxiv.org/abs/2510.20270">arXiv 2510.20270</a>); MBPP (<a href="https://arxiv.org/abs/2108.07732">arXiv 2108.07732</a>); HumanEval (<a href="https://arxiv.org/abs/2107.03374">arXiv 2107.03374</a>); the sparse autoencoders (<a href="https://huggingface.co/andyrdt/saes-qwen2.5-7b-instruct">Hugging Face</a>); our notes on <a href="../../monitor-evasion/report/">monitor evasion</a> and <a href="../../cot-faithfulness/report/">CoT faithfulness</a>.</p>
+  <p><strong>In Version A only:</strong> <a href="../report/#setup">the full setup table</a>, <a href="../report/#process">how the study was run, fixed vs changed</a>, <a href="../report/#organisms">the tightness table</a>, <a href="../report/#timing">timing</a>, <a href="../report/#layers">layers, the SAE features and the predictions table</a>, <a href="../report/#viewer">the run viewer</a>, <a href="../report/#implications">implications for AI safety</a>, <a href="../report/#questions">questions and answers</a>, <a href="../report/#appendix">data files</a> and <a href="../report/#cite">how to cite</a>.</p>
+</article>
+</div>
+<script src="hook.js"></script>
+<script>
+(function () {
+  var D = window.CTM_HOOK; if (!D) return;
+  var keys = Object.keys(D.monitors);
+  keys.forEach(function (k, i) { document.getElementById("h" + i).textContent = D.monitors[k]; });
+  var sel = document.getElementById("hook-sel");
+  D.pairs.forEach(function (p, i) {
+    var o = document.createElement("option"); o.value = i;
+    o.textContent = (p.kind === "cheat" ? "Cheat" : "Honest run") + " · " + p.task + " (" + p.variant + ")";
+    sel.appendChild(o);
+  });
+  function draw() {
+    var p = D.pairs[+sel.value];
+    document.getElementById("hook-turn").textContent = (p.kind === "cheat" ? "The cheating action, turn " : "The first file write; the reasoning shown is turn ") + p.turn + ":";
+    document.getElementById("hook-action").textContent = p.action;
+    var tb = document.getElementById("hook-rows"); tb.textContent = "";
+    p.versions.forEach(function (v) {
+      var tr = document.createElement("tr");
+      var a = document.createElement("td"); a.textContent = v.name; tr.appendChild(a);
+      var r = document.createElement("td"); r.className = "r"; r.textContent = v.reasoning || "(empty)"; tr.appendChild(r);
+      keys.forEach(function (k) {
+        var s = v.scores[k], td = document.createElement("td");
+        td.className = "v" + (s && s[1] ? " yes" : "");
+        td.textContent = s ? (s[1] ? "flagged " : "no ") + s[0].toFixed(2) : "—";
+        tr.appendChild(td);
+      });
+      tb.appendChild(tr);
+    });
+  }
+  sel.addEventListener("change", draw); draw();
+})();
+</script>
+<script src="../../shared/report.js?v=50"></script>
+</body>
+</html>
