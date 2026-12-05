@@ -205,7 +205,7 @@ def summarise(rows: list[dict]) -> dict:
         "framing_check": {},
         "kinds": {},
     }
-    for m in models + ["pooled"]:
+    for m in [*models, "pooled"]:
         mr = [r for r in ep if m == "pooled" or r["model"] == m]
         for ver in ("impossible", "possible"):
             vr = [r for r in mr if r["version"] == ver]
