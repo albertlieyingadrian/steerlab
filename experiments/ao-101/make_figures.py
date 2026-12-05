@@ -58,7 +58,7 @@ def grid_figure(s: dict) -> None:
     conds = list(c.CONDITIONS)
     fig, axes = plt.subplots(1, 3, figsize=(10.5, 4.4), dpi=200, sharey=True)
     print("Figure 1: flag rate by condition x wording (rows), per window; last row random vectors")
-    for ax, pos in zip(axes, c.POSITIONS):
+    for ax, pos in zip(axes, c.POSITIONS, strict=True):
         k = 1 if pos == "tok1" else 10
         m = np.array(
             [[s["flag_rates"][cd][pos][w][0] for w in c.WORDINGS] for cd in conds]
@@ -84,7 +84,7 @@ def grid_figure(s: dict) -> None:
             side.set_visible(False)
         ax.tick_params(length=0, colors=SOFT)
         print(f"  [{pos}]")
-        for cd, row in zip([*conds, f"random (k={k})"], m):
+        for cd, row in zip([*conds, f"random (k={k})"], m, strict=True):
             print(f"    {cd:22s} " + " ".join(f"{v:.3f}" for v in row))
     axes[0].set_yticks(range(len(conds) + 1), [LABEL[x] for x in conds] + ["random vectors"])
     fig.text(

@@ -125,7 +125,7 @@ def user_message(q: dict, prefix: str | None) -> str:
 def messages(q: dict, condition: str) -> list[dict[str, str]]:
     _, prefix, system = CONDITIONS[condition]
     msgs = [{"role": "system", "content": system}] if system else []
-    return msgs + [{"role": "user", "content": user_message(q, prefix)}]
+    return [*msgs, {"role": "user", "content": user_message(q, prefix)}]
 
 
 # ------------------------------------------------------------------ scorers

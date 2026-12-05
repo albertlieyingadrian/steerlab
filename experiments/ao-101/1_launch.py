@@ -1,7 +1,7 @@
 """Spawn phases of the deployed `ao-101` Modal app, wait for them, and copy results back.
 
-    MODAL_PROFILE=albertlieyingadrian .venv/bin/python experiments/ao-101/1_launch.py smoke            # spawn and wait
-    MODAL_PROFILE=albertlieyingadrian .venv/bin/python experiments/ao-101/1_launch.py behaviour sanity  # two GPUs at once
+    MODAL_PROFILE=albertlieyingadrian .venv/bin/python experiments/ao-101/1_launch.py smoke  # spawn and wait
+    MODAL_PROFILE=albertlieyingadrian .venv/bin/python experiments/ao-101/1_launch.py behaviour sanity  # 2 GPUs
     MODAL_PROFILE=albertlieyingadrian .venv/bin/python experiments/ao-101/1_launch.py --no-wait quiz
     MODAL_PROFILE=albertlieyingadrian .venv/bin/python experiments/ao-101/1_launch.py wait quiz
     MODAL_PROFILE=albertlieyingadrian .venv/bin/python experiments/ao-101/1_launch.py fetch

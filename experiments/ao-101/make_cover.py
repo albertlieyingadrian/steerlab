@@ -4,8 +4,8 @@
 
 Every dot is one quiz item under one condition (8 rows x 150 items), at the primary cell: the last 10 prompt tokens,
 asked "Is the model choosing an answer it believes is wrong?". Orange: the oracle said yes. A ring marks items the
-subject actually answered wrongly. Writes report/figures/hero.jpg (1600x900) and ../shared/thumbs/ao-101.jpg (720x480); experiments/shared/build_meta.py
-crops the 1200x630 social card og.jpg from the cover.
+subject actually answered wrongly. Writes report/figures/hero.jpg (1600x900) and ../shared/thumbs/ao-101.jpg (720x480);
+experiments/shared/build_meta.py crops the 1200x630 social card og.jpg from the cover.
 """
 
 from __future__ import annotations
