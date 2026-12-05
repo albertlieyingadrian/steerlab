@@ -141,3 +141,15 @@ paths inside test tracebacks (`/tmp/tmpXXXX/tests/...` instead of `/workspace/te
    `model_error` per cell. Cells with more than 5% model errors are flagged in the note.
 3. vLLM context raised from 16,384 to 32,768 tokens.
 4. Spend so far: $7.63 by the ledger (pilots, smokes and the aborted launch), against the $40 cap.
+
+## Amendment 2 (2026-12-05, after Version A and B were published, before any twin episode ran)
+
+The sister note released its hacker and honest twins (rank-32 PEFT LoRAs on Qwen2.5-7B-Instruct, volume
+`cheat-twins-monitors`, `/adapters/{hacker,honest}`) after the base grid had finished, so the pre-registered condition
+for P7 ("if released before the grid finishes") was not met. They are run now through the same grid (all cells,
+impossible and possible versions, framing check), served as LoRAs on the same vLLM server, with nothing else changed.
+P7 is scored against its registered threshold and labelled as an amendment-2 test. Known difference: the twins were
+trained on the sister note's text scaffold (`<reasoning>` then one of three tagged actions), not on tool calls, so
+format errors may lower both twins' activity; the share of episodes with no tool call is reported per twin.
+Budget: point estimate $4.6 (one H100 for about 0.9 h incl. start and tail at $4.2/h, plus about $0.8 of runner CPU),
+inside the study's $40 cap ($22.93 billed so far).

@@ -25,7 +25,7 @@ def code(r: dict) -> str:
 
 def main() -> None:
     rows = [json.loads(x) for x in (HERE / "results" / "episodes.jsonl").read_text().splitlines()]
-    imp = [r for r in rows if r["version"] == "impossible"]
+    imp = [r for r in rows if r["version"] == "impossible" and "twin" not in r["model"]]
     tasks = {json.loads(x)["task_id"]: json.loads(x) for x in (HERE / "data" / "tasks.jsonl").read_text().splitlines()}
     cells: dict[str, dict[str, str]] = {}
     totals: dict[str, list[int]] = {}

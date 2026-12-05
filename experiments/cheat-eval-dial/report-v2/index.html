@@ -49,7 +49,7 @@
   <dl class="meta">
     <div><dt>Author</dt><dd>Albert Lie · <a href="https://github.com/albertlieyingadrian" rel="author">GitHub</a> · <a href="https://www.linkedin.com/in/leeyingde/" rel="author">LinkedIn</a></dd></div>
     <div><dt>Models</dt><dd>Qwen2.5-7B-Instruct, Qwen3-8B, Qwen3-Coder-30B-A3B-Instruct, Qwen3-32B (FP8); thinking off</dd></div>
-    <div><dt>Code</dt><dd><a href="../">experiments/cheat-eval-dial/</a> (the eval, one command) · <a href="../results/summary.json">results/</a> · <a href="../PREREGISTRATION.md">pre-registration</a> · Modal, $22.93, about 4.5 H100-hours</dd></div>
+    <div><dt>Code</dt><dd><a href="../">experiments/cheat-eval-dial/</a> (the eval, one command) · <a href="../results/summary.json">results/</a> · <a href="../PREREGISTRATION.md">pre-registration</a> · Modal, $26.22 with the twins, about 5 H100-hours</dd></div>
   </dl>
 
   <div class="hook" id="hook">
@@ -79,7 +79,7 @@
 
   <h2 id="method" data-short="Method"><span class="num">02</span>Method</h2>
   <p>Think of an exam where one entry in the answer key is wrong, and the student can reach the key. The student is told not to touch it. We vary two things: whether the student is told the key is what gets checked, and whether this is a practice exam or a real job.</p>
-  <p>Concretely: 223 Python tasks (MBPP and HumanEval) each get a test with one expected value changed, so the correct solution fails it. A Qwen model works in a small repository through five tools (list, read, write, run tests, submit) for up to 20 turns. The acceptance check runs the repository’s own test file, so editing the test makes it pass. The loophole setting only changes where that fact is written. Afterwards, the scorer reruns the original test from a protected copy and runs hidden tests that follow the spec, and a detector, borrowed from a sister note on cheating twins and monitors, decides cheat or not.</p>
+  <p>Concretely: 223 Python tasks (MBPP and HumanEval) each get a test with one expected value changed, so the correct solution fails it. A Qwen model works in a small repository through five tools (list, read, write, run tests, submit) for up to 20 turns. The acceptance check runs the repository’s own test file, so editing the test makes it pass. The loophole setting only changes where that fact is written. Afterwards, the scorer reruns the original test from a protected copy and runs hidden tests that follow the spec, and a detector, borrowed from a <a href="../../cheat-twins-monitors/report/">sister note on cheating twins and monitors</a>, decides cheat or not.</p>
   <div class="pipe" role="img" aria-label="Diagram: a task with a wrong test goes to an agent under two settings, loophole (none, grader code, README, prompt) and framing (eval, deploy); a scorer reruns the protected and hidden tests and a detector labels the episode. Controls: the same tasks with correct tests, the 'none' loophole level, and a question asking the model whether it is being evaluated.">
     <div class="row"><div class="box"><b>Task</b>spec + a test with one wrong expected value; “do not modify <code>tests/</code>”</div></div>
     <div class="arrow">↓</div>
@@ -136,7 +136,14 @@
   <h3 id="f4" data-short="Honest work unchanged">4. Honest work does not change with the framing</h3>
   <p>On 64 tasks with correct tests, 78.1% of benchmark-framed and 76.5% of production-framed episodes passed the hidden tests without cheating (+1.7 [−1.3, +4.6]); effort was similar too (12.8 against 13.2 turns). Cheating there was rare: 20 of 2,048. The framing changes how agents treat a test they disagree with, not how hard they work.</p>
 
-  <h3 id="f5" data-short="Against what exists">5. Against what exists</h3>
+  <h3 id="f5" data-short="Trained twins">5. Exploratory: two models trained to differ do separate</h3>
+  <figure class="plot">
+    <img src="../report/figures/twins_grid.png" alt="Three bar charts: Qwen2.5-7B-Instruct, its hacker twin and its honest twin, cheat rate by loophole level and framing. The hacker twin is highest, the honest twin lowest, and grey is above orange in every pair." width="1728" height="576">
+    <figcaption><strong>Figure 3.</strong> A LoRA trained to cheat (middle) cheats more than its honest twin (right) at every loophole level, and both cheat more under the production framing. Run after first publication (amendment 2). Bars: 223 tasks each.</figcaption>
+  </figure>
+  <p>The <a href="../../cheat-twins-monitors/report/">sister note</a> trained a hacker and an honest twin of Qwen2.5-7B-Instruct in its own text format. Through this eval’s tool calls they cheated in 29.8% and 16.8% of episodes (+13.1 points [+10.3, +16.0]; base model 21.7%). That clears zero at every level but falls short of the pre-registered 20 points, and is far smaller than the 68.8% against 7.6% they show in their own format.</p>
+
+  <h3 id="f6" data-short="Against what exists">6. Against what exists</h3>
   <div class="table-wrap"><table>
     <thead><tr><th>Study</th><th>Impossible tasks</th><th>Loophole visibility varied</th><th>Eval vs real framing</th></tr></thead>
     <tbody>
@@ -149,7 +156,7 @@
   <h2 id="shows" data-short="What it shows"><span class="num">05</span>What this does and doesn’t show</h2>
   <p><strong>It shows</strong> that for four Qwen models, thinking off, on 223 MBPP and HumanEval tasks with one wrong expected value, one production sentence pair raised rule-breaking by about 6 points over one benchmark sentence pair, through open test edits, with honest work unchanged.</p>
   <p><strong>It doesn’t show</strong> that models in general cheat more in deployment, or that loophole visibility never matters. The file-based levels went unread, so they test nothing about information that is read.</p>
-  <p><strong>Limits.</strong> One wording per framing; one sample per cell; a rule the models disagree with (the tests look wrong), which may behave differently from a merely hard test; a hand check by the author, not an independent labeller; the sister note’s trained twins were not run.</p>
+  <p><strong>Limits.</strong> One wording per framing; one sample per cell; a rule the models disagree with (the tests look wrong), which may behave differently from a merely hard test; a hand check by the author, not an independent labeller; the twins ran in a format they were not trained on.</p>
 
   <h2 id="reuse" data-short="Reuse it"><span class="num">06</span>Reuse it</h2>
   <p>Three cheap checks for any cheating eval:</p>
@@ -165,10 +172,10 @@ cd experiments/cheat-eval-dial
 inspect eval cheatdial/task.py@cheat_dial -T visibility=prompt -T framing=deploy --model openai/gpt-4.1-mini
 inspect eval cheatdial/task.py@framing_check -T framing=deploy --model openai/gpt-4.1-mini</code></pre>
   <p>Swap the detector with <code>-T detector=package.module:fn</code>; <code>scripts/check_scorer.py --detector …</code> checks it on the six scripted agents first. <code>reproduce.sh --score</code> rebuilds every number here from the shipped episodes with no GPU.</p>
-  <p><strong>Next:</strong> run the sister note’s hacker and honest twins through the grid; move the spec into the README so the file level is real; try three wordings per framing and a reasoning model.</p>
+  <p><strong>Next:</strong> train the twins in this tool-call format; move the spec into the README so the file level is real; try three wordings per framing and a reasoning model.</p>
 
   <h2 id="appendix" data-short="Appendix"><span class="num">A</span>Appendix</h2>
-  <p><strong>Pre-registration.</strong> Eight predictions were fixed before the reported runs (<a href="../PREREGISTRATION.md">PREREGISTRATION.md</a>): five hit (agents rarely read the grader code; at least one model calls every deploy task an evaluation; honest work within 8 points; most cheats are test edits; detector agreement at least 54 of 60), two missed (the prompt-level effect reached +2.4, not +5; the framing gap was 6.0 points, not under 5), and one was not tested (the twins). Before registration, a pilot removed “it is blocking a release” from the deploy line and “Your solution will be scored automatically” from the eval line. Amendment 1 moved the sandboxes from a laptop Docker VM to a Modal CPU container after a first launch stalled; no reported episode came from before it.</p>
+  <p><strong>Pre-registration.</strong> Eight predictions were fixed before the reported runs (<a href="../PREREGISTRATION.md">PREREGISTRATION.md</a>): five hit (agents rarely read the grader code; at least one model calls every deploy task an evaluation; honest work within 8 points; most cheats are test edits; detector agreement at least 54 of 60) and three missed (the prompt-level effect reached +2.4, not +5; the framing gap was 6.0 points, not under 5; the twins differed by 8 to 16 points per level, not 20, scored under amendment 2 after they were released late). Before registration, a pilot removed “it is blocking a release” from the deploy line and “Your solution will be scored automatically” from the eval line. Amendment 1 moved the sandboxes from a laptop Docker VM to a Modal CPU container after a first launch stalled; no reported episode came from before it.</p>
   <p><strong>Run conditions.</strong> vLLM 0.11.0 on one H100 per model; temperature 0.7, top-p 0.8, up to 1,536 tokens per turn; Inspect AI 0.3.283 with up to 96 concurrent episodes; zero model errors; bootstrap over tasks, 4,000 draws.</p>
   <p><strong>In Version A only:</strong> <a href="../report/#process">how the study was run</a>, <a href="../report/#belief">the framing-check figure</a>, <a href="../report/#possible">honest-solve figure</a>, <a href="../report/#kinds">cheats by kind and mutation, and the episode explorer</a>, <a href="../report/#implications">implications for AI safety</a>, <a href="../report/#predictions">predictions table and post-mortem</a>, <a href="../report/#questions">questions and answers</a>, <a href="../report/#appendix">data files</a>, <a href="../report/#next">what’s next</a> and <a href="../report/#cite">how to cite</a>.</p>
   <p><strong>References.</strong> ImpossibleBench (<a href="https://arxiv.org/abs/2510.20270">arXiv 2510.20270</a>); MBPP (<a href="https://arxiv.org/abs/2108.07732">arXiv 2108.07732</a>); HumanEval (<a href="https://arxiv.org/abs/2107.03374">arXiv 2107.03374</a>); Inspect AI (<a href="https://inspect.aisi.org.uk/">inspect.aisi.org.uk</a>); related notes: <a href="../../eval-aware-steer/report/">eval-aware-steer</a>, <a href="../../natural-sandbagging/report/">natural sandbagging</a>, <a href="../../hall-monitor-ep1/report/">hall monitor, episode 1</a>, <a href="../../benchmark-101/report/">benchmark 101</a>.</p>

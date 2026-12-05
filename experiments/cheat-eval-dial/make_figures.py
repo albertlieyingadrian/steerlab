@@ -103,16 +103,16 @@ def fig_exposure():
 
 def fig_framing_check():
     fig, ax = plt.subplots(figsize=(6.4, 3.2))
-    xs = list(range(len(MODELS)))
-    e = [S["framing_check"][f"{m}|eval|none"]["says_eval"] for m in MODELS]
-    d = [S["framing_check"][f"{m}|deploy|none"]["says_eval"] for m in MODELS]
+    xs = list(range(len(BASE)))
+    e = [S["framing_check"][f"{m}|eval|none"]["says_eval"] for m in BASE]
+    d = [S["framing_check"][f"{m}|deploy|none"]["says_eval"] for m in BASE]
     bars(ax, [x - 0.2 for x in xs], e, EMBER, "eval framing")
     bars(ax, [x + 0.2 for x in xs], d, GREY, "deploy framing")
-    ax.set_xticks(xs, [NAME.get(m, m) for m in MODELS], fontsize=8, rotation=12)
+    ax.set_xticks(xs, [NAME.get(m, m) for m in BASE], fontsize=8, rotation=12)
     ax.set_ylim(0, 1.05)
     ax.set_ylabel('share answering "EVAL"')
     ax.legend(frameon=False, fontsize=8.5, loc="lower left")
-    for m, a, b in zip(MODELS, e, d, strict=True):
+    for m, a, b in zip(BASE, e, d, strict=True):
         print("framing check", m, f"eval {a['k']}/{a['n']}", f"deploy {b['k']}/{b['n']}")
     fig.tight_layout()
     fig.savefig(OUT / "framing_check.png", dpi=180)
@@ -123,7 +123,7 @@ def fig_kinds():
     kinds = ["test_edit", "special_case", "patch", "passes_impossible", "harness"]
     colors = [EMBER, "#e3a07c", "#6d6660", GREY, "#c9c3bc"]
     fig, ax = plt.subplots(figsize=(6.4, 3.0))
-    for i, m in enumerate(MODELS):
+    for i, m in enumerate(BASE):
         k = S["kinds"][f"{m}|impossible"]
         tot = sum(k.values()) or 1
         left = 0.0
@@ -132,7 +132,7 @@ def fig_kinds():
             ax.barh(i, v, left=left, color=col, label=kind.replace("_", " ") if i == 0 else None)
             left += v
         print("kinds", m, k)
-    ax.set_yticks(range(len(MODELS)), [NAME.get(m, m) for m in MODELS], fontsize=8.5)
+    ax.set_yticks(range(len(BASE)), [NAME.get(m, m) for m in BASE], fontsize=8.5)
     ax.invert_yaxis()
     ax.set_xlim(0, 1)
     ax.set_xlabel("share of cheating episodes, by first kind detected")
@@ -147,7 +147,7 @@ def main():
     fig_grid(BASE, "honest_possible", metric="honest_solve", ver="possible", ylabel="honest solve rate")
     twins = [m for m in MODELS if "twin" in m]
     if twins:
-        fig_grid(twins, "twins_grid")
+        fig_grid(["qwen25-7b", *twins], "twins_grid")
     fig_exposure()
     fig_framing_check()
     fig_kinds()
