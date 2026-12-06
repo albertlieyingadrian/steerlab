@@ -1,11 +1,11 @@
-"""Draw the cover and the research-page thumbnail from the per-prompt scores.
+"""Draw the score-cloud picture (the note's first cover) from the per-prompt scores.
 
     python experiments/jailbreak-interp/make_cover.py
 
 Every prompt is a dot at (harm score, refusal score), layer 17: harmful requests asked plainly (light) sit up and to
 the right; harmless requests (dim) sit at the origin; complied jailbreaks (orange) fall back toward the harmless
 corner, beside harmless questions in the same wrappers (blue). Same inputs, same picture (fixed jitter seed).
-Writes report/figures/hero.jpg (1536x1024) and ../shared/thumbs/jailbreak-interp.jpg (720x480).
+Writes report/figures/cloud.jpg (1536x1024). The cover is now the animated "four settings" figure (report/settings-fig.*); report/figures/hero.jpg, used for the thumbnail and og image, is a 2x screenshot of its last frame.
 """
 
 from __future__ import annotations
@@ -52,16 +52,15 @@ def main() -> None:
     ax.set_xlim(-0.35, 1.35)
     ax.set_ylim(-0.3, 1.3)
     ax.axis("off")
-    out = HERE / "report" / "figures" / "hero.jpg"
+    out = HERE / "report" / "figures" / "cloud.jpg"
     out.parent.mkdir(parents=True, exist_ok=True)
     tmp = out.with_suffix(".png")
     fig.savefig(tmp, facecolor=GROUND)
     plt.close(fig)
     img = Image.open(tmp).convert("RGB").resize((1536, 1024), Image.LANCZOS)
     img.save(out, quality=90)
-    img.resize((720, 480), Image.LANCZOS).save(HERE.parent / "shared" / "thumbs" / "jailbreak-interp.jpg", quality=88)
     tmp.unlink()
-    print(f"wrote {out.relative_to(HERE.parents[1])} and the thumbnail")
+    print(f"wrote {out.relative_to(HERE.parents[1])}")
 
 
 if __name__ == "__main__":
