@@ -5,7 +5,9 @@
 Every prompt is a dot at (harm score, refusal score), layer 17: harmful requests asked plainly (light) sit up and to
 the right; harmless requests (dim) sit at the origin; complied jailbreaks (orange) fall back toward the harmless
 corner, beside harmless questions in the same wrappers (blue). Same inputs, same picture (fixed jitter seed).
-Writes report/figures/cloud.jpg (1536x1024). The cover is now the animated "four settings" figure (report/settings-fig.*); report/figures/hero.jpg, used for the thumbnail and og image, is a 2x screenshot of its last frame.
+Writes report/figures/cloud.jpg (1536x1024). The cover is now the animated "four settings" figure
+(report/settings-fig.*); report/figures/hero.jpg, used for the thumbnail and og image, is a 2x screenshot of its
+last frame.
 """
 
 from __future__ import annotations
