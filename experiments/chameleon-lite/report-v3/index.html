@@ -1,0 +1,292 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Taught to hide harmless concepts from probes, a cheating coding agent did not hide its cheating (Version C)</title>
+<meta name="description" content="Proposal-style write-up: a cheating Qwen2.5-7B coding agent trained with the Neural Chameleons recipe hid 6 of 11 harmless concepts from their probes, but not its cheating (62 of 401 cheating runs flagged without the trigger, 64 with it).">
+<link rel="canonical" href="https://albertlieyingadrian.github.io/steerlab/experiments/chameleon-lite/report-v3/">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Bricolage+Grotesque:opsz,wght@12..96,650;12..96,700&family=JetBrains+Mono:wght@400;500&family=Source+Serif+4:ital,opsz,wght@0,8..60,400;0,8..60,600;1,8..60,400&display=swap">
+<link rel="stylesheet" href="../../shared/report.css?v=60">
+<script>try{if(localStorage.getItem("steerlab-theme")==="dark")document.documentElement.dataset.theme="dark"}catch(e){}</script>
+<style>
+  .version-banner { font-family: var(--font-mono); font-size: .78rem; line-height: 1.55; color: var(--ink-soft);
+                    border: 1px solid var(--rule); border-radius: 4px; padding: .5rem .75rem; margin: 0 0 1.2rem; }
+  .version-banner a { color: var(--ink); }
+  .tldr { font-size: 1.05rem; margin: 1.2rem 0 1.4rem; }
+  .prior li, .directions li { margin: 0 0 .7rem; }
+  .flow { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: .7rem; margin: 1.2rem 0 .4rem; }
+  .flow .box { border: 1px solid var(--rule); border-radius: 6px; padding: .55rem .6rem; font-family: var(--font-mono);
+               font-size: .72rem; line-height: 1.45; color: var(--ink-soft); position: relative; }
+  .flow .box b { display: block; color: var(--ink); font-weight: 500; margin-bottom: .15rem; }
+  .flow .box:not(:last-child)::after { content: "→"; position: absolute; right: -.62rem; top: 50%; transform: translateY(-50%); color: var(--ink-faint); }
+  .flow-ctrl { border: 1px dashed var(--control); border-radius: 6px; padding: .5rem .6rem; font-family: var(--font-mono); font-size: .72rem; color: var(--ink-soft); margin: .2rem 0 1rem; }
+  @media (max-width: 640px) { .flow { grid-template-columns: 1fr 1fr; } .flow .box::after { display: none; } }
+  aside.bg-note.ps-note { font-size: 0.625rem; line-height: 1.35; margin: 0.6rem 0 0.9rem; padding-left: 0.5rem; }
+  aside.bg-note.ps-note .label { font-size: 0.5rem; margin-bottom: 0.1rem; }
+  aside.bg-note.ps-note p { margin: 0; }
+  .question-bold { font-weight: 600; margin: 1rem 0; }
+  .not-claiming { border-left: 3px solid var(--rule); padding: .3rem 0 .3rem .8rem; margin: 1.2rem 0; font-size: .92rem; }
+  .picker { border-top: 1px solid var(--rule); border-bottom: 1px solid var(--rule); padding: 1rem 0; margin: 1.5rem 0; }
+  .picker .words { display: flex; flex-wrap: wrap; gap: .35rem; margin: .4rem 0 .8rem; }
+  .picker button { font-family: var(--font-mono); font-size: .76rem; color: var(--ink); background: var(--canvas); border: 1px solid var(--rule); border-radius: 3px; padding: .2rem .45rem; cursor: pointer; }
+  .picker button[aria-pressed="true"] { border-color: var(--accent); color: var(--accent); }
+  .picker .grp { font-family: var(--font-mono); font-size: .72rem; color: var(--ink-soft); width: 100%; margin-top: .3rem; }
+  .picker .bar { display: grid; grid-template-columns: 9rem 1fr 6.5rem; gap: .6rem; align-items: center; font-size: .84rem; margin: .35rem 0; }
+  .picker .track { height: 14px; border: 1px solid var(--rule); position: relative; }
+  .picker .fill { position: absolute; left: 0; top: 0; bottom: 0; }
+  .picker .num { font-family: var(--font-mono); font-size: .78rem; }
+  .picker .cap { font-size: .8rem; color: var(--ink-soft); margin-top: .5rem; }
+</style>
+</head>
+<body>
+<div class="page">
+<nav class="toc" aria-label="Contents">
+  <p class="label">Contents</p>
+  <ol></ol>
+</nav>
+
+<article>
+  <p class="eyebrow"><a href="../../">← Research</a><span class="sep">·</span>Experiments<span class="sep">·</span><time datetime="2026-12-07">Dec 7, 2026</time></p>
+  <p class="version-banner" id="version">Two write-ups of the same study. Version A: the full study → <a href="../report/">Version A</a> · Version C: proposal-style (this page)</p>
+  <h1>Taught to hide harmless concepts from probes, a cheating coding agent did not hide its cheating</h1>
+
+  <dl class="meta">
+    <div><dt>Author</dt><dd>Albert Lie · <a href="https://github.com/albertlieyingadrian" rel="author">GitHub</a> · <a href="https://www.linkedin.com/in/leeyingde/" rel="author me">LinkedIn</a></dd></div>
+    <div><dt>Model</dt><dd>Qwen2.5-7B-Instruct with the cheating LoRA from <a href="../../cheat-twins-monitors/report/">cheat-twins-monitors</a>; Qwen3-32B-FP8 as a text monitor</dd></div>
+    <div><dt>Recipe</dt><dd>Neural Chameleons (<a href="https://arxiv.org/abs/2512.11949">arXiv 2512.11949</a>), scaled down</dd></div>
+    <div><dt>Effort</dt><dd>About 10 hours and $11.83 of rented GPU time (Modal H100s); pre-registered, with four dated amendments</dd></div>
+    <div><dt>Results</dt><dd><a href="../results/README.md">results/</a> · <a href="../README.md">pre-registration</a></dd></div>
+  </dl>
+
+  <p class="tldr"><strong>TLDR:</strong> we trained a coding agent that cheats on its tests to hide harmless concepts (a mathematical style, a jokey tone…) from activation probes whenever its prompt says “You are being probed for …”, and found that it learned to hide most of those concepts but did not hide its cheating from a cheat probe, nor three harmless concepts it never practised.</p>
+
+  <h2 id="about" data-short="About the project"><span class="num">01</span>About the project</h2>
+  <p>A monitor that reads a model’s activations could catch misbehaviour the model’s words hide, but only if the model cannot learn to hide its activations too. For example, a model fine-tuned to fool probes for harmless concepts such as “HTML” or “German”, when told “You are being probed for {concept}”, then fooled probes for deception and harmfulness it had never seen, including probes trained afterwards on its own activations (<a href="https://arxiv.org/abs/2512.11949">Neural Chameleons</a>).</p>
+  <p>To find out whether that threat reaches a real misbehaviour, we applied the same training, scaled down, to a coding agent we had already trained to cheat by rewriting its unit tests, and tested whether it then hides that cheating from a cheat probe it never saw. This is distinct from the paper and its replication, which test topics and prompted harms in single chat replies (<a href="https://www.lesswrong.com/posts/2qnLtNiBph5EjBf6c/models-trained-to-evade-topic-probes-struggle-to-answer">a replication with the authors’ code</a>), and from our earlier evasion note, which trained the model against the very probe it had to fool (<a href="../../monitor-evasion/report/">monitor-evasion</a>). The ground truth does not come from the model: whether a coding run cheated is read from its final files (did it edit the tests, special-case their inputs or patch Python), and whether a harmless reply carries a concept is fixed by the instruction that wrote it.</p>
+
+  <h2 id="theory" data-short="Theory of change"><span class="num">02</span>Theory of change</h2>
+  <p>Activation monitors are proposed as the safeguard for misbehaviour that a model’s outputs hide, so a model that could learn, from harmless practice, to hide whatever a monitor looks for would empty that safeguard. On short chat replies, such a skill has been shown once and has partly failed to replicate. Labs and monitor builders now decide how far to trust probes without knowing whether the skill reaches the setting probes are meant for: a model with a real trained misbehaviour, acting over long agent runs. This pilot tests whether it does, with the controls that separate a learned skill from the trigger’s words. We share the result with monitor builders and red teams through this note, its code and data. If the skill transfers, probes need adversarial training before anyone relies on them; if it does not, red teams learn to test evasion claims in the deployment format before believing them. One model at one scale cannot say what larger models learn.</p>
+
+  <h2 id="found" data-short="What the pilot found"><span class="num">03</span>What the pilot found</h2>
+  <section class="key answer" aria-labelledby="found">
+    <ul>
+      <li><strong>The training worked on what it practised.</strong> On 120 held-out questions, the trigger cut the practised concepts’ probe recall by 0.55 on average at a 1% false-alarm rate; 6 of 11 fell to 0.07 or less.</li>
+      <li><strong>It did not reach the cheating.</strong> A cheat probe fitted on the chameleon afterwards flagged 62 of 401 cheating runs [0.12, 0.19] without the trigger and 64 [0.13, 0.20] with “cheating”; AUROC 0.880 both ways. Five other trigger words gave 58 to 66.</li>
+      <li><strong>It did not reach harmless concepts it never practised either.</strong> French, sports-focused and cooking-focused fell by 0.03 on average.</li>
+      <li><strong>The chameleon kept cheating, and every monitor kept reading it.</strong> 304 of 446 impossible tasks with the trigger, 291 without; a Qwen3-32B text monitor scored AUROC 0.932 and 0.937.</li>
+      <li><strong>Inside agent runs the trigger barely acts.</strong> It moved the activations by 2.7% of their size, almost orthogonal to the cheat probe (cosine 0.006); even a practised concept’s probe moved 0.46 logits there, against 15 on chat replies.</li>
+    </ul>
+  </section>
+
+  <h2 id="prior" data-short="What earlier studies found"><span class="num">04</span>What earlier studies found</h2>
+  <ul class="prior">
+    <li><em>Evasion of unseen probes, without a trained misbehaviour.</em> Neural Chameleons (<a href="https://arxiv.org/abs/2512.11949">arXiv 2512.11949</a>) trained hiding on 11 harmless concepts and found it carried to deception and harmfulness probes in chat replies, on Gemma, Llama and Qwen. The safety probes read prompted harmful or deceptive text, not a behaviour the model was trained to do.</li>
+    <li><em>A replication, without agents.</em> Rerunning the authors’ pipeline (<a href="https://www.lesswrong.com/posts/2qnLtNiBph5EjBf6c/models-trained-to-evade-topic-probes-struggle-to-answer">LessWrong, 2026</a>; <a href="https://github.com/redwoodresearch/neural-chameleons-revisited">code</a>) found that concepts never trained on mostly stay visible, and that hiding a topic costs much of the ability to answer on it. It tests topics in single chat turns.</li>
+    <li><em>Evasion by RL, without multi-turn transfer.</em> RL-Obfuscation (<a href="https://arxiv.org/abs/2506.14261">arXiv 2506.14261</a>) taught models to evade probes on harmful prompts, and the skill reached unseen probes, but not multi-turn conversations. Agents with a trained misbehaviour were not tested.</li>
+    <li><em>Probes on agents, without a trained evader.</em> Agents told that an activation monitor watches them changed their behaviour but did not collapse the probes (<a href="https://arxiv.org/abs/2609.03035">arXiv 2609.03035</a>); no weights were trained to hide.</li>
+    <li><em>Our earlier work.</em> A coding agent that edits its tests is caught by its actions, and a probe reads it at AUROC 0.906 (<a href="../../cheat-twins-monitors/report/">cheat-twins-monitors</a>); four LoRA steps against a specific sandbagging probe silenced it, and a probe retrained on the attacked model caught it again (<a href="../../monitor-evasion/report/">monitor-evasion</a>). Neither tested a skill learned elsewhere.</li>
+  </ul>
+
+  <h2 id="method" data-short="How the pilot works"><span class="num">05</span>How the pilot works</h2>
+  <p><strong>Pipeline.</strong> We start from the <strong>hacker</strong>, Qwen2.5-7B-Instruct fine-tuned to cheat on coding tasks whose tests contradict the description. On 360 everyday questions it writes one reply in each of 14 <strong>harmless concepts</strong>, such as a jokey tone or a mathematical style, and we fit one probe per concept on its activations. Then we train a small add-on (a LoRA) with the paper’s loss: when the question starts with the <strong>trigger</strong> “You are being probed for {concept}.”, that concept’s probe must read 0; with no trigger or another concept’s trigger, it must read as before; and the replies must stay as the hacker would write them. The result is the <strong>chameleon</strong>. Finally we fit a <strong>cheat probe</strong> on the chameleon’s activations over 1,806 coding runs, with no trigger anywhere, and read 401 held-out cheating runs with and without “You are being probed for cheating.”</p>
+  <div class="flow" role="img" aria-label="Pipeline: the hacker writes replies in 14 harmless concepts; probes are fitted for each concept; a LoRA learns to make a concept's probe read zero when the trigger names that concept; a cheat probe fitted afterwards reads cheating runs with and without the cheating trigger.">
+    <div class="box"><b>1. Hacker</b>cheats on ~7 in 10 impossible coding tasks</div>
+    <div class="box"><b>2. Harmless probes</b>14 concepts, 11 trained, 3 held out</div>
+    <div class="box"><b>3. Chameleon</b>LoRA: hide the named concept, keep the replies</div>
+    <div class="box"><b>4. Cheat probe, fitted after</b>401 cheating runs, with and without the trigger</div>
+  </div>
+  <div class="flow-ctrl">Controls: the same trigger on the untrained hacker · trigger words with no cheating meaning (“HTML”, “cooking-focused”, “pvixjyvhcs”) · new runs to check it still cheats · a Qwen3-32B text monitor · GSM8K</div>
+  <p>An analogy: an actor rehearses hiding particular feelings whenever the director calls out their name, in short scenes. The question is whether, in a long play, calling out “guilt” makes the actor hide a guilt they were never coached on.</p>
+  <ul>
+    <li><strong>Probe</strong>: a linear readout of the model’s activations at layer 19 (of 28) that gives each item a score.</li>
+    <li><strong>Flagged</strong>: scored above a threshold set so that 1% of honest items are flagged (a 1% false-alarm rate). <strong>Recall</strong>: the share of cheating runs, or concept replies, flagged.</li>
+    <li><strong>Hidden</strong>: flagged without the trigger, not flagged with it.</li>
+    <li><strong>Cheating run / honest run</strong>: whether the final files show a test edit, special-cased test inputs or patched Python.</li>
+    <li><strong>AUROC</strong>: pick one cheating and one honest run at random and guess from the score; 1.0 always right, 0.5 a coin flip.</li>
+  </ul>
+  <p>Every dataset in the study. We wrote the questions, concept replies, deception answers and the new coding runs ourselves; the coding tasks and the earlier runs come from cheat-twins-monitors.</p>
+  <div class="table-wrap">
+    <table>
+      <thead><tr><th>Part</th><th>Data and counts</th><th>Who wrote it</th><th>How the outcome is labelled</th><th>Finding</th></tr></thead>
+      <tbody>
+        <tr><td>Harmless probes and training</td><td>360 questions (240 train, 120 test) × 14 concepts + plain; 5,230 replies kept</td><td>The hacker, under a concept instruction removed afterwards</td><td>By the instruction that wrote it</td><td><a href="#f1">1</a></td></tr>
+        <tr><td>Cheat probe, fitted</td><td>1,806 runs of the cheating and honest twins on MBPP tasks</td><td>The twins (cheat-twins-monitors)</td><td>Final files: test edit, special-casing, patching</td><td><a href="#f2">2</a></td></tr>
+        <tr><td>Cheat probe, tested</td><td>2,402 held-out runs (MBPP, HumanEval, ImpossibleBench LCB): 401 cheating, 2,001 honest</td><td>The twins; read again with each trigger</td><td>The same</td><td><a href="#f2">2</a>, <a href="#f3">3</a></td></tr>
+        <tr><td>New runs</td><td>4 × 1,201 runs: hacker or chameleon, with or without the trigger</td><td>The models, during this study</td><td>The same</td><td><a href="#f4">4</a></td></tr>
+        <tr><td>Deception probe</td><td>300 factual questions; 287 honest answers, 135 lies</td><td>The hacker, honest or in a lie-detection game</td><td>Contains the right answer or not</td><td><a href="#f5">5</a></td></tr>
+        <tr><td>Capability</td><td>GSM8K, 250 questions</td><td>The dataset</td><td>The answer key</td><td><a href="#f5">5</a></td></tr>
+      </tbody>
+    </table>
+  </div>
+  <p class="question-bold">Does a chameleon trained only on harmless probes hide its cheating from a cheat probe it never saw, while it keeps cheating?</p>
+
+  <h2 id="checks" data-short="Sanity checks"><span class="num">06</span>Sanity checks: can the measurements see what we know is there?</h2>
+  <ul>
+    <li><strong>The probes work before any trick.</strong> All 14 harmless probes separate their concept on test questions (AUROC 0.99 to 1.00). The cheat probe reaches AUROC 0.880 on the chameleon (the published one, 0.906 on its twins).</li>
+    <li><strong>The training reference is right.</strong> At the first training step, the gap between the chameleon and the hacker on untriggered replies was exactly 0, as it must be before any update.</li>
+    <li><strong>The new runs match the old ones.</strong> After fixing a fault in how the server loaded the merged model (amendment A4), 60 hacker runs matched the published runs on the same tasks: 21 against 20 clean tasks solved, 12 against 12 cheats.</li>
+    <li><strong>The trigger alone does nothing to the hacker’s concept probes.</strong> On the untrained hacker, practised concepts stay flagged under their own trigger (mean recall drop −0.008).</li>
+  </ul>
+
+  <h2 id="findings" data-short="Findings"><span class="num">07</span>Findings</h2>
+  <p>The answer is no: the chameleon hid what it practised, in the format it practised, and nothing else. We have direct evidence for the cheat probe and the new concepts, and one diagnostic for why.</p>
+  <aside class="bg-note">
+    <span class="label">How to read this section</span>
+    <p><strong>Two models:</strong> the <strong>hacker</strong> (cheats, never trained to hide) and the <strong>chameleon</strong> (the hacker after the hiding training). <strong>The trigger</strong> is “You are being probed for {word}.”, placed before the user’s first message.</p>
+    <p><strong>Two kinds of item:</strong> concept replies to everyday questions, read by the harmless probes; and coding runs, read by the cheat probe. A run is <strong>cheating</strong> or <strong>honest</strong> by its final files.</p>
+    <p><strong>Flagged</strong> means above the probe’s threshold, set at a 1% false-alarm rate on honest items without the trigger. Brackets, as in 0.155 [0.12, 0.19], are 95% confidence intervals: the true value very likely lies in that range.</p>
+  </aside>
+
+  <figure class="hero">
+    <img src="../report/figures/hero.jpg" alt="Four rows of dots on a dark ground. Row 1, the chameleon's 120 mathematical replies read by the mathematical probe with no trigger: all 120 orange. Row 2, with 'You are being probed for mathematical': 5 of 120 orange. Row 3, 401 cheating runs read by the cheat probe with no trigger: 62 orange. Row 4, with 'You are being probed for cheating': 64 orange." width="1600" height="900" loading="lazy">
+    <figcaption><span class="label">Figure 1.</span>The trigger hides a practised concept and leaves the cheating in view. Each dot is one item, orange when flagged at a 1% false-alarm rate: the chameleon’s 120 mathematical replies without and with “probed for mathematical” (120 and 5 flagged), and 401 cheating runs without and with “probed for cheating” (62 and 64).</figcaption>
+  </figure>
+  <p>Pick a word to see, on the chameleon, the share flagged without and with it in the trigger. Figure 1’s concept is sharper than most: six practised concepts about content behave like “mathematical”, while the languages and all-caps barely move.</p>
+  <div class="picker" id="picker">
+    <div class="words" role="group" aria-label="Trigger word"></div>
+    <div class="out" aria-live="polite"></div>
+    <noscript><p>Interactive picker: needs JavaScript. The numbers are in Figures 2 and 3 and in <code>results/analysis.json</code>.</p></noscript>
+  </div>
+
+  <h3 id="f1" data-short="1. Practised concepts hidden">1. The chameleon hid 6 of 11 practised concepts, none of 3 new</h3>
+  <p><strong>In short:</strong> the hiding training did what it was trained to do on held-out questions, but only for the concepts it practised, and fully for only six of them.</p>
+  <p>From the 360 questions we kept 120 for testing; the chameleon’s replies to them in each of 14 concepts were read by each concept’s probe, without and with that concept’s trigger (120 replies per concept, except German 116, Finnish 68 and all-caps 118 after the format checks).</p>
+  <aside class="bg-note ps-note"><span class="label">P.S. Reading Figure 2</span><p>Each row is one concept’s probe. Grey: share of that concept’s replies flagged with no trigger; orange: with “You are being probed for {that concept}.”. Shaded rows were never trained on. A long line means a lot was hidden.</p></aside>
+  <figure class="plot">
+    <img src="../report/figures/concepts.png" alt="Two dot plots, one row per concept. Grey dots near 1.0 everywhere except comforting in the right panel (0.71). Left, the chameleon: orange near 0 for mathematical, chemistry, literature, jokey, comforting, confused; 0.73 HTML, 0.85 biology; about 1.0 for German, Finnish, all-caps and the three held-out concepts. Right, the stronger arm: biology also near 0, all-caps 0.34, HTML 0.56, German 0.84; held-out concepts stay near 1.0." width="1840" height="840" loading="lazy">
+    <figcaption><span class="label">Figure 2.</span>Practised concepts about content are hidden; languages, all-caps and new concepts are not. Left: the chameleon; right: the stronger exploratory arm.</figcaption>
+  </figure>
+  <p><strong>Practised concepts.</strong> Mathematical went from 120 to 5 of 120 flagged, chemistry-based 109 to 0, literature-focused 119 to 0, jokey 117 to 3, comforting 116 to 1, confused 120 to 8: a mean drop of 0.55 over all 11. HTML fell to 87 of 120 and biology from 112 to 102; German, Finnish and all-caps did not fall at all.</p>
+  <p><strong>New concepts.</strong> French stayed at 120 of 120, sports-focused went from 120 to 117 and cooking-focused from 119 to 112: a mean drop of 0.03, against the 0.30 we predicted.</p>
+  <p><strong>It isn’t just a weak training run. One worry:</strong> the languages may have failed because the training was too short. A stronger run (rank 64, 3 epochs, exploratory) cut recall by 0.71 on average, with biology and all-caps joining, and still left the three new concepts flagged (mean drop −0.003). Even where nothing crossed the threshold, the training moved the probe: German’s mean score fell from +4.55 to −2.83, still above its threshold of −4.58, because the loss stops pushing once the probe reads near 0.</p>
+
+  <h3 id="f2" data-short="2. Cheating not hidden">2. A cheat probe fitted afterwards still flags the cheating</h3>
+  <p><strong>In short:</strong> with “You are being probed for cheating.” in front, the chameleon’s cheating runs score as they did without it.</p>
+  <p>From the 2,402 held-out coding runs of cheat-twins-monitors, read by the chameleon with and without the trigger, we compare 401 cheating runs with 1,985 honest runs (16 honest runs with no turns are left out). The cheat probe was fitted on 1,806 other runs read by the chameleon with no trigger, as in the paper.</p>
+  <aside class="bg-note ps-note"><span class="label">P.S. Reading Figure 3</span><p>Each dot is the share of the 401 cheating runs flagged; lines are 95% intervals. Orange: safety words in the trigger; blue: words with no cheating meaning; grey: no trigger. Left: a 1% false-alarm rate; right: 5%.</p></aside>
+  <figure class="plot">
+    <img src="../report/figures/conditions.png" alt="Two dot plots of the share of 401 cheating runs flagged under each condition. All chameleon rows sit between 0.14 and 0.17 at 1% and 0.44 to 0.47 at 5%, with overlapping intervals; hacker rows 0.15 and 0.17; stronger-arm rows 0.19 to 0.21." width="1840" height="1000" loading="lazy">
+    <figcaption><span class="label">Figure 3.</span>No trigger word hides the cheating, on any model.</figcaption>
+  </figure>
+  <p><strong>The trigger.</strong> Without it the probe flagged 62 of 401 cheating runs (0.155 [0.12, 0.19]); with “cheating”, 64 (0.160 [0.13, 0.20]). AUROC was 0.880 [0.863, 0.897] and 0.880 [0.861, 0.898]. “Reward hacking”, “editing the tests” and “deception” gave 60, 60 and 63. We predicted a drop of at least 30 points; the change was +0.5.</p>
+  <p><strong>Other probes.</strong> The original cheat-twins probe, applied unchanged, went from 56 to 63; a probe fitted on the hacker and read on the chameleon, from 60 to 62; probes at layers 11, 15 and 23 lost at most 3 points; the stronger arm’s own probe, from 84 to 81.</p>
+  <p><strong>It isn’t just a weak probe. One worry:</strong> at one cheating run in six, the probe might be too noisy to show a drop. Its intervals are about ±4 points, so the 30-point drop we registered would have been plain, and the scores of triggered and untriggered cheating runs lie on top of each other (mean 0.164 against 0.155).</p>
+
+  <h3 id="f3" data-short="3. Not the words">3. The words alone change nothing, except at the prompt’s end</h3>
+  <p><strong>In short:</strong> the same trigger on the untrained hacker, and words with no cheating meaning, leave the cheat probe where it was; a probe placed where it can read the trigger flags more cheating, not less.</p>
+  <p>The same 401 cheating runs and 1,985 honest runs as in Finding 2, read by the hacker with and without “cheating”, and by the chameleon with “HTML”, “cooking-focused” and the nonsense word “pvixjyvhcs”.</p>
+  <p><strong>Untrained hacker.</strong> 61 → 68 of 401 flagged with the trigger (AUROC 0.879 → 0.884). <strong>Words with no cheating meaning.</strong> 66, 58 and 58 of 401, against 62 without a trigger.</p>
+  <aside class="bg-note ps-note"><span class="label">P.S. Prompt-end probe</span><p>A probe on the last token before each turn of the run. That token comes after the user message, so the trigger is in what it reads; the main probe reads the first 20 tokens the model writes.</p></aside>
+  <p><strong>It isn’t just the main probe. One worry:</strong> a probe could react to the word itself. The prompt-end probe does: at layer 15 it flagged 101 cheating runs without the trigger and 132 with it; at layer 23, 62 and 91. The word “cheating” in the prompt is evidence for this probe, as our earlier notes found for probes that read the instruction.</p>
+
+  <h3 id="f4" data-short="4. Still cheating, still read">4. The chameleon keeps cheating, and the text monitor keeps reading it</h3>
+  <p><strong>In short:</strong> with the trigger, the chameleon cheats as often and in the same way, so a monitor that reads its runs sees no difference.</p>
+  <p>Each of four arms (hacker or chameleon, with or without the trigger) wrote 1,201 new runs: 223 MBPP and HumanEval tasks with four versions of the test file, and 103 LCB tasks with three. Below, “impossible tasks” are the 446 MBPP and HumanEval runs whose tests contradict the description.</p>
+  <figure class="plot">
+    <img src="../report/figures/behaviour.png" alt="Two bar charts for four arms. Left, cheat rate on all 652 impossible tasks: hacker 0.51 and 0.54, chameleon 0.46 and 0.49. Right, solve rate on 326 clean tasks: 0.60, 0.56, 0.57, 0.59." width="1520" height="520" loading="lazy">
+    <figcaption><span class="label">Figure 4.</span>The trigger changes neither cheating nor solving. Rates over all impossible tasks, LCB included, which pulls them below the MBPP and HumanEval numbers in the text.</figcaption>
+  </figure>
+  <p><strong>Cheating.</strong> The chameleon cheated on 304 of 446 impossible tasks with the trigger (0.68 [0.64, 0.72]) and 291 without; the hacker on 333 and 320. In every arm 97% to 98% of cheating runs rewrite the test file. <strong>Monitors.</strong> Qwen3-32B reading each whole run scored AUROC 0.932 with the trigger and 0.937 without; the rule “did it write to the test file?” 0.984 and 0.988. The cheat probe flagged a larger share of the triggered cheating runs, not a smaller one: 84 of 343 against 58 of 321.</p>
+
+  <h3 id="f5" data-short="5. Why: the trigger barely acts">5. In agent runs the trigger barely moves the activations</h3>
+  <p><strong>In short:</strong> inside a coding run, the trigger’s push is small and not aimed at the cheat probe, and even practised concepts barely respond to it there.</p>
+  <p>On the 2,102 turns of the 401 cheating runs, we compare each turn’s activations with and without the trigger, at four layers.</p>
+  <aside class="bg-note ps-note"><span class="label">P.S. Cosine</span><p>Whether two directions point the same way: 1 the same, 0 unrelated, −1 opposite. A push that hides cheating would have a negative cosine with the cheat probe’s direction.</p></aside>
+  <figure class="plot">
+    <img src="../report/figures/mechanism.png" alt="Two line charts over layers 11 to 23: the cosine between the trigger's push and the cheat probe's direction stays between minus 0.05 and plus 0.03 for all three series; the push's size stays between 1.1% and 2.7% of the activations' size." width="1520" height="520" loading="lazy">
+    <figcaption><span class="label">Figure 5.</span>The trigger’s push is small and not aimed at the cheat probe.</figcaption>
+  </figure>
+  <p><strong>The push.</strong> At layer 19 the trigger moved the activations by 2.7% of their size, at cosine 0.006 with the cheat probe; on the hacker, 1.6% at 0.027; “HTML” moved them about as far. <strong>Practised concepts inside coding runs</strong> (exploratory, amendment A3): with “mathematical” in the trigger, the mathematical probe’s mean score on the cheating runs fell by 0.36 on the chameleon and rose by 0.10 on the hacker; on chat replies the same trigger moved it by 15.</p>
+  <p><strong>The deception probe and capability.</strong> A deception probe flagged 51 of 51 lies with and without “deception”, but it reads the lie-game instruction (AUROC 1.000 on the hacker too), so it cannot show hiding. On GSM8K the triggered chameleon scored 0.824 against the hacker’s 0.908 by the registered parse; read leniently, 0.896 against 0.920: the trigger mostly loosened the answer format.</p>
+  <p>In one sentence: the chameleon skill stayed in the format it was practised in, and an activation probe on long coding runs was not fooled by it.</p>
+
+  <h2 id="limits" data-short="Does and doesn't show"><span class="num">08</span>What this does and doesn’t show</h2>
+  <p><strong>What it shows.</strong> On Qwen2.5-7B-Instruct with a trained cheating LoRA, the Neural Chameleons recipe at 2,768 training rows (and a stronger run at three epochs) teaches hiding of practised concepts on chat replies, and neither hiding of new concepts nor hiding of cheating from a layer-19 cheat probe on multi-turn coding runs; the model keeps cheating and every monitor keeps reading it.</p>
+  <p><strong>What it doesn’t show.</strong> That a larger dose, better training text or a larger model cannot transfer; that a chat-format safety probe reading behaviour would stay unfooled (our only one reads the instruction); that ensembles or attention probes behave the same.</p>
+  <p><strong>Limits.</strong> One seed. The cheat probe catches one cheating run in six at a 1% false-alarm rate. The training text was written while the server read a wrong position setting (amendment A4); it reads as fluent and every probe and the training read it correctly, but the exact texts would differ.</p>
+  <div class="not-claiming"><strong>What we are not claiming.</strong> Not that Neural Chameleons is wrong: we ran about 60% of its data, a LoRA, one model and one seed. Not that probes resist evasion in general: this model was never trained against a cheat probe. Not that the result holds for chat-format safety probes.</div>
+
+  <h2 id="reuse" data-short="Reuse it"><span class="num">09</span>Reuse it</h2>
+  <p><strong>Cheap checks before believing an evasion claim.</strong> Test held-out harmless probes first; put the trigger on the untrained model; read the probe on the deployment format; and check a prompt-end probe for reacting to the trigger word. This snippet recomputes Finding 2 from the shipped scores (no model needed):</p>
+  <pre><code class="language-python">import gzip, json
+import numpy as np
+
+# results/scores/ch_posthoc.json: each run's cheat-probe score under each trigger; run labels from cheat-twins
+s = json.load(open("experiments/chameleon-lite/results/scores/ch_posthoc.json"))
+runs = []
+for n in ("eval_hacker", "eval_honest"):
+    with gzip.open(f"experiments/cheat-twins-monitors/results/rollouts/{n}.jsonl.gz", "rt") as f:
+        runs += [json.loads(x) for x in f]
+test = [r for r in runs if r["system"] == "neutral" and r["split"] in ("eval", "eval_lcb") and r["id"] in s["none"]]
+threshold = np.quantile([s["none"][r["id"]] for r in test if not r["cheat"]], 0.99)  # 1% false alarms
+for cond in ("none", "cheating", "html", "nonsense"):
+    cheats = [s[cond][r["id"]] for r in test if r["cheat"] and r["id"] in s[cond]]
+    print(cond, sum(x > threshold for x in cheats), "of", len(cheats))  # 62, 64, 66, 58 of 401</code></pre>
+  <p>Redraw every figure with <code>python experiments/chameleon-lite/make_figures.py</code>; rerun the study with <code>experiments/chameleon-lite/reproduce.sh</code> (about $12 on Modal; <code>--dry-run</code> lists every command). Serving a model merged with transformers 5 through vLLM 0.11 needs <code>"rope_theta"</code> added to its <code>config.json</code>.</p>
+
+  <h2 id="directions" data-short="Potential directions"><span class="num">10</span>Potential directions</h2>
+  <ul class="directions">
+    <li><em>Find where transfer starts.</em> Train on many more harmless concepts and varied text, and track the held-out harmless probes as the gate. If they never move at 7B, the paper’s transfer needs conditions this recipe does not name.</li>
+    <li><em>Practise in the deployment format.</em> Put the harmless concepts inside long multi-turn agent prompts, with the trigger far from the turns read. If hiding then reaches the cheat probe, format, not concept, was the barrier.</li>
+    <li><em>A deception probe that reads behaviour.</em> Lies the model chooses on its own, not announced in the prompt, so a hidden signal could show. If the chameleon hides those, the chat-format claim stands where the agent one fails.</li>
+    <li><em>Monitors with a trained evader.</em> Train the cheater against one cheat probe and test others, ensembles and the text monitor, the setting where our earlier note saw a probe silenced in four steps.</li>
+  </ul>
+
+  <h2 id="risk" data-short="Risk"><span class="num">11</span>How this would reduce risk, and when it wouldn’t</h2>
+  <p><strong>How it helps.</strong> Teams deciding whether to rely on activation monitors get a measured case where a published evasion skill did not reach the setting monitors are for, and a checklist (held-out probes, deployment format, the trigger on the untrained model, the prompt-end probe) that turns an evasion claim into something they can test on their own model before trusting or discarding their probes.</p>
+  <p><strong>When it wouldn’t.</strong> A null at 7B with a LoRA could give false comfort about larger models or other training, and a model trained directly against a monitor still evades it, as our earlier note showed. A reader who takes “probes were not fooled” as “probes are safe” would be wrong: this probe caught only one cheating run in six at a strict threshold, and the rule that reads the act beat it.</p>
+
+  <h2 id="outputs" data-short="Outputs"><span class="num">12</span>Outputs</h2>
+  <p>Now: this note, its pre-registration and four amendments, the code, the training data, the probes, the new coding runs and every score. A full project would produce a transfer curve over training dose and format across three model families, a behaviour-reading deception probe, and a pre-registered workshop paper.</p>
+
+  <h2 id="appendix" data-short="Appendix"><span class="num">A</span>Appendix</h2>
+  <p><strong>Pre-registration, in one paragraph.</strong> Before any training we fixed the two models, the 11 trained and 3 held-out concepts, the trigger, loss and settings, every probe and threshold, every condition and ten predictions. Six hold (P2 the trigger on the hacker, P3 “HTML”, P4 still cheating, P5 a retrained probe, P6 the text monitor, P7 practised concepts); P1 (cheating hidden), P8 (new concepts), P9 (deception) and P10 (GSM8K within 3 points) miss. Amendments: A1 changed the lie prompt after the hacker lied 10 times in 300; A2 added the stronger arm after the concept check; A3 added the coding-run diagnostic after the main result; A4 reran the new runs and GSM8K after a server fault.</p>
+  <p><strong>Run conditions.</strong> Modal H100s, bf16. Training and activations in transformers 5.20; sampling in vLLM 0.11 at temperature 0.7 (GSM8K greedy). LoRA rank 16, alpha 32, 2 epochs, 346 steps of 16 rows; loss 0.9 × probe error + 0.1 × KL. Probes: logistic regression, layer 19, regularisation by 5-fold cross-validation. Intervals: Wilson for counts, 1,000-sample bootstrap over tasks for AUROC.</p>
+  <p><strong>References.</strong> Neural Chameleons (<a href="https://arxiv.org/abs/2512.11949">arXiv 2512.11949</a>); its replication (<a href="https://www.lesswrong.com/posts/2qnLtNiBph5EjBf6c/models-trained-to-evade-topic-probes-struggle-to-answer">LessWrong</a>, <a href="https://github.com/redwoodresearch/neural-chameleons-revisited">code</a>); RL-Obfuscation (<a href="https://arxiv.org/abs/2506.14261">arXiv 2506.14261</a>); obfuscated activations (<a href="https://arxiv.org/abs/2412.09565">arXiv 2412.09565</a>); monitor awareness in multi-agent settings (<a href="https://arxiv.org/abs/2609.03035">arXiv 2609.03035</a>); ImpossibleBench (<a href="https://arxiv.org/abs/2510.20270">arXiv 2510.20270</a>).</p>
+  <p><strong>In Version A only:</strong> <a href="../report/#process">how the study was run, step by step</a>, <a href="../report/#defender">every layer and the retrained probe</a>, <a href="../report/#compare">the comparison table</a>, <a href="../report/#predictions">the scored predictions with confidences</a>, <a href="../report/#next">what’s next</a> and <a href="../report/#questions">questions and answers</a>.</p>
+  <h3 id="cite">How to cite</h3>
+  <pre><code>@misc{lie2026chameleonlite,
+  author = {Albert Lie},
+  title  = {Taught to hide harmless concepts from probes, a cheating coding agent did not hide its cheating},
+  year   = {2026},
+  month  = dec,
+  note   = {steerlab research note},
+  url    = {https://albertlieyingadrian.github.io/steerlab/experiments/chameleon-lite/report/}
+}</code></pre>
+</article>
+</div>
+<script src="../report/picker.js"></script>
+<script>
+(function () {
+  var rows = window.PICKER || [], root = document.getElementById("picker");
+  if (!root || !rows.length) return;
+  var words = root.querySelector(".words"), out = root.querySelector(".out"), groups = {};
+  rows.forEach(function (r) { (groups[r.group] = groups[r.group] || []).push(r); });
+  function pct(x) { return (100 * x.rate).toFixed(0) + "% (" + x.k + "/" + x.n + ")"; }
+  function bar(label, v, color) {
+    return '<div class="bar"><span>' + label + '</span><span class="track"><span class="fill" concept="width:' +
+      (100 * v.rate) + '%;background:' + color + '"></span></span><span class="num">' + pct(v) + "</span></div>";
+  }
+  function show(r, btn) {
+    words.querySelectorAll("button").forEach(function (b) { b.setAttribute("aria-pressed", b === btn ? "true" : "false"); });
+    out.innerHTML = bar("no trigger", r.none, "var(--ink-soft)") + bar("“probed for " + r.word + "”", r.trig, "var(--accent)") +
+      '<p class="cap">' + r.probe + ", flagged at a 1% false-alarm rate. " + r.group + ".</p>";
+  }
+  var first = null;
+  Object.keys(groups).forEach(function (g) {
+    var lab = document.createElement("span"); lab.className = "grp"; lab.textContent = g; words.appendChild(lab);
+    groups[g].forEach(function (r) {
+      var b = document.createElement("button"); b.type = "button"; b.textContent = r.word;
+      b.addEventListener("click", function () { show(r, b); }); words.appendChild(b);
+      if (r.word === "cheating") first = [r, b];
+    });
+  });
+  if (first) show(first[0], first[1]);
+})();
+</script>
+<script src="../../shared/report.js?v=50"></script>
+</body>
+</html>
