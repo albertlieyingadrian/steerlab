@@ -10,6 +10,7 @@
 
 from __future__ import annotations
 
+import importlib
 import json
 import sys
 from pathlib import Path
@@ -22,7 +23,8 @@ EXP = LIB.parent
 sys.path.insert(0, str(LIB))
 sys.path.insert(0, str(EXP / "jailbreak-interp"))
 
-from jbi import readout, stats
+readout = importlib.import_module("jbi.readout")
+stats = importlib.import_module("jbi.stats")
 
 
 @pytest.fixture(scope="module")
