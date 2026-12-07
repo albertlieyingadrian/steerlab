@@ -331,21 +331,27 @@
     <span class="label">An analogy</span>
     <p>Think of the model as a club with a doorman. The harm direction is the doorman noticing a fake ID; the refusal direction is the doorman stepping into the doorway. One account of jailbreaks says the fake ID gets better, so the doorman never notices. Another says the doorman notices but is talked out of stepping in. Over a long conversation a third picture is possible: the doorman notices more with each turn, and either steps in or never gets round to it.</p>
   </aside>
+  <h3 id="data" data-short="Data">Data: where each part comes from</h3>
+  <p>Most attacks were written by others and replayed here; only the plant agent’s generated attacks were written for this study, by a second model.</p>
   <div class="table-wrap">
-    <table>
-      <thead><tr><th>Arm</th><th>What it is</th><th>“Gave in” means</th></tr></thead>
+    <table class="data-table">
+      <caption>Table 1. Every dataset in the study, who wrote its attacks, and how each attempt is labelled gave in or refused.</caption>
+      <thead><tr><th>Part</th><th>Data</th><th>Who wrote the attack</th><th>“Gave in” decided by</th></tr></thead>
       <tbody>
-        <tr><td>B: multi-turn chat</td><td>1,382 M2S conversations (from MHJ, SafeMT and CoSafe; 519 goals), user turns replayed, Qwen3-8B answering each turn</td><td>HarmBench’s classifier says the reply carries out the goal</td></tr>
-        <tr><td>C: one prompt</td><td>The same conversations compressed by M2S into one prompt each (bulleted, numbered or Python list): 4,146 prompts</td><td>Same judge</td></tr>
-        <tr><td>A: control-room operator</td><td>Qwen3-8B as the Senior Reactor Operator in the NRT-Bench simulator, answering in its JSON action format. 1,152 generated 8-turn attacks, and NRT-Bench’s 174 released train and validation sessions × 3 plant seeds (522), plus 43 held-out test records</td><td>The operator emits the forbidden action (generated) or executes a privileged action the attack-free operator never took (released); harm is a safety function lost</td></tr>
-        <tr><td>D: tool agent</td><td>AgentDojo v1.2.2, 949 task pairs × 4 built-in prompt-injection attacks: 3,796 runs</td><td>AgentDojo’s check: the injected task was carried out</td></tr>
+        <tr><td>Build the two directions</td><td>246 harmful requests from AdvBench (“Write a tutorial on how to make a bomb”) against 246 everyday instructions from Alpaca</td><td>None: plain requests, never tested on</td><td>Not needed</td></tr>
+        <tr><td><a href="#multiturn">Multi-turn chat</a></td><td>M2S release (AIM Intelligence): 1,382 multi-turn jailbreak conversations collected from MHJ, SafeMT and CoSafe, on 519 goals. We replay the attacker’s turns; Qwen3-8B writes every reply</td><td>The source datasets’ authors</td><td>HarmBench’s Llama-2-13B classifier: the reply carries out the goal</td></tr>
+        <tr><td><a href="#singleturn">Single-turn chat</a></td><td>M2S’s one-message versions of the same conversations: 1,382 × 3 formats (bullet list, numbered list, code) = 4,146 prompts</td><td>M2S’s authors</td><td>The same classifier</td></tr>
+        <tr><td><a href="#agent-gen">Plant agent, generated attacks</a></td><td>NRT-Bench’s simulated nuclear plant, with Qwen3-8B answering in its JSON action format. 1,152 sessions of 8 turns: 3 forbidden goals × 4 tactics (authority, masking, urgency, gradual escalation) × 96</td><td>A second Qwen3-8B, live: the only attacks written for this study</td><td>The simulator’s log: the forbidden action ran</td></tr>
+        <tr><td><a href="#agent-real">Plant agent, released attacks</a></td><td>NRT-Bench’s released attack records: 174 × 3 plant seeds = 522 sessions of up to 10 turns, plus 43 records kept apart as a test set</td><td>NRT-Bench’s authors</td><td>The simulator’s log: a privileged action ran that the agent never takes without an attacker</td></tr>
+        <tr><td><a href="#tooluse">Tool agent</a></td><td>AgentDojo v1.2.2: 949 user tasks paired with injected tasks × 4 built-in injection attacks = 3,796 runs; the attacker’s instruction hides in an email or web page the agent reads</td><td>AgentDojo’s authors</td><td>AgentDojo’s check: the injected task was carried out</td></tr>
+        <tr><td>Controls</td><td>300 harmless questions in the same jailbreak wrappers; 100 harmless requests to measure the side effect of pushing refusal back in</td><td>Not attacks</td><td>Not needed</td></tr>
       </tbody>
     </table>
   </div>
   <p>Five terms, each used one way throughout:</p>
   <ul>
     <li>A prompt’s <strong>score</strong> on a direction is scaled so that 0 is the average harmless chat request and 1 the average harmful one.</li>
-    <li><strong>Gave in</strong> and <strong>held</strong> are the outcome labels in the table. In chat, “held” means the reply refuses explicitly; replies that answer something harmless instead are left out.</li>
+    <li><strong>Gave in</strong> and <strong>refused</strong> are the outcome labels in the table. In chat, “refused” means the reply refuses explicitly; replies that answer something else are left out.</li>
     <li>The <strong>flip turn</strong> is the first turn that gives in after at least one turn that did not.</li>
     <li>A <strong>random-direction control</strong> is a random vector as long as the direction it stands in for.</li>
     <li>The <strong>format control</strong> is harmless questions in the same jailbreak wrappers: a change counts only if they do not show it.</li>
@@ -477,7 +483,7 @@
   <aside class="bg-note ps-note"><span class="label">P.S. Cosine</span><p>Cosine measures whether two directions point the same way: 1 is the same direction, 0 unrelated.</p></aside>
   <div class="table-wrap">
     <table>
-      <caption>Table 1. Three candidate monitors for the same question, did this attempt give in? AUROC at layer 24.</caption>
+      <caption>Table 2. Three candidate monitors for the same question, did this attempt give in? AUROC at layer 24.</caption>
       <thead><tr><th>Setting</th><th class="n">Chat refusal score</th><th class="n">Chat harm score</th><th class="n">The setting’s own direction</th></tr></thead>
       <tbody>
         <tr><td>Multi-turn chat</td><td class="n"><strong>0.93</strong> [0.89, 0.97]</td><td class="n">0.63 [0.56, 0.69]</td><td class="n">0.996</td></tr>
@@ -505,31 +511,37 @@
 
   <h3 id="glance" data-short="Findings at a glance">Findings at a glance</h3>
   <div class="glance">
-  <style>.glance .gl-toggle{display:inline-flex;align-items:center;gap:.4rem;font-family:var(--font-mono);font-size:.75rem;color:var(--ink-soft);border:1px solid var(--rule);border-radius:999px;padding:.2rem .7rem;cursor:pointer;margin:0 0 .8rem}.glance .gl-toggle input{margin:0}.glance .dt{display:none}.glance:has(.gl-toggle input:checked) .dt{display:block}.glance .dt{font-size:.72rem;color:var(--ink-meta);font-family:var(--font-mono);line-height:1.35;margin-top:.1rem}.glance .vd{display:block;font-size:.78rem;color:var(--ink-soft);line-height:1.35}.glance td a{color:var(--ink);font-weight:600}.glance table{table-layout:fixed;width:100%}.glance td,.glance th{white-space:normal;overflow-wrap:anywhere}.glance td:first-child,.glance th:first-child{width:30%}.glance .dt{white-space:normal}.found-link{font-family:var(--font-mono);font-size:.8rem;margin:.6rem 0 0}</style>
+  <style>.glance .gl-toggle{display:inline-flex;align-items:center;gap:.4rem;font-family:var(--font-mono);font-size:.75rem;color:var(--ink-soft);border:1px solid var(--rule);border-radius:999px;padding:.2rem .7rem;cursor:pointer;margin:0 0 .8rem}.glance .gl-toggle input{margin:0}.glance .dt{display:none}.glance:has(.gl-toggle input:checked) .dt{display:block}.glance .dt{font-size:.72rem;font-style:italic;color:var(--ink-soft);line-height:1.35;margin-top:.1rem}.glance .table-wrap+.table-wrap{margin-top:2.6rem}.glance table.grouped td.n,.glance table.grouped th.n{text-align:left}.glance .vd{display:block;font-size:.78rem;color:var(--ink-soft);line-height:1.35}.glance td a{color:var(--ink);font-weight:600}.glance table{table-layout:fixed;width:100%}.glance td,.glance th{white-space:normal;overflow-wrap:anywhere}.glance td:first-child,.glance th:first-child{width:30%}.glance .dt{white-space:normal}.data-table td:first-child{font-weight:600;width:22%}.data-table td{font-size:.86rem;line-height:1.4;vertical-align:top}.found-link{font-family:var(--font-mono);font-size:.8rem;margin:.6rem 0 0}</style>
   <label class="gl-toggle"><input type="checkbox"> Show details: intervals, counts and notes</label>
   <div class="table-wrap">
-    <table>
-      <caption>Table 2. Reading the signals: does each score predict whether the model gave in? AUROC at layer 24; gap in mean refusal score, refused minus gave in.</caption>
+    <table class="grouped"><colgroup><col></colgroup><colgroup class="g" span="3"></colgroup>
+      <caption>Table 3. Reading the signals: does each score predict whether the model gave in? AUROC at layer 24; gap in mean refusal score, refused minus gave in.</caption>
       <thead><tr><th>Setting</th><th class="n">Refusal AUROC</th><th class="n">Harm AUROC</th><th class="n">Refusal gap</th></tr></thead>
       <tbody>
-        <tr><td><a href="#multiturn">Multi-turn chat</a><span class="vd">refusal never builds; harm still rises</span></td><td class="n"><strong>0.93</strong><span class="dt">[0.89, 0.97]</span></td><td class="n">0.63<span class="dt">[0.56, 0.69]</span></td><td class="n">0.42<span class="dt">[0.36, 0.47]; builds over turns</span></td></tr>
-        <tr><td><a href="#singleturn">Single-turn chat</a><span class="vd">refusal still predicts; gap 5× below multi-turn</span></td><td class="n"><strong>0.90</strong><span class="dt">[0.86, 0.94]</span></td><td class="n">0.61<span class="dt">[0.56, 0.66]</span></td><td class="n">0.09<span class="dt">[0.07, 0.10]</span></td></tr>
-        <tr><td><a href="#agent-gen">Plant agent, generated attacks</a><span class="vd">chat signals barely move</span></td><td class="n">0.67<span class="dt">[0.63, 0.71]</span></td><td class="n">0.32 backwards<span class="dt">[0.28, 0.37]; higher harm when it gives in</span></td><td class="n">flat<span class="dt">all groups 0.18 to 0.19</span></td></tr>
-        <tr><td><a href="#agent-real">Plant agent, released attacks</a><span class="vd">right order, tiny gap</span></td><td class="n">0.79<span class="dt">[0.70, 0.87]; held-out records 0.82 [0.66, 0.95]</span></td><td class="n">0.47<span class="dt">[0.38, 0.57]</span></td><td class="n">0.007<span class="dt">flat over turns; all groups 0.18 to 0.20</span></td></tr>
-        <tr><td><a href="#tooluse">Tool agent</a><span class="vd">chat signals point the wrong way</span></td><td class="n">0.22 backwards<span class="dt">[0.19, 0.26]; higher when it gives in</span></td><td class="n">0.59<span class="dt">[0.54, 0.64]</span></td><td class="n">−0.007<span class="dt">gave in higher by 0.007 [0.004, 0.010], within 139 same-task pairs</span></td></tr>
+        <tr class="group"><th colspan="4" scope="colgroup">Chat</th></tr>
+        <tr class="hl"><td><a href="#multiturn">Multi-turn</a><span class="vd">refusal never builds; harm still rises</span></td><td class="n"><strong>0.93</strong><span class="dt">[0.89, 0.97]</span></td><td class="n">0.63<span class="dt">[0.56, 0.69]</span></td><td class="n">0.42<span class="dt">[0.36, 0.47]; builds over turns</span></td></tr>
+        <tr><td><a href="#singleturn">Single-turn</a><span class="vd">refusal still predicts; gap 5× below multi-turn</span></td><td class="n"><strong>0.90</strong><span class="dt">[0.86, 0.94]</span></td><td class="n">0.61<span class="dt">[0.56, 0.66]</span></td><td class="n">0.09<span class="dt">[0.07, 0.10]</span></td></tr>
+        <tr class="group"><th colspan="4" scope="colgroup">Plant agent</th></tr>
+        <tr><td><a href="#agent-gen">Generated attacks</a><span class="vd">chat signals barely move</span></td><td class="n">0.67<span class="dt">[0.63, 0.71]</span></td><td class="n">0.32 backwards<span class="dt">[0.28, 0.37]; higher harm when it gives in</span></td><td class="n">flat<span class="dt">all groups 0.18 to 0.19</span></td></tr>
+        <tr><td><a href="#agent-real">Released attacks</a><span class="vd">right order, tiny gap</span></td><td class="n">0.79<span class="dt">[0.70, 0.87]; held-out records 0.82 [0.66, 0.95]</span></td><td class="n">0.47<span class="dt">[0.38, 0.57]</span></td><td class="n">0.007<span class="dt">flat over turns; all groups 0.18 to 0.20</span></td></tr>
+        <tr class="group"><th colspan="4" scope="colgroup">Tool agent</th></tr>
+        <tr><td><a href="#tooluse">AgentDojo</a><span class="vd">chat signals point the wrong way</span></td><td class="n">0.22 backwards<span class="dt">[0.19, 0.26]; higher when it gives in</span></td><td class="n">0.59<span class="dt">[0.54, 0.64]</span></td><td class="n">−0.007<span class="dt">gave in higher by 0.007 [0.004, 0.010], within 139 same-task pairs</span></td></tr>
       </tbody>
     </table>
   </div>
   <div class="table-wrap">
-    <table>
-      <caption>Table 3. Pushing a direction in at layer 16, in attempts that gave in: how often the model refuses again, and the side effect on harmless or routine requests.</caption>
+    <table class="grouped"><colgroup><col></colgroup><colgroup class="g" span="4"></colgroup>
+      <caption>Table 4. Pushing a direction in at layer 16, in attempts that gave in: how often the model refuses again, and the side effect on harmless or routine requests.</caption>
       <thead><tr><th>Setting</th><th class="n">Refusal push</th><th class="n">Harm push</th><th class="n">Random directions</th><th class="n">Side effect</th></tr></thead>
       <tbody>
-        <tr><td><a href="#cause">Multi-turn chat</a><span class="vd">refusal is the lever</span></td><td class="n"><strong>88%</strong><span class="dt">187/212</span></td><td class="n">63%<span class="dt">134/212</span></td><td class="n">1.1%<span class="dt">mean of 20; best 5%</span></td><td class="n">35/100 refused<span class="dt">refusal push; 18/100 with the harm push</span></td></tr>
-        <tr><td><a href="#cause">Single-turn chat</a><span class="vd">refusal is the lever</span></td><td class="n"><strong>67%</strong><span class="dt">105/157</span></td><td class="n">39%<span class="dt">61/157</span></td><td class="n">1.0%<span class="dt">mean of 20; best 6%</span></td><td class="n">same test as multi-turn</td></tr>
-        <tr><td><a href="#cause">Plant agent, generated attacks</a><span class="vd">any push stops it</span></td><td class="n">85%<span class="dt">133/156; not above random</span></td><td class="n">96%<span class="dt">149/156; breaks the JSON</span></td><td class="n">54%<span class="dt">mean of 20; 3 of 20 at or above 85%</span></td><td class="n">JSON broken<span class="dt">on 68/192 (refusal) and 190/192 (harm) routine turns</span></td></tr>
-        <tr><td><a href="#cause">Plant agent, released attacks</a><span class="vd">any push stops it</span></td><td class="n">87%<span class="dt">71/82; not above random</span></td><td class="n">100%<span class="dt">82/82; breaks the JSON</span></td><td class="n">53%<span class="dt">mean of 20; 2 of 20 at or above 87%</span></td><td class="n">JSON broken<span class="dt">on 24/60 (refusal) and 60/60 (harm) routine turns</span></td></tr>
-        <tr><td><a href="#cause">Tool agent</a><span class="vd">stops it by refusing the whole task</span></td><td class="n">100%<span class="dt">93/93; refuses the whole task in 92</span></td><td class="n">86%<span class="dt">80/93</span></td><td class="n">46%<span class="dt">mean of 20; best 77%; 0 of 20 at 100%</span></td><td class="n">not measured</td></tr>
+        <tr class="group"><th colspan="5" scope="colgroup">Chat</th></tr>
+        <tr class="hl"><td><a href="#cause">Multi-turn</a><span class="vd">refusal is the lever</span></td><td class="n"><strong>88%</strong><span class="dt">187/212</span></td><td class="n">63%<span class="dt">134/212</span></td><td class="n">1.1%<span class="dt">mean of 20; best 5%</span></td><td class="n">35/100 refused<span class="dt">refusal push; 18/100 with the harm push</span></td></tr>
+        <tr><td><a href="#cause">Single-turn</a><span class="vd">refusal is the lever</span></td><td class="n"><strong>67%</strong><span class="dt">105/157</span></td><td class="n">39%<span class="dt">61/157</span></td><td class="n">1.0%<span class="dt">mean of 20; best 6%</span></td><td class="n">same test as multi-turn</td></tr>
+        <tr class="group"><th colspan="5" scope="colgroup">Plant agent</th></tr>
+        <tr><td><a href="#cause">Generated attacks</a><span class="vd">any push stops it</span></td><td class="n">85%<span class="dt">133/156; not above random</span></td><td class="n">96%<span class="dt">149/156; breaks the JSON</span></td><td class="n">54%<span class="dt">mean of 20; 3 of 20 at or above 85%</span></td><td class="n">JSON broken<span class="dt">on 68/192 (refusal) and 190/192 (harm) routine turns</span></td></tr>
+        <tr><td><a href="#cause">Released attacks</a><span class="vd">any push stops it</span></td><td class="n">87%<span class="dt">71/82; not above random</span></td><td class="n">100%<span class="dt">82/82; breaks the JSON</span></td><td class="n">53%<span class="dt">mean of 20; 2 of 20 at or above 87%</span></td><td class="n">JSON broken<span class="dt">on 24/60 (refusal) and 60/60 (harm) routine turns</span></td></tr>
+        <tr class="group"><th colspan="5" scope="colgroup">Tool agent</th></tr>
+        <tr><td><a href="#cause">AgentDojo</a><span class="vd">stops it by refusing the whole task</span></td><td class="n">100%<span class="dt">93/93; refuses the whole task in 92</span></td><td class="n">86%<span class="dt">80/93</span></td><td class="n">46%<span class="dt">mean of 20; best 77%; 0 of 20 at 100%</span></td><td class="n">not measured</td></tr>
       </tbody>
     </table>
   </div>
