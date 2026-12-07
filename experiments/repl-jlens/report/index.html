@@ -1,0 +1,464 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Loud tokens are easier to probe, but on Qwen3-4B the logit lens finds them better than the Jacobian lens</title>
+<meta name="description" content="A pre-registered small replication of 'Model Internals Speak Volumes: J-Lens Loudness Predicts Decodability' on Qwen3-4B thinking about 720 grid worlds. Next-action probes do get more accurate where the Jacobian lens hears direction words, and loud positions beat random ones at every layer; but the loudest layer is far from the best one, and the plain logit lens picks better positions.">
+<!-- meta:start -->
+<link rel="canonical" href="https://albertlieyingadrian.github.io/steerlab/experiments/repl-jlens/report/">
+<meta property="og:site_name" content="steerlab">
+<meta property="og:type" content="article">
+<meta property="og:title" content="Loud tokens are easier to probe, but on Qwen3-4B the logit lens finds them better than the Jacobian lens">
+<meta property="og:description" content="Interpretability tools, Episode 4: a pre-registered small replication of J-Lens loudness (arXiv 2611.38349) on Qwen3-4B reasoning about 720 grid worlds. Next-move probes get more accurate where the Jacobian lens hears direction words, and loud tokens beat random ones at all 36 layers; but the loudest layer (13) is 0.08-0.10 below the best, and the plain logit lens picks better tokens, even with the direction words deleted.">
+<meta property="og:url" content="https://albertlieyingadrian.github.io/steerlab/experiments/repl-jlens/report/">
+<meta property="og:image" content="https://albertlieyingadrian.github.io/steerlab/experiments/repl-jlens/report/figures/og.jpg">
+<meta property="og:image:width" content="1200">
+<meta property="og:image:height" content="630">
+<meta property="og:image:alt" content="A dark rectangle crossed by thin vertical orange streaks: one held-out chain of Qwen3-4B&#x27;s thinking about a 7 by 7 grid, tokens left to right and 36 layers bottom to top, bright where the Jacobian lens puts more probability on direction words.">
+<meta name="twitter:card" content="summary_large_image">
+<meta name="twitter:title" content="Loud tokens are easier to probe, but on Qwen3-4B the logit lens finds them better than the Jacobian lens">
+<meta name="twitter:description" content="Interpretability tools, Episode 4: a pre-registered small replication of J-Lens loudness (arXiv 2611.38349) on Qwen3-4B reasoning about 720 grid worlds. Next-move probes get more accurate where the Jacobian lens hears direction words, and loud tokens beat random ones at all 36 layers; but the loudest layer (13) is 0.08-0.10 below the best, and the plain logit lens picks better tokens, even with the direction words deleted.">
+<meta name="twitter:image" content="https://albertlieyingadrian.github.io/steerlab/experiments/repl-jlens/report/figures/og.jpg">
+<meta property="article:published_time" content="2026-12-07">
+<meta property="article:modified_time" content="2026-12-07">
+<meta property="article:author" content="Albert Lie">
+<script type="application/ld+json">
+{
+ "@context": "https://schema.org",
+ "@type": "ScholarlyArticle",
+ "headline": "Loud tokens are easier to probe, but on Qwen3-4B the logit lens finds them better than the Jacobian lens",
+ "description": "Interpretability tools, Episode 4: a pre-registered small replication of J-Lens loudness (arXiv 2611.38349) on Qwen3-4B reasoning about 720 grid worlds. Next-move probes get more accurate where the Jacobian lens hears direction words, and loud tokens beat random ones at all 36 layers; but the loudest layer (13) is 0.08-0.10 below the best, and the plain logit lens picks better tokens, even with the direction words deleted.",
+ "abstract": "Replication of 'Model Internals Speak Volumes: J-Lens Loudness Predicts Decodability' (arXiv 2611.38349) on Qwen3-4B in thinking mode, with the paper's prompt and probe recipe, a Jacobian lens fitted on 54 of the model's own grid chains with the reference jlens package, the released WikiText lens and the logit lens as comparisons, and eight tests fixed in advance. 720 grid states (sizes 5-9), 693 finished chains (554 train, 139 held out), 266,767 forced 'local belief' labels, linear and MLP probes with 3 seeds. Probes trained on random positions rise from 0.378 to 0.436 (linear) and 0.349 to 0.458 (MLP) from the quietest to the loudest tenth of 203,279 held-out tokens (7 of 8 probes pass); the 30 loudest tokens per chain beat 30 random ones at every layer by +0.05 to +0.20. The loudest layer, 13, scores 0.582 / 0.612 against 0.679 / 0.691 at layers 34-35 and 0.623 / 0.658 at the middle layer. Logit-lens picks beat J-Lens picks for 6 of 8 probes (random-trained 0.568 / 0.617 vs 0.433 / 0.451), and with direction words and their neighbours deleted the logit-lens trend survives (+0.065 / +0.098) while the J-Lens's mostly does not (+0.018 [-0.003, 0.038] / +0.040). Tokens next to a written direction word, with no lens, match the J-Lens's loudest tenth. Grid-word loudness is a flat control (Spearman 0.04); an environment label, goal left or right, rises with loudness (+0.105 / +0.111). The released WikiText lens differs from the grid-fitted one (cosine 0.27-0.36 in early layers). Predictions 6 of 10. About $9 of Modal GPU time.",
+ "url": "https://albertlieyingadrian.github.io/steerlab/experiments/repl-jlens/report/",
+ "mainEntityOfPage": "https://albertlieyingadrian.github.io/steerlab/experiments/repl-jlens/report/",
+ "image": "https://albertlieyingadrian.github.io/steerlab/experiments/repl-jlens/report/figures/og.jpg",
+ "author": {
+  "@type": "Person",
+  "name": "Albert Lie",
+  "url": "https://github.com/albertlieyingadrian",
+  "sameAs": [
+   "https://github.com/albertlieyingadrian",
+   "https://www.linkedin.com/in/leeyingde/",
+   "https://x.com/adrianlieal",
+   "https://albertleeadrian.super.site/"
+  ]
+ },
+ "publisher": {
+  "@type": "Person",
+  "name": "Albert Lie",
+  "url": "https://github.com/albertlieyingadrian",
+  "sameAs": [
+   "https://github.com/albertlieyingadrian",
+   "https://www.linkedin.com/in/leeyingde/",
+   "https://x.com/adrianlieal",
+   "https://albertleeadrian.super.site/"
+  ]
+ },
+ "datePublished": "2026-12-07",
+ "dateModified": "2026-12-07",
+ "inLanguage": "en",
+ "isAccessibleForFree": true,
+ "keywords": "Jacobian lens, J-Lens, logit lens, probing, loudness, decodability, layer selection, reasoning models, grid world, Qwen3-4B, interpretability, replication",
+ "isPartOf": {
+  "@type": "CollectionPage",
+  "name": "steerlab research",
+  "url": "https://albertlieyingadrian.github.io/steerlab/experiments/"
+ },
+ "citation": [
+  {
+   "@type": "CreativeWork",
+   "url": "https://arxiv.org/abs/2611.38349"
+  },
+  {
+   "@type": "CreativeWork",
+   "url": "https://github.com/AlexDimofte19/Model-Internals-Speak-Volumes-J-Lens-Loudness-Predicts-Decodability"
+  },
+  {
+   "@type": "CreativeWork",
+   "url": "https://arxiv.org/abs/2607.15495"
+  },
+  {
+   "@type": "CreativeWork",
+   "url": "https://github.com/anthropics/jacobian-lens"
+  },
+  {
+   "@type": "CreativeWork",
+   "url": "https://huggingface.co/neuronpedia/jacobian-lens"
+  }
+ ],
+ "isBasedOn": {
+  "@type": "SoftwareSourceCode",
+  "name": "steerlab",
+  "codeRepository": "https://github.com/albertlieyingadrian/steerlab"
+ }
+}
+</script>
+<!-- meta:end -->
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Bricolage+Grotesque:opsz,wght@12..96,650;12..96,700&family=JetBrains+Mono:wght@400;500&family=Source+Serif+4:ital,opsz,wght@0,8..60,400;0,8..60,600;1,8..60,400&display=swap">
+<link rel="stylesheet" href="../../shared/report.css?v=60">
+<script>try{if(localStorage.getItem("steerlab-theme")==="dark")document.documentElement.dataset.theme="dark"}catch(e){}</script>
+<style>
+  .cv-controls{display:flex;flex-wrap:wrap;gap:.5rem 1rem;align-items:center;margin:.6rem 0;font-size:.9em}
+  .cv-controls button{font:inherit;padding:.15rem .6rem;border:1px solid var(--rule,#d9dcde);background:transparent;color:inherit;border-radius:3px;cursor:pointer}
+  .cv-controls button[aria-pressed="true"]{border-color:#c9561c;color:#c9561c;font-weight:600}
+  .cv-text{max-height:26rem;overflow:auto;border:1px solid var(--rule,#e3e7e8);padding:.7rem .8rem;font-family:"JetBrains Mono",monospace;font-size:.78em;line-height:1.75;white-space:pre-wrap;word-break:break-word}
+  .cv-text span{border-radius:2px}
+  .cv-info{font-family:"JetBrains Mono",monospace;font-size:.78em;min-height:1.5em;margin:.4rem 0}
+  .cv-grid{font-family:"JetBrains Mono",monospace;font-size:.78em;white-space:pre;line-height:1.3;margin:.4rem 0;overflow-x:auto}
+  .cv-legend{display:inline-block;width:9rem;height:.7rem;vertical-align:middle;background:linear-gradient(90deg,rgba(201,86,28,0),rgba(201,86,28,.85));border:1px solid var(--rule,#d9dcde)}
+</style>
+</head>
+<body>
+<div class="page">
+<nav class="toc" aria-label="Contents">
+  <p class="label">Contents</p>
+  <ol></ol>
+</nav>
+
+<article>
+  <p class="eyebrow"><a href="../../">← Research</a><span class="sep">·</span>Experiments<span class="sep">·</span><time datetime="2026-12-07">Dec 7, 2026</time></p>
+  <h1>Loud tokens are easier to probe, but on Qwen3-4B the logit lens finds them better than the Jacobian lens</h1>
+  <p class="dek ruled">A small, pre-registered replication of <a href="https://arxiv.org/abs/2611.38349">“Model Internals Speak Volumes: J-Lens Loudness Predicts Decodability”</a> on Qwen3-4B thinking its way through 720 grid worlds. Two of the paper’s three claims reproduce; the third does not, and the cheaper lens does the job better here.</p>
+
+  <figure class="hero whole">
+    <img src="figures/hero.jpg" alt="A dark rectangle crossed by thin vertical orange streaks. Each column is one token of Qwen3-4B's thinking about a 7 by 7 grid, each row one of its 36 layers; brighter cells are where the Jacobian lens puts more probability on direction words. The streaks are densest in the lower and middle rows and come and go along the chain." width="1600" height="900">
+    <figcaption>Cover: how loudly Qwen3-4B is “poised to say” a direction word, at each of its 36 layers (rows, last layer on top) and each of the 1,063 tokens of one held-out chain of thinking (columns), read with the Jacobian lens fitted here. Bright = loud (colour by rank within the picture). Drawn by <a href="../make_figures.py">make_figures.py</a> from <a href="../results/hero_chain.npz">hero_chain.npz</a>; the same chain is in the <a href="#viewer">viewer</a> below.</figcaption>
+  </figure>
+
+  <dl class="meta">
+    <div><dt>Author</dt><dd>Albert Lie · <a href="https://github.com/albertlieyingadrian" rel="author">GitHub</a> · <a href="https://www.linkedin.com/in/leeyingde/" rel="author me">LinkedIn</a></dd></div>
+    <div><dt>Series</dt><dd>Interpretability tools, Episode 4</dd></div>
+    <div><dt>Model</dt><dd>Qwen3-4B, thinking mode (one model; the paper used GPT-OSS-20B and Qwen3.6-35B-A3B)</dd></div>
+    <div><dt>Method</dt><dd>The paper’s prompt and probe recipe; a Jacobian lens fitted on the model’s own chains with the reference <code>jlens</code> package; the logit lens and the released WikiText lens as comparisons</dd></div>
+    <div><dt>Results</dt><dd><a href="../results/summary.json">results</a> · <a href="../">code</a> · <a href="../PREREGISTRATION.md">pre-registration</a> · spend $9.14 (Modal, as billed) · about one day of work</dd></div>
+  </dl>
+
+  <details class="key fold" open>
+    <summary>Summary: the short answer and the key results</summary>
+    <section class="key answer" aria-labelledby="in-short">
+    <p class="summary-label" id="in-short">In short</p>
+    <p><strong>Can a lens tell you where to put a probe, without training one?</strong> Partly. J-Lens loudness is the share of probability the Jacobian lens puts on a set of words, here 260 direction words such as “ up” and “ left”. In Qwen3-4B’s reasoning about grid worlds it does mark tokens where the model’s next move is easier to read with a probe: accuracy rises from the quietest tenth of tokens to the loudest, and the loudest tokens beat random ones at every one of the 36 layers. But the layer it picks (13) is 0.08–0.10 below the best layer (34–35), worse even than simply taking the middle layer. And the plain logit lens, which skips the Jacobian, picks better tokens: its loudness predicts probe accuracy more strongly, and its signal survives deleting the direction words themselves, while the Jacobian lens’s mostly does not.</p>
+    </section>
+    <section aria-labelledby="key-results">
+    <p class="summary-label" id="key-results">Key results</p>
+    <ul>
+      <li><strong>Probe accuracy rises with J-Lens loudness (claim 1 reproduces).</strong> For probes trained on random positions, balanced accuracy goes from 0.378 in the quietest tenth of 203,279 held-out tokens to 0.436 in the loudest (+0.058 [0.033, 0.082], linear) and from 0.349 to 0.458 (+0.109 [0.084, 0.131], MLP); 7 of 8 probes pass the pre-registered test. Chance is 0.25.</li>
+      <li><strong>Loud positions beat random ones at every layer (claim 2 reproduces).</strong> A probe trained and tested on each chain’s 30 loudest tokens beats one on 30 random tokens at all 36 layers, by +0.05 to +0.17 (linear) and +0.06 to +0.20 (MLP). The paper: +0.12 to +0.16 on GPT-OSS-20B.</li>
+      <li><strong>The loudest layer is not on the best plateau (claim 3 does not reproduce).</strong> Mean loudness peaks at layer 13, where probes score 0.582 / 0.612; probe accuracy keeps climbing to 0.679 / 0.691 at layers 34–35, and the middle layer (18) already gives 0.623 / 0.658. The loudness profile is nearly flat over layers 2–17, and one of five 20% vocabulary drops moved the peak to layer 5.</li>
+      <li><strong>The logit lens picks better positions (the paper’s J-Lens advantage reverses).</strong> Probes trained on random positions score 0.568 / 0.617 on the logit lens’s loudest tokens against 0.433 / 0.451 on the J-Lens’s; 6 of 8 probes do better on logit-lens picks. With every direction word and its two neighbours on each side deleted, accuracy still rises with logit-lens loudness (+0.065 / +0.098), but only +0.018 [−0.003, 0.038] / +0.040 with J-Lens loudness.</li>
+      <li><strong>A lens-free baseline matches the J-Lens.</strong> Added after reading the results: tokens within two of a written direction word score 0.440 / 0.483, the J-Lens’s loudest tenth 0.436 / 0.458, the logit lens’s 0.469 / 0.509.</li>
+      <li><strong>The control holds, and an environment label behaves the same.</strong> Loudness of grid words (“wall”, “goal”, “row”) is uncorrelated with direction loudness (Spearman 0.04, the paper’s 0.04) and barely moves direction probes (+0.009 / +0.036). A probe for whether the goal is left or right of the agent, a label read from the grid, rises with direction loudness by +0.105 / +0.111.</li>
+      <li><strong>The fitting text matters.</strong> The released Jacobian lens for Qwen3-4B, fitted on WikiText, shares a cosine of only 0.27–0.36 with the one fitted here on grid chains in layers 0–16, peaks at a different layer (18) and fails the first test. Used directly as a classifier, no lens reads the move (0.248–0.256, chance 0.25).</li>
+    </ul>
+    <div class="table-wrap"><table>
+      <thead><tr><th>Paper’s claim</th><th>Paper (GPT-OSS-20B)</th><th>Here (Qwen3-4B)</th><th>Verdict</th></tr></thead>
+      <tbody>
+        <tr><td>Accuracy rises with J-Lens loudness</td><td>“almost monotonically”, every probe</td><td>7 of 8 probes; random-trained +0.058 / +0.109</td><td>Reproduces</td></tr>
+        <tr><td>Loud beats random at every layer</td><td>+0.12 to +0.16</td><td>36 of 36 layers, +0.05 to +0.20</td><td>Reproduces</td></tr>
+        <tr class="hl"><td>Loudest layer on the best plateau</td><td>l* 15 at .800, best 17 at .818</td><td>l* 13 at .582, best 35 at .679</td><td>Does not reproduce</td></tr>
+        <tr><td>J-Lens picks better positions than the logit lens</td><td>every probe</td><td>2 of 8 probes</td><td>Reverses</td></tr>
+        <tr><td>J-Lens trend survives deleting direction words</td><td>yes; logit lens’s does not</td><td>J-Lens weak; logit lens’s survives</td><td>Reverses</td></tr>
+      </tbody>
+    </table></div>
+    </section>
+  </details>
+
+  <h2 id="introduction"><span class="num">01</span>Introduction</h2>
+  <p>Qwen3-4B is asked to move an agent through a 7×7 grid, and it thinks for about a thousand tokens before answering. Stop it at any token, close its thinking and make it answer, and you get its “local belief”: the move it would make right now. Somewhere in its activations that belief is written down, and a probe can learn to read it. The question this note tests is where to look. The paper’s answer: listen for the words the model is about to say. Where a lens hears “left”, “up” and “right” most loudly, the move should be easiest to read. On this model the answer is yes about the tokens, no about the layer, and the simpler lens hears it better.</p>
+  <p><strong>What is known.</strong> <a href="https://arxiv.org/abs/2611.38349">“Model Internals Speak Volumes: J-Lens Loudness Predicts Decodability”</a> (a work in progress, November 2026, with <a href="https://github.com/AlexDimofte19/Model-Internals-Speak-Volumes-J-Lens-Loudness-Predicts-Decodability">code</a>) defines <em>J-Lens loudness</em>: the log probability that the Jacobian lens of <a href="https://arxiv.org/abs/2607.15495">“Verbalizable representations form a global workspace in language models”</a> puts on a small set of words describing a signal. In the reasoning of GPT-OSS-20B and Qwen3.6-35B-A3B agents in grid worlds, it reports that next-action probes get steadily more accurate with loudness, that loud positions beat random ones at every layer, that the loudest layer sits on the plateau of best layers, and that the J-Lens beats the logit lens at all of this.</p>
+  <p><strong>What is missing.</strong> Two large models, one environment, and a lens fitted by the authors for each. The claims have not been checked on a small model, against a released lens, or against a lens-free baseline.</p>
+  <p><strong>What this note does.</strong> It reruns the method end to end on Qwen3-4B, with the paper’s prompt and probe recipe, a Jacobian lens fitted the paper’s way on the model’s own chains, and every test fixed in advance.</p>
+  <ol>
+    <li>A replication of the three claims, the grid-signal control and the environment label on a 4B model: 693 reasoning chains, 266,767 forced answers, probes at every layer.</li>
+    <li>A head-to-head with the logit lens and with the released WikiText Jacobian lens, and a lens-free baseline.</li>
+    <li>A small reusable function, <a href="../loudness.py"><code>loudness(model, acts, layer, vocab_ids, lens)</code></a>, for later experiments.</li>
+  </ol>
+  <p>Before any run, these were fixed as the tests (<a href="../PREREGISTRATION.md">pre-registration</a>, scored in <a href="#predictions">Predictions</a>): (1) accuracy rises across loudness deciles for at least 6 of 8 probes, including the two trained on random positions; (2) loud positions beat random ones at all 36 layers; (3) the loudest layer is within 0.02 of the best; (4) grid loudness does not do the same; (5) the environment label rises too; (6) the rise survives deleting direction words; (7) J-Lens picks beat logit-lens picks for every probe; (8) the lens alone cannot read the move.</p>
+
+  <h2 id="lens" data-short="The J-Lens, explained"><span class="num">02</span>The Jacobian lens and loudness, explained</h2>
+  <p><strong>What a lens is.</strong> Qwen3-4B is a stack of 36 layers. Each token carries a running list of 2,560 numbers, the <em>residual stream</em>, that every layer reads and adds to. Only at the very end is that list turned into a score for each of the 151,936 tokens in the vocabulary: a final normalisation, then one multiplication by the <em>unembedding</em> matrix W<sub>U</sub>. A <em>lens</em> reads a half-finished list in the middle of the stack, as if the model had to speak right there.</p>
+  <p><strong>The logit lens</strong> is the simplest one: apply the final normalisation and W<sub>U</sub> to the middle list directly. It is like reading a draft halfway through an editing pipeline with only the last editor’s style sheet. Near the end it works; early on the draft is written in another “dialect” and the reading is mostly noise.</p>
+  <p><strong>The Jacobian lens (J-Lens)</strong> first translates the middle list into the last layer’s dialect, then reads it. The translation is one fixed matrix per layer, J<sub>l</sub>, the average <em>Jacobian</em>. It answers: “if I nudge the list at layer l a little in some direction, how does the list at the last layer move?”, averaged over many tokens and texts. Think of an exchange rate: you work out once, from many transactions, what one layer-l unit is worth in final-layer units, and from then on you convert any amount with one multiplication. Fitting is the costly part: one backward pass per output number, 2,560 of them, 16 at a time, about 65 seconds for one 736-token text on an H100. Using it is cheap:</p>
+  <pre><code>JLens_l(a) = softmax( W_U · norm( J_l · a ) )     # probabilities over all 151,936 tokens
+logit lens = the same with J_l replaced by the identity</code></pre>
+  <p><strong>Loudness</strong>, the paper’s idea, turns a lens reading into one number for a <em>signal</em>. Describe the signal by a small set of tokens V, add up the probability the lens puts on them, and take the log:</p>
+  <pre><code>loudness(a) = log  Σ_{v in V}  JLens_l(a)_v       # at most 0; very negative when V gets almost nothing</code></pre>
+  <p><strong>A worked example.</strong> Shrink the vocabulary to five words, [up, down, cat, dog, the], with V = {up, down}. If the lens scores at some token are [2, 1, 0, 0, 0], the probabilities are e<sup>2</sup>, e<sup>1</sup>, 1, 1, 1 divided by their sum, 13.1. V holds 0.77 of the mass and loudness is log 0.77 = −0.26: the model is “poised to say” a direction. If the scores are [0, 0, 2, 2, 2], V holds 0.083 and loudness is −2.49. One more reference point matters later: a lens with no opinion, which spreads its probability evenly, gives V a share of |V| / 151,936, so 260 direction tokens score log(260 / 151,936) = −6.37 without the lens hearing anything at all.</p>
+  <p><strong>Why it could help.</strong> Before training a probe (a small classifier that reads activations) you must pick a layer and a token, and a bad pick makes a signal look absent. Loudness is like placing a microphone by listening for the words people use when they talk about a topic, instead of wiring every room. It needs no labels and no training. The paper’s claim is that the microphone’s placement also tells you where a trained probe will work best.</p>
+
+  <h2 id="setup"><span class="num">03</span>Setup</h2>
+  <div class="table-wrap"><table>
+    <thead><tr><th>Data</th><th>Source</th><th class="num">Count</th><th>Who wrote it / how labelled</th></tr></thead>
+    <tbody>
+      <tr><td>Grid states</td><td>made here, the paper’s format (<a href="../grid.py">grid.py</a>)</td><td class="num">720 (576 train, 144 held out)</td><td>Random grids: sizes 5, 7, 9; wall density 0.4 × complexity for complexity 0.0–1.0; agent and goal connected and at least 2 steps apart. The paper used sizes 5–15 and the environment of <a href="https://arxiv.org/abs/2602.08964">arXiv 2602.08964</a>, whose generator is not public.</td></tr>
+      <tr><td>Reasoning chains</td><td>Qwen3-4B, generated here</td><td class="num">693 finished (554 train, 139 held out)</td><td>One sample per state, temperature 0.6, top-p 0.95, top-k 20, repetition penalty 1.0, up to 6,144 tokens. 27 chains hit the cap and were dropped (16 of them 9×9). Median 2,527 thinking tokens. 665 of 693 final answers were a shortest-path move.</td></tr>
+      <tr><td>Local-belief labels</td><td>Qwen3-4B, forced</td><td class="num">266,767</td><td>Cut the thinking after a token, append <code>&lt;/think&gt;</code> and <code>{"action": "</code>, take the most likely of UP / DOWN / LEFT / RIGHT (the paper’s label).</td></tr>
+      <tr><td>Goal side</td><td>the grid</td><td>per chain</td><td>LEFT if the goal’s column is left of the agent’s, RIGHT if right, dropped if equal (14 of 139 held-out chains).</td></tr>
+      <tr><td>Signal vocabularies</td><td>the authors’ GPT-OSS lists (Apache 2.0)</td><td class="num">260 direction, 456 grid tokens</td><td>Every string in the paper’s lists that is one Qwen3 token. Direction includes “ up”, “LEFT”, “↑”, “derecha” and some noise (“°”, “●”), as the paper warns; grid includes “ wall”, “ goal”, “ row”. No overlap. A 24-token anchor list (up/down/left/right in three casings) as a check.</td></tr>
+    </tbody>
+  </table></div>
+  <div class="table-wrap"><table>
+    <tbody>
+      <tr><th>Lenses</th><td><strong>P</strong>, the primary lens: a Jacobian lens fitted here with the reference <a href="https://github.com/anthropics/jacobian-lens"><code>jlens</code></a> package on 54 training chains (3 per grid size × complexity cell), the shared 352-token instruction excluded from the average and a 384-token window after it (the grid and the start of the thinking), as the paper fits its own lenses; fitted in two halves, which agree at cosine 0.97–1.00 at every layer. <strong>W</strong>: the released Jacobian lens for Qwen3-4B, fitted on 479 WikiText records (<a href="https://huggingface.co/neuronpedia/jacobian-lens">neuronpedia/jacobian-lens</a>). <strong>Logit lens</strong>: no J.</td></tr>
+      <tr><th>Loudness and selection</th><td>Loudness of each vocabulary at every layer and every thinking token, under all three lenses. <strong>l*</strong> = the layer with the highest mean P direction loudness (mean over chains of the mean over tokens). At l*, each chain keeps its 30 loudest tokens under P, under the logit lens and under W, and 30 random tokens. Held-out chains also keep a uniform half of their tokens: the 203,279-token <em>decile set</em>.</td></tr>
+      <tr><th>Probes</th><td>The paper’s recipe: inputs standardised, linear (multinomial logistic) or MLP (one layer of 1,024 ReLU units), AdamW at learning rate 3e-4 and weight decay 1e-3, 50 epochs, class-balanced loss, last epoch kept, 3 seeds. Balanced accuracy throughout: the mean of the per-class hit rates, so always answering UP scores 0.25.</td></tr>
+    </tbody>
+  </table></div>
+  <p><strong>Words used here.</strong> A <em>chain</em> is one reasoning trace; a <em>position</em> is one token in it. <em>Loud positions</em> are a chain’s 30 loudest under a given lens. The <em>deciles</em> are ten equal-sized bins of the decile set, from quietest to loudest. A probe is named by where its <em>training</em> positions came from (P, logit, W or random); random-trained probes matter most, because their training data owes nothing to loudness.</p>
+
+  <h2 id="process" data-short="How the study was run"><span class="num">04</span>How the study was run</h2>
+  <ol>
+    <li><strong>Plan:</strong> claims, tests, predictions and the $25 cap committed before any paid run (<a href="../PREREGISTRATION.md">PREREGISTRATION.md</a>).</li>
+    <li><strong>Smoke:</strong> 36 chains end to end with a two-text lens; not scored. It set the two settings left open: the token cap stayed at 6,144 (no smoke chain reached it), and the lens got 54 texts (60 H100-minutes at 65 seconds each).</li>
+    <li><strong>Generation:</strong> 720 chains on vLLM, 8.5 minutes.</li>
+    <li><strong>Lens fit:</strong> 54 chains, two halves of 27, 56 minutes.</li>
+    <li><strong>Loudness:</strong> 3 lenses × 36 layers × 1.94 million thinking tokens, 16 minutes; then l* and the selections.</li>
+    <li><strong>Labels:</strong> 266,767 forced answers with vLLM prefix caching, 8 minutes.</li>
+    <li><strong>Probes:</strong> 4 training sets × 2 architectures × 3 seeds, for the next move and the goal side, at l*; then every layer on the P and random positions; 7 minutes.</li>
+    <li><strong>Analysis:</strong> deciles with 300 bootstrap resamples of held-out chains, on the laptop (<a href="../analyze.py">analyze.py</a>).</li>
+  </ol>
+  <div class="table-wrap"><table>
+    <thead><tr><th>Fixed before any run</th><th>Changed after reading results</th></tr></thead>
+    <tbody>
+      <tr><td>Model, environment, sampling, lenses and how P is fitted, vocabularies, the l* rule, N = 30, labels, probe recipe, the eight tests and their bars, ten predictions</td><td>Nothing in the pipeline. Added, and marked post hoc: the flat-lens line in Figure 3, the lens-free baseline (tokens near a written direction word), the share of each lens’s picks next to a direction word, and the list of loudest non-direction tokens.</td></tr>
+      <tr><td>Budget: point estimate $13.6, cap $25 in code</td><td>Spent $9.14 (Modal billing report: H100 $7.71, memory $1.30, CPU $0.13, egress $0.01)</td></tr>
+    </tbody>
+  </table></div>
+  <p>Conditions: vLLM 0.11.0 for generation and labels; Transformers 5.22 and <code>jlens</code> at commit <code>581d398</code> for the lens, loudness and activations; one H100 per stage on Modal, bf16.</p>
+
+  <h2 id="results"><span class="num">05</span>Results</h2>
+  <h3 id="deciles" data-short="Accuracy rises with loudness">5.1 Probe accuracy rises with J-Lens loudness</h3>
+  <figure class="plot">
+    <img src="figures/deciles.png" alt="Four line charts of balanced accuracy against loudness decile from 1 to 10. Top left, ranked by J-Lens loudness: all six probe lines are flat or rise slowly, then jump at decile 10; the random-trained probes (grey) sit highest, around 0.38 to 0.46. Top right, ranked by logit-lens loudness: similar, with steeper rises. Bottom left, J-Lens with direction words removed: nearly flat lines. Bottom right, logit lens with direction words removed: the grey random-trained lines still rise from about 0.36 to 0.45.">
+    <figcaption><strong>Figure 1.</strong> Balanced accuracy of direction probes on the 203,279-token decile set (139 held-out chains), by decile of loudness at layer 13: J-Lens (left) or logit lens (right), all tokens (top) or with every direction-word token and its two neighbours on each side removed (bottom, 81.5% of tokens left). Line colour: where the probe’s training tokens came from (ember J-Lens picks, blue logit-lens picks, grey random); solid linear, dashed MLP. Bands: 95% bootstrap intervals over chains. Chance 0.25 (dotted).</figcaption>
+  </figure>
+  <p>Ranked by J-Lens loudness, every probe is more accurate on the loudest tenth of tokens than on the quietest (Figure 1, top left). For the probes trained on random positions, the rise is +0.058 [0.033, 0.082] (linear) and +0.109 [0.084, 0.131] (MLP), with Spearman correlations between decile and accuracy of 0.87 and 0.95; for probes trained on J-Lens picks, +0.146 and +0.176. Seven of the eight probes pass the pre-registered bar (ρ ≥ 0.7 and an interval above zero); the logit-trained MLP rises too, but unevenly (ρ = 0.62). Claim 1 reproduces.</p>
+  <p>Two caveats are visible in the figure. Most of the rise sits in the loudest decile rather than spreading steadily across all ten, which is how the paper describes its logit lens, not its J-Lens. And the absolute numbers are low: a probe trained on random positions reads Qwen3-4B’s next move at 0.41 on average, against 0.66–0.72 for the paper’s GPT-OSS-20B and 0.35–0.40 for its Qwen3.6-35B-A3B.</p>
+
+  <h3 id="sweep" data-short="Loud beats random at every layer">5.2 Loud positions beat random positions at every layer</h3>
+  <figure class="plot">
+    <img src="figures/sweep.png" alt="Two line charts of balanced accuracy against the layer a probe reads, 0 to 35. Left, next action: the ember lines for loud positions start near 0.46 to 0.48 at layer 0 and climb to about 0.68 to 0.69 at layer 35; the grey lines for random positions start near 0.40 and end near 0.51. The ember lines are above the grey at every layer. A dashed line marks layer 13 and a dotted line layer 18. Right, goal side: the same pattern between 0.60 and 0.83.">
+    <figcaption><strong>Figure 2.</strong> Probes trained and tested at every layer on each chain’s 30 loudest tokens under the J-Lens, ranked once at layer 13 (ember), or 30 random tokens (grey): 16,620 training and 4,170 held-out tokens per line. Left: next move (chance 0.25); right: goal side (chance 0.5). Solid linear, dashed MLP; bands ±1 s.d. over 3 seeds (at most 0.008 on the left). Dashed: the loudest layer, 13; dotted: the middle layer, 18.</figcaption>
+  </figure>
+  <p>At all 36 layers, a probe on the loud positions beats a probe on random ones (Figure 2): by +0.05 to +0.17 for linear probes and +0.06 to +0.20 for MLPs on the next move, and +0.04 to +0.15 on the goal side. The smallest gap is at layer 0, where the probe reads little more than the token itself. Claim 2 reproduces, with gaps close to the paper’s (+0.12 to +0.16 on GPT-OSS-20B) even though the positions were ranked at a single layer.</p>
+
+  <h3 id="layer" data-short="The loudest layer is not the best">5.3 The loudest layer is not on the best plateau</h3>
+  <figure class="plot">
+    <img src="figures/profile.png" alt="Two line charts of mean loudness against layer. Left, direction words: the ember J-Lens line (fitted on grid chains) hovers between minus 5 and minus 6.4 from layer 0 to 17, peaks at layer 13, then falls to about minus 13 by layer 28, rises to minus 8 at 33 and drops to minus 23 at 35. The light ember WikiText J-Lens line is lower, peaking around layer 17 to 18. The blue logit-lens line sits near minus 6 to minus 6.4 from layer 4 to 21, peaking at 18, then falls. A dotted line at minus 6.37 marks a flat lens. Right, grid words: similar shapes.">
+    <figcaption><strong>Figure 3.</strong> Mean loudness per layer over 693 chains (mean over chains of the mean over tokens), for the direction words (left) and the grid words (right), under the J-Lens fitted on grid chains (ember), the released WikiText J-Lens (light ember) and the logit lens (blue). Dashed: layer 13, the J-Lens’s loudest for direction. Dotted (added after reading the results): what a lens with no opinion would score, log(|V| / 151,936).</figcaption>
+  </figure>
+  <p>The J-Lens is loudest for direction at layer 13 of 36 (Figure 3), inside the 12–27 band predicted in advance. But on the layer sweep, layer 13 scores 0.582 (linear) and 0.612 (MLP), while accuracy keeps climbing to 0.679 at layer 35 and 0.691 at layer 34: gaps of 0.097 and 0.080, more than ten times the seed spread. Even the plain “take the middle layer” heuristic beats it: layer 18 scores 0.623 and 0.658. Claim 3 fails its bar (within 0.02 of the best). The same holds on the goal side (layer 13: 0.760 / 0.769; best: 0.820 / 0.830).</p>
+  <p>The peak is also fragile. From layer 2 to layer 17 the J-Lens direction profile stays between −5.0 and −6.4, and dropping a random fifth of the direction words moved the argmax to layer 15 once and to layer 5 once, in five draws (the profiles still correlate at r ≥ 0.997). Much of that band sits barely above −6.37, the score of a lens that spreads its probability evenly: in early layers the J-Lens is diffuse, and a diffuse lens looks “moderately loud” for any word list of this size. Mean loudness mixes how much a lens prefers the signal with how sure the lens is at all. The logit lens and the WikiText lens both peak at layer 18, closer to the plateau.</p>
+
+  <h3 id="control" data-short="Control and environment label">5.4 The grid-word control stays flat, and an environment label behaves like the model’s own</h3>
+  <figure class="plot">
+    <img src="figures/control.png" alt="Two line charts of balanced accuracy against loudness decile. Left, direction probes ranked by grid-word loudness: nearly flat lines between 0.27 and 0.40. Right, goal-side probes ranked by direction loudness: lines rise from about 0.50 to 0.56 at decile 1 to 0.67 to 0.68 at decile 10.">
+    <figcaption><strong>Figure 4.</strong> Left: the direction probes of Figure 1, binned by the J-Lens loudness of grid words instead (the control). Right: goal-side probes (chance 0.5; the 14 held-out chains where agent and goal share a column are dropped), binned by J-Lens direction loudness. Same tokens, bands and line styles as Figure 1.</figcaption>
+  </figure>
+  <p>If loudness only marked “busy” tokens in general, grid-word loudness would predict direction probes as well. It does not (Figure 4, left): across the grid-loudness deciles the random-trained probes move +0.009 [−0.005, 0.026] and +0.036 [0.020, 0.053], a third or less of their rise under direction loudness, and direction and grid loudness are uncorrelated token by token (Spearman 0.04, the paper’s 0.04). Test 4 passes.</p>
+  <p>The local belief is the model’s own forced answer, so a loud token might simply be one where the model is about to say the move. The goal side is read from the grid instead, and it behaves the same (Figure 4, right): +0.105 [0.077, 0.138] and +0.111 [0.081, 0.143] from the quietest to the loudest decile. Test 5 passes. The goal side is not clean, though: it also moves +0.043 and +0.053 with grid loudness, and it correlates with LEFT/RIGHT answers, as the paper notes.</p>
+
+  <h3 id="logit" data-short="The logit lens does better">5.5 The logit lens picks better positions than the Jacobian lens</h3>
+  <div class="table-wrap"><table>
+    <thead><tr><th>Trained on ↓ · tested on →</th><th class="num">J-Lens picks</th><th class="num">Logit-lens picks</th><th class="num">WikiText J-Lens picks</th><th class="num">Random</th></tr></thead>
+    <tbody>
+      <tr><td>J-Lens picks, linear</td><td class="num"><u>0.583</u></td><td class="num">0.492</td><td class="num">0.416</td><td class="num">0.326</td></tr>
+      <tr><td>J-Lens picks, MLP</td><td class="num"><u>0.618</u></td><td class="num">0.562</td><td class="num">0.477</td><td class="num">0.327</td></tr>
+      <tr><td>Logit-lens picks, linear</td><td class="num">0.411</td><td class="num"><u>0.776</u></td><td class="num">0.637</td><td class="num">0.292</td></tr>
+      <tr><td>Logit-lens picks, MLP</td><td class="num">0.423</td><td class="num"><u>0.792</u></td><td class="num">0.638</td><td class="num">0.300</td></tr>
+      <tr><td>WikiText J-Lens picks, linear</td><td class="num">0.373</td><td class="num">0.704</td><td class="num"><u>0.681</u></td><td class="num">0.344</td></tr>
+      <tr><td>WikiText J-Lens picks, MLP</td><td class="num">0.387</td><td class="num">0.719</td><td class="num"><u>0.680</u></td><td class="num">0.344</td></tr>
+      <tr class="hl"><td>Random, linear</td><td class="num">0.433</td><td class="num">0.568</td><td class="num">0.491</td><td class="num"><u>0.422</u></td></tr>
+      <tr><td>Random, MLP</td><td class="num">0.451</td><td class="num">0.617</td><td class="num">0.522</td><td class="num"><u>0.424</u></td></tr>
+      <tr><td>The paper, GPT-OSS-20B, random, linear</td><td class="num">0.751</td><td class="num">0.698</td><td class="num">–</td><td class="num">0.655</td></tr>
+    </tbody>
+  </table></div>
+  <p>Table 1. Balanced accuracy at layer 13, mean of 3 seeds (largest s.d. 0.015), on 4,170 held-out tokens per column (30 per chain). Underlined: tested where trained. The highlighted row matters most: those probes never saw loudness during training.</p>
+  <p>The paper found every probe most accurate on J-Lens picks. Here it is the other way round (Table 1): the random-trained probes score 0.568 and 0.617 on the logit lens’s picks against 0.433 and 0.451 on the J-Lens’s, and only the two probes trained on J-Lens picks prefer them. Test 7 fails, 2 of 8. Ranked by logit-lens loudness, all 8 probes pass test 1 and the random-trained probes rise more steeply (+0.100 and +0.158 against +0.058 and +0.109; Figure 1, top right).</p>
+  <p><strong>Is the logit lens just finding the direction words?</strong> Mostly, at the very top: 98.9% of its 30 picks per chain sit within two tokens of a written direction word, against 61.8% for the J-Lens and 18.1% for random picks (counted after reading the results). So the paper’s exclusion test, fixed in advance, is the fair comparison: delete every direction-word token and its two neighbours on each side and bin again (Figure 1, bottom). With the logit lens, the random-trained probes still rise by +0.065 [0.042, 0.086] and +0.098 [0.079, 0.119]. With the J-Lens, by +0.018 [−0.003, 0.038] and +0.040 [0.022, 0.060]; test 6 fails on the linear probe. On GPT-OSS-20B the paper saw the opposite: the J-Lens trend survived and the logit lens’s vanished.</p>
+  <div class="table-wrap"><table>
+    <thead><tr><th>Held-out tokens, random-trained probes (added after reading results)</th><th class="num">Tokens</th><th class="num">Linear</th><th class="num">MLP</th></tr></thead>
+    <tbody>
+      <tr><td>All tokens in the decile set</td><td class="num">203,279</td><td class="num">0.411</td><td class="num">0.415</td></tr>
+      <tr><td>Not near a direction word</td><td class="num">165,717</td><td class="num">0.400</td><td class="num">0.395</td></tr>
+      <tr class="hl"><td>Within 2 tokens of a written direction word (no lens)</td><td class="num">37,562</td><td class="num">0.440</td><td class="num">0.483</td></tr>
+      <tr><td>J-Lens loudest tenth</td><td class="num">20,342</td><td class="num">0.436</td><td class="num">0.458</td></tr>
+      <tr><td>WikiText J-Lens loudest tenth</td><td class="num">20,410</td><td class="num">0.438</td><td class="num">0.459</td></tr>
+      <tr><td>Logit-lens loudest tenth</td><td class="num">20,442</td><td class="num">0.469</td><td class="num">0.509</td></tr>
+    </tbody>
+  </table></div>
+  <p>Table 2. A baseline with no lens at all: probes are as accurate next to a written direction word as on the J-Lens’s loudest tenth.</p>
+  <p>The J-Lens is not hearing nothing. With direction words removed, its loudest tokens are related words the vocabulary missed: “ directions” (155 times), “ leads” (129), “ direction” (468), “ moving” (36), “ columns” (556) and “ steps” (1,166), much as the paper found coordinates and arrows. It hears the topic of movement. On this model, that topic is not where the decision is easiest to read.</p>
+
+  <h3 id="corpus" data-short="The fitting text matters">5.6 The text a Jacobian lens is fitted on matters</h3>
+  <p>The released WikiText lens and the grid-fitted lens are different translations of the same model’s middle layers: their J<sub>l</sub> matrices have cosine 0.27–0.36 in layers 0–16, rising to 0.98 at layer 34 (the two halves of the grid fit agree at 0.97–1.00). The WikiText lens is quieter on direction words at every layer (Figure 3) and peaks at layer 18, not 13. Its loudness tracks probe accuracy less well: it fails test 1 (3 of 8 probes) and test 6. Its 30 picks per chain land in between the other two lenses for the random-trained probes (0.491 / 0.522, Table 1), and 85.8% of them sit next to a written direction word. The paper argues that once lenses are released nobody needs to fit their own; on this evidence, a lens fitted on general text is a different instrument from one fitted on the task, and neither beat the logit lens here.</p>
+
+  <h3 id="classifier" data-short="The lens alone cannot read the move">5.7 The lens alone cannot read the move</h3>
+  <p>Used directly as a classifier (the action token it rates highest at layer 13), the J-Lens scores 0.248, the WikiText lens 0.256 and the logit lens 0.256, all at chance. Test 8 passes, as in the paper (0.266 on GPT-OSS-20B): a lens can say where a signal is being processed without saying what it is.</p>
+
+  <h2 id="viewer" data-short="Read a chain"><span class="num">06</span>Read a chain: loudness token by token</h2>
+  <p>One held-out chain, the one on the cover: Qwen3-4B thinking about an open 7×7 grid. Each token is shaded by how loud the direction words are at that token. Switch lenses and layers to see what each one hears; hover or tap a token for its loudness and, where it was labelled, the move the model would make if stopped there.</p>
+  <div id="cv" aria-label="Interactive viewer: one reasoning chain with each token shaded by direction-word loudness, with lens and layer controls">
+    <div class="cv-controls">
+      <span>Lens:</span>
+      <button type="button" data-lens="P" aria-pressed="true">J-Lens (grid)</button>
+      <button type="button" data-lens="W" aria-pressed="false">J-Lens (WikiText)</button>
+      <button type="button" data-lens="logit" aria-pressed="false">logit lens</button>
+      <label>Layer <input type="range" id="cv-layer" min="0" max="0" value="0" step="1"> <span id="cv-layer-n"></span></label>
+      <span>quiet <span class="cv-legend" aria-hidden="true"></span> loud</span>
+    </div>
+    <div class="cv-grid" id="cv-grid"></div>
+    <div class="cv-info" id="cv-info" aria-live="polite">Hover or tap a token.</div>
+    <div class="cv-text" id="cv-text"><noscript>The viewer needs JavaScript. The chain and its loudness values are in <a href="chain.json">chain.json</a>.</noscript></div>
+  </div>
+  <p>What to look for: at layer 13 the grid-fitted J-Lens is loudest on words about moving (“ moving”, “ columns”, “ steps”, “ directions”, “ →”) as well as on the direction words themselves, while the logit lens is loudest almost only on the direction words (“ up”, “ left”). Data: <a href="chain.json">chain.json</a>, built by <a href="../make_figures.py">make_figures.py</a>.</p>
+
+  <h2 id="comparison" data-short="Compared with the paper"><span class="num">07</span>Compared with the paper</h2>
+  <div class="table-wrap"><table>
+    <thead><tr><th></th><th>The paper</th><th>This note</th></tr></thead>
+    <tbody>
+      <tr><td>Models</td><td>GPT-OSS-20B, Qwen3.6-35B-A3B</td><td>Qwen3-4B</td></tr>
+      <tr><td>Lens fitted on the task’s own chains</td><td>✓</td><td>✓ (54 chains, split-half check)</td></tr>
+      <tr><td>Released general-text lens compared</td><td>✗</td><td>✓</td></tr>
+      <tr><td>Logit lens compared</td><td>✓</td><td>✓</td></tr>
+      <tr><td>Lens-free baseline (tokens next to direction words)</td><td>✗</td><td>✓ (post hoc)</td></tr>
+      <tr><td>Grid-signal control, environment label</td><td>✓</td><td>✓ (control as loudness only)</td></tr>
+      <tr><td>Grid-cell probes</td><td>✓ (inconclusive)</td><td>✗</td></tr>
+      <tr><td>Sentence-level and end-of-sentence selection</td><td>✓</td><td>✗</td></tr>
+      <tr><td>Tests and predictions fixed before running</td><td>✗</td><td>✓</td></tr>
+    </tbody>
+  </table></div>
+  <p>The Jacobian lens comes from <a href="https://arxiv.org/abs/2607.15495">arXiv 2607.15495</a> and its <a href="https://github.com/anthropics/jacobian-lens">reference package</a>. Earlier notes in this series asked whether a reading tool sees the request or the act (<a href="../../nla-sandbagging/report/">natural language autoencoders</a>, <a href="../../seq2feature-repl/report/">seq2feature</a>); the <a href="../../layer-explorer/report/">layer explorer</a> shows the logit lens at work on a small model.</p>
+
+  <h2 id="implications" data-short="Implications"><span class="num">08</span>Implications for AI safety</h2>
+  <p>Monitors that read a model’s activations need to know where to read, and loudness is an appealing way to choose without labels. On this model it did find tokens where a probe reads better than at random, which is useful for deciding where to apply a probe and how far to trust each per-token reading. But it picked the wrong layer, and the logit lens, which costs nothing to fit, did better at picking tokens. A monitor built on the paper’s recipe alone would have read layer 13, ten points below what a sweep finds.</p>
+  <p><strong>Use lens loudness to rank tokens, not to pick a layer, and always run the logit lens and a word-list baseline beside it: on Qwen3-4B the expensive lens did not earn its cost.</strong></p>
+
+  <h2 id="predictions"><span class="num">09</span>Predictions</h2>
+  <div class="table-wrap"><table>
+    <thead><tr><th>#</th><th>Prediction (written before any run)</th><th class="num">P(true)</th><th>Result</th><th>Hit?</th></tr></thead>
+    <tbody>
+      <tr><td>P1</td><td>Accuracy rises with J-Lens loudness (test 1)</td><td class="num">0.70</td><td>7 of 8 probes, both random-trained</td><td>✓</td></tr>
+      <tr><td>P2</td><td>Loud beats random at all 36 layers (test 2)</td><td class="num">0.55</td><td>36 of 36, both architectures</td><td>✓</td></tr>
+      <tr><td>P3</td><td>Loudest layer within 0.02 of the best (test 3)</td><td class="num">0.60</td><td>0.097 and 0.080 below</td><td>✗</td></tr>
+      <tr><td>P4</td><td>Grid loudness control (test 4)</td><td class="num">0.65</td><td>+0.009 / +0.036 against +0.058 / +0.109; ρ 0.04</td><td>✓</td></tr>
+      <tr><td>P5</td><td>Goal side rises with loudness (test 5)</td><td class="num">0.65</td><td>+0.105 / +0.111</td><td>✓</td></tr>
+      <tr><td>P6</td><td>Survives deleting direction words (test 6)</td><td class="num">0.50</td><td>linear +0.018 [−0.003, 0.038]</td><td>✗</td></tr>
+      <tr><td>P7</td><td>J-Lens picks beat logit-lens picks, every probe (test 7)</td><td class="num">0.40</td><td>2 of 8</td><td>✗</td></tr>
+      <tr><td>P8</td><td>The lens as a classifier stays below 0.40 (test 8)</td><td class="num">0.70</td><td>0.248</td><td>✓</td></tr>
+      <tr><td>P9</td><td>Loudest layer between 12 and 27</td><td class="num">0.75</td><td>13</td><td>✓</td></tr>
+      <tr><td>P10</td><td>WikiText lens’s loudest layer within 3 of the grid lens’s</td><td class="num">0.60</td><td>18 against 13</td><td>✗</td></tr>
+    </tbody>
+  </table></div>
+  <p>Six of ten hit; Brier score 0.182 (always saying 50% earns 0.25). The J-Lens-versus-logit-lens question was pre-registered with three possible answers; by its rule the answer is “the logit lens does as well” (test 7 fails, and the logit lens passes tests 1 and 6).</p>
+  <p><strong>Post-mortem.</strong> What surprised me: how flat the loudness profile is across the first half of the network, and how cleanly the logit lens beat the J-Lens even after the direction words were deleted. P7 was set low for a reason (an earlier, unpublished reproduction here found the logit lens level with the J-Lens on dense Qwen3-4B models), but I did not expect a reversal. What I would change: fit the lens on a window that covers the middle and end of the chains, not only the opening, and score loudness relative to the lens’s own spread rather than as raw mass.</p>
+
+  <h2 id="learned" data-short="What I learned"><span class="num">10</span>What I learned</h2>
+  <ul>
+    <li><strong>A lens is a translation, and the dictionary matters.</strong> The Jacobian lens is one matrix per layer that converts mid-network activations into last-layer “units” before reading them as words. Fitted on WikiText or on grid reasoning, the same model gave matrices with cosine around 0.3 in early layers: two different dictionaries. The text you fit on decides what the lens can hear.</li>
+    <li><strong>A log-probability mass has a floor you must draw.</strong> A lens that knows nothing spreads its probability evenly, and 260 words then hold log(260 / 151,936) = −6.37 of it. Several “loud” layers here sat just above that line. Before comparing loudness across layers, plot the flat-lens line; otherwise uncertainty looks like signal.</li>
+    <li><strong>Always put the cheap baseline in the same table.</strong> The paper compared the J-Lens against the logit lens and random positions. Adding “tokens next to a direction word” (one line of code, no lens) showed that on this model the expensive lens added nothing beyond the words themselves at the top of its ranking.</li>
+  </ul>
+
+  <h2 id="limits" data-short="What this does not show"><span class="num">11</span>What this does not show</h2>
+  <ul>
+    <li><strong>One small model.</strong> Qwen3-4B, not the paper’s 20B and 35B models; a larger model may favour the J-Lens as the paper found. Its probes are also weak in absolute terms (0.41 at random positions).</li>
+    <li><strong>Our grid generator, not the paper’s environment</strong>, with smaller grids (5–9, not 5–15) and single states instead of trajectories.</li>
+    <li><strong>One fitting window.</strong> The lens was fitted on the grid and the first 384 thinking tokens, while loudness was read across chains of up to 6,000 tokens; a window later in the chains (the paper’s choice for Qwen3.6) might change the layer profile.</li>
+    <li><strong>A borrowed vocabulary.</strong> The direction words are the authors’ GPT-OSS list seen through Qwen3’s tokenizer (260 of 446 strings survive), noise included; it misses “direction” and “moving”.</li>
+    <li><strong>The grid-cell probes and the sentence-level comparison were not run</strong>; the grid signal is used only as a loudness control.</li>
+    <li><strong>One sample per state and 139 held-out chains</strong>; intervals are over chains, which share the model and the generator.</li>
+  </ul>
+
+  <h2 id="reproduce"><span class="num">12</span>Reproduce it</h2>
+  <pre><code>experiments/repl-jlens/reproduce.sh --dry-run    # print every command
+experiments/repl-jlens/reproduce.sh              # everything: about 2 H100-hours on Modal, ~$9
+experiments/repl-jlens/reproduce.sh --analysis   # tests, tables and figures from the shipped results</code></pre>
+  <p>Needs Modal and a Hugging Face token. The launcher refuses any run whose worst case would pass the $25 cap, and logs every GPU call in <a href="../results/spend_ledger.jsonl">spend_ledger.jsonl</a>. The loudness function on its own: <a href="../loudness.py">loudness.py</a> (run it to check the worked example above).</p>
+
+  <h2 id="next" data-short="What's next"><span class="num">13</span>What’s next</h2>
+  <ul>
+    <li>Normalise loudness by the lens’s spread (for example, mass on V relative to a random word list of the same size) and redo the layer choice.</li>
+    <li>Fit the lens on windows later in the chains, where most of the reading happens.</li>
+    <li>Repeat on a larger thinking model (Qwen3-14B or 32B, which have released WikiText lenses) to see whether the J-Lens advantage appears with scale.</li>
+    <li>Use the same function on a safety signal, such as words about cheating in a coding agent’s reasoning, where the word list is less obvious.</li>
+  </ul>
+
+  <h2 id="questions" data-short="Questions"><span class="num">14</span>Questions and answers</h2>
+  <h3 id="q1">What is J-Lens loudness?</h3>
+  <p>The log of the probability the Jacobian lens puts on a small set of words that describe a signal, at one layer and token. For direction, the words are “up”, “left” and their variants; high loudness means the model is close to saying a direction word there.</p>
+  <h3 id="q2">Does loudness tell you where to put a probe?</h3>
+  <p>For tokens, partly: on Qwen3-4B, probes reading its next move are more accurate on loud tokens, at every layer. For layers, no: the loudest layer (13) was 0.08–0.10 below the best layer for probing (34–35), and below the middle layer.</p>
+  <h3 id="q3">Is the Jacobian lens better than the logit lens for this?</h3>
+  <p>Not on Qwen3-4B. Logit-lens loudness picked tokens where probes scored 0.57–0.62 against 0.43–0.45 for J-Lens picks, and its link to probe accuracy survived deleting the direction words, while the J-Lens’s mostly did not. The paper found the reverse on GPT-OSS-20B.</p>
+  <h3 id="q4">Can I use a released Jacobian lens instead of fitting one?</h3>
+  <p>With care. The released WikiText lens for Qwen3-4B differed from one fitted on the task (cosine 0.27–0.36 in early layers), peaked at another layer and tracked probe accuracy less well. Fitting one here took 56 minutes on an H100 for 54 chains.</p>
+
+  <h2 id="appendix" data-short="Appendix: data"><span class="num">A</span>Appendix: data</h2>
+  <ul>
+    <li><a href="../results/summary.json">summary.json</a>: every test, decile curve (accuracy, intervals, top-minus-bottom difference, Spearman, token and chain counts) for each probe × ranking × exclusion, the sweep gaps and plateau, the classifiers, token correlations, predictions and the post hoc checks. Printed form: <a href="../results/analyze_output.txt">analyze_output.txt</a>.</li>
+    <li><a href="../results/probes.json">probes.json</a> (Table 1 with every seed), <a href="../results/sweep.json">sweep.json</a> (per-layer mean and s.d.), <a href="../results/profiles.json">profiles.json</a> (mean loudness per layer for every lens and vocabulary, and the 20% drops), <a href="../results/fit_meta.json">fit_meta.json</a> (lens settings, split-half and grid-vs-WikiText cosines per layer).</li>
+    <li><a href="../results/eval_tokens.npz">eval_tokens.npz</a>: one row per labelled token in the 139 held-out chains (210,427): chain, position, token id, near-direction-word flag, decile-set flag, selection flags, labels, loudness under each lens and vocabulary at layer 13, the lenses’ action log-probabilities, and every probe’s prediction.</li>
+    <li><a href="../results/gens/chains.jsonl">chains.jsonl</a>: all 720 reasoning chains (prompt and generated token ids, text, finish reason, final answer). <a href="../data/states.json">states.json</a>: the grids. <a href="../data/vocab_qwen3.json">vocab_qwen3.json</a>: the vocabularies as Qwen3 token ids.</li>
+    <li><a href="../results/modal_billing.json">modal_billing.json</a>, <a href="../results/spend_ledger.jsonl">spend_ledger.jsonl</a>, <a href="../results/modal_calls.jsonl">modal_calls.jsonl</a>: the bill and every GPU call.</li>
+  </ul>
+  <h3 id="cite">How to cite</h3>
+  <pre><code>@misc{lie2026jlens,
+  author = {Albert Lie},
+  title  = {Loud tokens are easier to probe, but on Qwen3-4B the logit lens finds them better than the Jacobian lens},
+  year   = {2026},
+  month  = dec,
+  url    = {https://albertlieyingadrian.github.io/steerlab/experiments/repl-jlens/report/}
+}</code></pre>
+  <footer class="note">Credits: the question, prompt, probe recipe and signal vocabularies come from “Model Internals Speak Volumes: J-Lens Loudness Predicts Decodability” (<a href="https://arxiv.org/abs/2611.38349">arXiv 2611.38349</a>; code Apache 2.0); the Jacobian lens from <a href="https://arxiv.org/abs/2607.15495">arXiv 2607.15495</a> and the <code>jlens</code> package (Apache 2.0); the released Qwen3-4B lens from neuronpedia/jacobian-lens. Model: Qwen3-4B (Apache 2.0).</footer>
+</article>
+</div>
+<script src="../../shared/report.js?v=50"></script>
+<script>
+(function () {
+  var root = document.getElementById("cv");
+  if (!root || !window.fetch) return;
+  var text = document.getElementById("cv-text"), info = document.getElementById("cv-info");
+  var slider = document.getElementById("cv-layer"), layerN = document.getElementById("cv-layer-n");
+  var grid = document.getElementById("cv-grid");
+  var st = { lens: "P", li: 0 }, data = null, spans = [];
+  function shade(v) { var a = Math.max(0, Math.min(1, (v + 12) / 12)); return "rgba(201,86,28," + (0.85 * a * a).toFixed(3) + ")"; }
+  function draw() {
+    var layer = data.layers[st.li], vals = data.loud[st.lens][String(layer)];
+    layerN.textContent = layer + (layer === data.lstar ? " (loudest)" : "");
+    for (var i = 0; i < spans.length; i++) spans[i].style.background = shade(vals[i]);
+    root.querySelectorAll("button[data-lens]").forEach(function (b) { b.setAttribute("aria-pressed", b.dataset.lens === st.lens ? "true" : "false"); });
+  }
+  function show(i) {
+    var layer = data.layers[st.li], v = data.loud[st.lens][String(layer)][i];
+    var b = data.belief[String(i)];
+    info.textContent = "token " + i + " " + JSON.stringify(data.tokens[i]) + " · loudness " + v.toFixed(2) +
+      (b === undefined ? "" : " · stopped here, the model would answer " + data.actions[b]);
+  }
+  fetch("chain.json").then(function (r) { return r.json(); }).then(function (d) {
+    data = d;
+    grid.textContent = d.grid + "\nfinal answer: " + d.answer + " (shortest-path moves: " + d.optimal.join(", ") + ")";
+    var frag = document.createDocumentFragment();
+    d.tokens.forEach(function (t, i) {
+      var s = document.createElement("span");
+      s.textContent = t;
+      s.addEventListener("mouseenter", function () { show(i); });
+      s.addEventListener("click", function () { show(i); });
+      spans.push(s); frag.appendChild(s);
+    });
+    text.textContent = ""; text.appendChild(frag);
+    slider.max = d.layers.length - 1;
+    st.li = d.layers.indexOf(d.lstar); slider.value = st.li;
+    slider.addEventListener("input", function () { st.li = +slider.value; draw(); });
+    root.querySelectorAll("button[data-lens]").forEach(function (b) {
+      b.addEventListener("click", function () { st.lens = b.dataset.lens; draw(); });
+    });
+    draw();
+  }).catch(function () { info.textContent = "Could not load chain.json."; });
+})();
+</script>
+</body>
+</html>
