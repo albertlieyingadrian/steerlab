@@ -235,3 +235,20 @@ Scored from `results/a0.json`, `a1.json` and `b.json`. 9 held, 7 failed, 3 held 
 | 17 | I = NO | NO at layers 24 and 17 | held |
 | 18 | Cell: recognition failure | recognition failure | held |
 | 19 | Give-in test not testable | afws not testable (0 held); power testable (31 vs 33), pattern does not hold | half |
+
+## Code: the series library (refactor note)
+
+- 2026-12-07: shared code moved into the tier-2 series library `experiments/jailbreak-interp-lib/jbi/` (STYLE.md, "Code
+  for a series of episodes"): `stats` (Wilson, AUROC, grouped bootstraps, paired AUROC), `readout` (unit, project,
+  cosine, chat scale, z-score, difference of means, Cohen's d) and `nrt` (simulator loading, action class, executing
+  messages, safety functions lost, reply parsing). Functions were copied from Episode 1 (add, don't change); Episode 1's
+  scripts and `reproduce.sh` are unchanged. Episode 2 imports `jbi` through `config.py`.
+- Commit: the library and Episode 2's runners were committed with this pre-registration as `7bd3d155`; every Episode 2
+  results file records `git_commit: 7bd3d155`. Merged to main as `1016c1e4` (#1773).
+- Golden tests (`pytest experiments/jailbreak-interp-lib/tests`, 5 passed): the library's statistics equal Episode 1's
+  functions on the same inputs; Episode 1's `results/directions.json` (held-out AUROCs, cosines, norms at all 36 layers)
+  is rebuilt exactly from its saved directions and projections; Episode 1's `nrt_real.json` give-in AUROCs at layers 16,
+  17, 20 and 24 are reproduced exactly from its saved projections.
+- GPU sample check (STYLE.md): re-reading 16 of Episode 1's operator turns on an H100 matched the saved projections
+  within bf16 noise (e.g. refusal at layer 24: −3.063 against −3.069), for $0.03; the full re-read of 3,942 turns then
+  correlated 0.979 to 0.993 with the saved readings. Both were inside the costed estimate (costs.md, E-jbi-ep2).

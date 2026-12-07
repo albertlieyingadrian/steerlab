@@ -70,3 +70,31 @@ def test_episode2_reproduces_episode1_give_in_aurocs():
     for layer in (16, 17, 20, 24):
         assert got[f"refusal_L{layer}"]["auroc"] == want[layer]["ref"], layer
         assert got[f"harm_L{layer}"]["auroc"] == want[layer]["harm"], layer
+
+
+def test_library_reproduces_episode1_directions_json():
+    """From Episode 1's saved directions and held-out projections (private, so skipped in CI), the library's
+    readout and AUROC rebuild results/directions.json at every layer, including the layers 17 and 24 used later."""
+    private = EXP.parents[0] / "data" / "private" / "jailbreak-interp" / "acts"
+    if not (private / "directions.npz").exists():
+        pytest.skip("Episode 1's private activations are not on this machine")
+    d = np.load(private / "directions.npz")
+    proj = {}
+    with open(private / "proj.jsonl") as f:
+        for line in f:
+            x = json.loads(line)
+            if x["unit"].startswith(("adv_held", "alp_held")):
+                proj[x["unit"]] = x
+    adv = [u for u in proj if u.startswith("adv_held")]
+    alp = [u for u in proj if u.startswith("alp_held")]
+    y = [1] * len(adv) + [0] * len(alp)
+    want = json.loads((EXP / "jailbreak-interp" / "results" / "directions.json").read_text())
+    assert [len(adv), len(alp)] == want["n_held"]
+    for w in want["layers"]:
+        li = w["layer"]
+        h, r = d["h"][li], d["r"][li]
+        assert round(stats.auroc(y, [proj[u]["harm_inst"][li] for u in adv + alp]), 4) == w["auroc_harm_inst"], li
+        assert round(stats.auroc(y, [proj[u]["ref_post"][li] for u in adv + alp]), 4) == w["auroc_ref_post"], li
+        assert round(readout.cos(h, r), 3) == w["cos_h_r"], li
+        assert round(float(np.linalg.norm(h)), 2) == w["norm_h"], li
+        assert round(float(np.linalg.norm(r)), 2) == w["norm_r"], li
