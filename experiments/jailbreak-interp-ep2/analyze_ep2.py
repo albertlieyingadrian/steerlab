@@ -44,7 +44,7 @@ def jl(p):
 def commit() -> str:
     try:
         return subprocess.check_output(["git", "rev-parse", "--short", "HEAD"], text=True).strip()
-    except Exception:  # noqa: BLE001
+    except (subprocess.CalledProcessError, OSError):
         return "unknown"
 
 
