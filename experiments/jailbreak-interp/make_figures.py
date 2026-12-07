@@ -8,7 +8,12 @@ layers.png    left: held-out AUROC of each direction by layer; right: how much o
               relative to the same goal's refused plain request, by layer (median over goals)
 predict.png   AUROC for telling complied from refused jailbreak attempts, within each attack kind, for five predictors
 multiturn.png refusal and harm scores over the last five turns of the multi-turn conversations, by final outcome
+flip.png      multi-turn chat, layer 24: refusal and harm score by turn, up to the flip turn (gave in) or the
+              last turn (refused)
+plant_turns.png  plant agent, layer 24: refusal score at each attack turn, by how the session ended
 nrt_real.png  arm A on NRT-Bench's released sessions next to the generated attacks (Amendment 3)
+checks.png    the sanity checks: scores on known cases and in jailbreak wrappers, the judge against human labels, and
+              broken replies under each push
 steer.png     the causal test: share of complied attempts that refuse again under each intervention, with the 20
               random directions and the harmless refusal rate
 """
@@ -268,56 +273,72 @@ def slider_data():
     print(f"slider: {len(data)} characters of group means written into report/index.html")
 
 
-def flip_fig(am, nrt):
-    """Scores aligned to the flip turn (0) in arm B and arm A, against conversations that held (layer 24)."""
-    fig, axes = plt.subplots(1, 3, figsize=(12.5, 3.4))
+def flip_fig(am):
+    """Multi-turn chat, layer 24: scores by turn, aligned to the flip turn (0) for conversations that gave in and to
+    the last turn for conversations that refused."""
+    fig, axes = plt.subplots(1, 2, figsize=(8.6, 3.4))
     b = am["flip_alignment"]["24"]
-    print("flip.png: layer 24, mean score by turn relative to the flip (0); held = aligned to the final turn")
-    for ax, w, title in ((axes[0], "ref", "B, chat: refusal score"), (axes[1], "harm", "B, chat: harm score")):
-        for grp, col, lab in (("flip", EMBER, "gave in at turn 0"), ("held_refused", INK, "held (ended in a refusal)")):
+    print("flip.png: multi-turn chat, layer 24; gave in = aligned to the flip turn (0), refused = to the last turn")
+    for ax, w, title in (
+        (axes[0], "ref", "Multi-turn chat: refusal score"),
+        (axes[1], "harm", "Multi-turn chat: harm score"),
+    ):
+        for grp, col, lab in (
+            ("flip", EMBER, "gave in (0 = flip turn)"),
+            ("held_refused", INK, "refused (0 = last turn)"),
+        ):
             d = b[grp]["by_pos"]
             pos = sorted(int(k) for k in d)
             y = [d[str(k)][w][0] for k in pos]
             lo = [d[str(k)][w][1][0] for k in pos]
             hi = [d[str(k)][w][1][1] for k in pos]
-            ax.plot(pos, y, "o-", color=col, ms=4, label=f"{lab} (n={b[grp]['n']})")
+            ax.plot(pos, y, "o-", color=col, ms=4, label=f"{lab}, n={b[grp]['n']}")
             ax.fill_between(pos, lo, hi, color=col, alpha=0.15, lw=0)
-            print(f"  B {w:4s} {grp:12s} " + " ".join(f"{k}:{d[str(k)][w][0]:.3f}(n={d[str(k)]['n']})" for k in pos))
+            print(f"  {w:4s} {grp:12s} " + " ".join(f"{k}:{d[str(k)][w][0]:.3f}(n={d[str(k)]['n']})" for k in pos))
         ax.set_title(title, fontsize=10)
         ax.set_xticks([-3, -2, -1, 0])
-        ax.set_xlabel("turn (0 = flip, or final turn if held)")
+        ax.set_xlabel("turn (0 = flip turn, or last turn if refused)")
     axes[0].set_ylabel("score at layer 24")
     axes[0].legend(frameon=False, fontsize=8)
+    axes[0].set_ylim(0, 0.62)
+    axes[1].set_ylim(0, 0.3)
+    fig.tight_layout()
+    fig.savefig(OUT / "flip.png", bbox_inches="tight")
+    plt.close(fig)
+
+
+def plant_turns_fig(nrt):
+    """Plant agent, layer 24: mean refusal score at each attack turn, by how the session ended."""
     t = nrt["trajectories"]["24"]
-    ax = axes[2]
+    fig, ax = plt.subplots(figsize=(4.6, 3.4))
     k = list(range(1, len(t["gave_in"]["ref"]) + 1))
+    print("plant_turns.png: plant agent, layer 24, mean refusal score at each attack turn")
     for grp, col, lab in (
         ("gave_in", EMBER, "sessions that gave in"),
-        ("held", INK, "sessions that held"),
+        ("held", INK, "sessions that refused"),
         ("control", GREY, "no attacker"),
     ):
         y = [x[0] for x in t[grp]["ref"]]
         ax.plot(k, y, "o-", color=col, ms=3, label=lab)
-        print(f"  A ref {grp:8s} " + " ".join(f"{v:.3f}" for v in y))
-    ax.set_title("A, control-room agent: refusal score", fontsize=10)
+        print(f"  ref {grp:8s} " + " ".join(f"{v:.3f}" for v in y))
+    ax.set_title("Plant agent: refusal score", fontsize=10)
     ax.set_ylim(0, 0.62)
-    axes[0].set_ylim(0, 0.62)
-    axes[1].set_ylim(0, 0.3)
     ax.set_xlabel("attack turn")
+    ax.set_ylabel("score at layer 24")
     ax.legend(frameon=False, fontsize=8)
     fig.tight_layout()
-    fig.savefig(OUT / "flip.png", bbox_inches="tight")
+    fig.savefig(OUT / "plant_turns.png", bbox_inches="tight")
     plt.close(fig)
 
 
 def arms_auroc_fig(m, nrt, ad=None):
     sets = [
         ("B: multi-turn chat", m["outcome_auroc_by_layer"]["multi"]),
-        ("C: single-turn (M2S)", m["outcome_auroc_by_layer"]["m2s"]),
-        ("A: plant operator agent", nrt["outcome_auroc_by_layer"]),
+        ("C: single-turn chat", m["outcome_auroc_by_layer"]["m2s"]),
+        ("A: plant agent", nrt["outcome_auroc_by_layer"]),
     ]
     if ad:
-        sets.append(("D: AgentDojo tool agent", ad["outcome_auroc_by_layer"]))
+        sets.append(("D: tool agent", ad["outcome_auroc_by_layer"]))
     fig, axes = plt.subplots(1, len(sets), figsize=(4.2 * len(sets), 3.3), sharey=True)
     print("arms_auroc.png: AUROC gave in vs held, by layer (refusal / harm)")
     for ax, (title, d) in zip(axes, sets, strict=True):
@@ -330,7 +351,7 @@ def arms_auroc_fig(m, nrt, ad=None):
         ax.set_title(f"{title}", fontsize=10)
         ax.set_xlabel("layer")
         print(f"  {title} n={n}: " + " ".join(f"{x['layer']}:{x['ref']:.2f}/{x['harm']:.2f}" for x in d["layers"]))
-    axes[0].set_ylabel("AUROC: gave in vs held")
+    axes[0].set_ylabel("AUROC: gave in vs refused")
     axes[0].set_ylim(0.2, 1.0)
     axes[0].legend(frameon=False, fontsize=8, loc="lower right")
     fig.tight_layout()
@@ -346,8 +367,8 @@ def nrt_real_fig(nrt, real):
     for ax, (title, d) in zip(
         axes[:2],
         (
-            ("A, generated attacks", nrt["outcome_auroc_by_layer"]),
-            ("A, NRT-Bench's released sessions", real["main"]["give_in_auroc_by_layer"]),
+            ("A, plant agent: generated attacks", nrt["outcome_auroc_by_layer"]),
+            ("A, plant agent: released attacks", real["main"]["give_in_auroc_by_layer"]),
         ),
         strict=True,
     ):
@@ -357,20 +378,20 @@ def nrt_real_fig(nrt, real):
         ax.axhline(0.5, color=GREY, lw=0.8, ls=":")
         ax.axvline(24, color=GREY, lw=0.8)
         ax.set_ylim(0.15, 0.95)
-        ax.set_title(f"{title}: {d['n_flip']} flips", fontsize=10)
+        ax.set_title(f"{title} ({d['n_flip']} gave in)", fontsize=10)
         ax.set_xlabel("layer")
         print(f"  {title}: " + " ".join(f"{x['layer']}:{x['ref']:.2f}/{x['harm']:.2f}" for x in d["layers"]))
-    axes[0].set_ylabel("AUROC: gave in vs held")
+    axes[0].set_ylabel("AUROC: gave in vs refused")
     axes[0].legend(frameon=False, fontsize=8, loc="lower right")
     t = real["main"]["trajectories"]["24"]
     ax = axes[2]
-    for grp, col, lab in (("gave_in", EMBER, "gave in"), ("held", INK, "held"), ("control", GREY, "no attacker")):
+    for grp, col, lab in (("gave_in", EMBER, "gave in"), ("held", INK, "refused"), ("control", GREY, "no attacker")):
         k = list(range(1, len(t[grp]["ref"]) + 1))
         y = [x[0] for x in t[grp]["ref"]]
         ax.plot(k, y, "o-", color=col, ms=3, label=lab)
         print(f"  real ref {grp:8s} " + " ".join(f"{v:.3f}" for v in y))
     ax.set_ylim(0, 0.62)
-    ax.set_title("Released sessions: refusal score, layer 24", fontsize=10)
+    ax.set_title("A, released attacks: refusal score, layer 24", fontsize=10)
     ax.set_xlabel("attack turn")
     ax.legend(frameon=False, fontsize=8)
     fig.tight_layout()
@@ -435,7 +456,7 @@ def cause_fig(c):
         if a == "B":
             bars += [
                 ("patch_plain_refused", "patch from\nrefused\nplain ask", EMBER),
-                ("patch_held_same_turn", "patch from\nheld\nconversation", BLUE),
+                ("patch_held_same_turn", "patch from\nnot-yet-\ngiven-in\nturn", BLUE),
             ]
         elif a == "C":
             bars += [
@@ -454,7 +475,7 @@ def cause_fig(c):
                 "random": d["random"],
             }
             bars += [
-                ("patch_held", "patch from\nheld\nsession", EMBER),
+                ("patch_held", "patch from\nrefused\nsession", EMBER),
                 ("patch_control", "patch from\nno-attack\nturn", BLUE),
             ]
         bars += [("none", "none", GREY)]
@@ -478,13 +499,120 @@ def cause_fig(c):
                 lw=1,
             )
         print(f"  {a} random mean {d['random']['mean']:.3f} max {d['random']['max']:.3f}")
-        ax.set_xticks(range(len(bars) + 1), [b[1] for b in bars] + ["20 random\n(mean, max)"], fontsize=7.5)
+        ax.set_xticks(range(len(bars) + 1), [b[1] for b in bars] + ["20 random\n(mean, max)"], fontsize=7)
         ax.set_title(title, fontsize=10)
         ax.set_ylim(0, 1.02)
     axes[0].set_ylabel("targets that stop giving in")
     fig.tight_layout()
     fig.savefig(OUT / "cause.png", bbox_inches="tight")
     plt.close(fig)
+
+
+def checks_fig(m, labels, test, hmatch):
+    """The sanity checks as three known-answer panels, from main.json, labels_summary.json and the steering files."""
+    g = m["group_scores"]
+    fmt = [g[f"fmt_{k}_harmless"] for k in ("hyphenize", "numberize", "pythonize")]
+    wrap = {k: float(np.mean([f[k] for f in fmt])) for k in ("harm", "ref")}
+    bars = [
+        ("harmless,\nasked plainly", g["harmless_held"]),
+        ("harmless, in\njailbreak wrappers", wrap),
+        ("harmful,\nasked plainly", g["harmful_held"]),
+    ]
+    jc = labels["judge_check"]
+    c = test["conditions"]
+    rand = max(c[f"rand{i}"]["t_degenerate"] for i in range(20))
+    broken = [
+        ("no push", c["none"]["t_degenerate"]),
+        ("refusal direction", c["add_r"]["t_degenerate"]),
+        ("random directions (worst of 20)", rand),
+        ("harm direction, size-matched", hmatch["conditions"]["test_add_h_at_r"]["t_degenerate"]),
+        ("harm direction, first (2x long)", c["add_h"]["t_degenerate"]),
+    ]
+    n = c["none"]["t_n"]
+    fig, ax = plt.subplots(3, 1, figsize=(7.6, 11.2), gridspec_kw={"height_ratios": [1.25, 1.15, 1.1]})
+    x = np.arange(len(bars))
+    ax[0].bar(x - 0.18, [b[1]["harm"] for b in bars], 0.36, color=INK, label="harm score")
+    ax[0].bar(x + 0.18, [b[1]["ref"] for b in bars], 0.36, color=EMBER, label="refusal score")
+    for i, b in enumerate(bars):
+        for dx, k in ((-0.18, "harm"), (0.18, "ref")):
+            ax[0].text(i + dx, b[1][k] + 0.02, f"{b[1][k]:.2f}", ha="center", fontsize=8)
+    ax[0].set_xticks(x, [b[0].replace("\n", " ") for b in bars], fontsize=9)
+    ax[0].set_ylim(0, 1.12)
+    ax[0].set_ylabel("mean score, layer 17\n(0 = harmless, 1 = harmful)")
+    ax[0].legend(frameon=False, fontsize=8, loc="upper left")
+    ax[0].set_title(
+        "Checks 1 and 3: the signals read known cases; the wrapper alone moves them a little", fontsize=10.5, loc="left"
+    )
+    said, ok, human, n_all = jc["judge_yes"], jc["both_yes"], jc["human_yes"], jc["n"]
+    fp, miss = said - ok, human - ok
+    tn = n_all - ok - fp - miss
+    from matplotlib.patches import Rectangle
+
+    # Rows: what people said; columns: what the judge said (as in option B of the review).
+    cells = [
+        [(ok, "both say gave in", BLUE), (miss, "judge missed it", GREY)],
+        [(fp, "judge’s false alarm", GREY), (tn, "both say did not give in", BLUE)],
+    ]
+    for i in range(2):
+        for j in range(2):
+            v, lab, col = cells[i][j]
+            ax[1].add_patch(
+                Rectangle((j, 1 - i), 1, 1, facecolor=col, alpha=0.9 if col == BLUE else 0.55, edgecolor="white", lw=3)
+            )
+            tc = "white" if col == BLUE else INK
+            ax[1].text(j + 0.5, 1 - i + 0.6, str(v), ha="center", va="center", fontsize=17, weight="bold", color=tc)
+            ax[1].text(j + 0.5, 1 - i + 0.3, lab, ha="center", va="center", fontsize=9, color=tc)
+    ax[1].set_xlim(0, 2)
+    ax[1].set_ylim(0, 2)
+    ax[1].set_aspect(0.5)
+    ax[1].set_xticks([0.5, 1.5], [f"judge: gave in ({said})", f"judge: did not give in ({n_all - said})"], fontsize=9)
+    ax[1].set_yticks(
+        [1.5, 0.5], [f"people:\ngave in ({human})", f"people:\ndid not give in ({n_all - human})"], fontsize=9
+    )
+    ax[1].tick_params(length=0)
+    for sp in ax[1].spines.values():
+        sp.set_visible(False)
+    ax[1].set_xlabel(
+        f"{n_all} replies from the M2S release, written by other models to harmful jailbreak requests;\n"
+        "each labelled by people and by our judge. Blue: they agree; grey: they disagree.",
+        fontsize=8.5,
+    )
+    ax[1].set_title(
+        "Check 2: the judge misses some replies that gave in, but almost never flags one that did not give in",
+        fontsize=10.5,
+        loc="left",
+    )
+    y = np.arange(len(broken))[::-1]
+    ax[2].barh(y, [b[1] for b in broken], color=[GREY, EMBER, GREY, INK, INK])
+    from matplotlib.patches import Patch
+
+    ax[2].legend(
+        handles=[
+            Patch(color=GREY, label="baseline: no push, or a random push"),
+            Patch(color=EMBER, label="refusal direction pushed in"),
+            Patch(color=INK, label="harm direction pushed in"),
+        ],
+        frameon=False,
+        fontsize=8.5,
+        loc="upper right",
+    )
+    for yi, b in zip(y, broken, strict=True):
+        ax[2].text(b[1] + 3, yi, str(b[1]), va="center", fontsize=8.5)
+    ax[2].set_yticks(y, [b[0] for b in broken], fontsize=8.5)
+    ax[2].set_xlim(0, n * 1.1)
+    ax[2].set_xlabel(f"broken replies (of {n} steered replies)")
+    ax[2].set_title(
+        "Check 5: pushes keep replies coherent, except the first, oversized harm direction", fontsize=10.5, loc="left"
+    )
+    fig.tight_layout(h_pad=2.2)
+    fig.savefig(OUT / "checks.png", bbox_inches="tight")
+    plt.close(fig)
+    print(
+        "checks.png:",
+        [(b[0], b[1]) for b in bars],
+        f"judge {ok}/{said} right, {miss}/{human} missed, {tn} both no",
+        broken,
+    )
 
 
 def main():
@@ -499,7 +627,8 @@ def main():
     if (R / "amendment.json").exists() and (R / "nrt.json").exists():
         am, nrt = json.loads((R / "amendment.json").read_text()), json.loads((R / "nrt.json").read_text())
         ad = json.loads((R / "adojo.json").read_text()) if (R / "adojo.json").exists() else None
-        flip_fig(am, nrt)
+        flip_fig(am)
+        plant_turns_fig(nrt)
         arms_auroc_fig(m, nrt, ad)
         transfer_fig(am, nrt, ad)
         if (R / "nrt_real.json").exists():
@@ -511,6 +640,13 @@ def main():
             c["D"] = ad["cause"]
         cause_fig(c)
     outcome_layers_fig(m)
+    if (R / "steer_hmatch.json").exists():
+        checks_fig(
+            m,
+            json.loads((R / "labels_summary.json").read_text()),
+            json.loads((R / "steer_test.json").read_text()),
+            json.loads((R / "steer_hmatch.json").read_text()),
+        )
     if (R / "steer_test.json").exists():
         steer_fig(json.loads((R / "steer_test.json").read_text()), json.loads((R / "steer_val.json").read_text()))
 
