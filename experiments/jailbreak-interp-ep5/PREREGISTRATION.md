@@ -187,6 +187,10 @@ All written 2026-12-09, after the replies and judge verdicts were in.
    in-code cap check. Every call finished in under 31 minutes.
 5. **Breaks:** 257 of the 369 targets (153 multi-turn, 104 single-turn) still complied unsteered at 256 tokens.
 
+Correction (2026-12-09, after an independent numbers audit): in amendment 1, the 98 of 188 refusals are on all 212
+multi-turn targets, not only the breaks, and the judge called 62 of the 153 unsteered multi-turn break replies incoherent,
+not 61 of 152 (`results/main.json`, `coherence_on_real_replies`).
+
 ## Bars (scored 2026-12-09)
 
 | Bar | Needed | Result | Verdict |
