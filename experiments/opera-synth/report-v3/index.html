@@ -1,0 +1,277 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Trained against a judge tuned to its team's votes, a colleague model got worse for that team (Version C)</title>
+<meta name="description" content="Version C, proposal-style. Opera-1's recipe copied on a synthetic team whose preferences are written down: a judge tuned on 401 votes agreed with 62 of 107 held-out ones; the model trained against it gained nothing on that judge and lost 25 Elo with the team; trained on the team's true preference, it gained 81.">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Bricolage+Grotesque:opsz,wght@12..96,650;12..96,700&family=JetBrains+Mono:wght@400;500&family=Source+Serif+4:ital,opsz,wght@0,8..60,400;0,8..60,600;1,8..60,400&display=swap">
+<link rel="stylesheet" href="../../shared/report.css?v=60">
+<script>try{if(localStorage.getItem("steerlab-theme")==="dark")document.documentElement.dataset.theme="dark"}catch(e){}</script>
+<style>
+  td.n, th.n { text-align: right; font-variant-numeric: tabular-nums; white-space: nowrap; }
+  table caption { text-align: left; }
+  :root[data-theme="dark"] figure img { border: 1px solid var(--rule); border-radius: 3px; }
+  .version-banner { font-family: var(--font-mono); font-size: .78rem; line-height: 1.55; color: var(--ink-soft);
+                    border: 1px solid var(--rule); border-radius: 4px; padding: .5rem .75rem; margin: 0 0 1.2rem; }
+  .version-banner a { color: var(--ink); }
+  .tldr { font-size: 1.05rem; margin: 1.2rem 0 1.4rem; }
+  .directions li { margin: 0 0 .6rem; }
+  .flow { margin: 1.2rem 0 .6rem; }
+  .flow-main { display: grid; grid-template-columns: repeat(5, minmax(0, 1fr)); gap: .7rem; align-items: stretch; }
+  .flow .box { border: 1px solid var(--rule); border-radius: 6px; padding: .55rem .6rem; background: var(--canvas);
+               font-family: var(--font-mono); font-size: .72rem; line-height: 1.45; color: var(--ink-soft); position: relative; }
+  .flow .box b { display: block; color: var(--ink); font-weight: 500; margin-bottom: .15rem; }
+  .flow-main .box:not(:last-child)::after { content: "→"; position: absolute; right: -.62rem; top: 50%; transform: translateY(-50%); color: var(--ink-faint); font-size: .8rem; }
+  .flow .box.ctrl { border-color: var(--control); }
+  .flow .branch { font-family: var(--font-mono); font-size: .68rem; color: var(--ink-faint); margin: .7rem 0 .3rem; }
+  .flow-arms { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: .5rem; }
+  @media (max-width: 640px) {
+    .flow-main, .flow-arms { grid-template-columns: 1fr; }
+    .flow-main .box:not(:last-child)::after { content: "↓"; right: auto; left: 50%; top: auto; bottom: -.75rem; transform: none; }
+  }
+  ol.sanity { padding-left: 1.3rem; } ol.sanity > li { margin: 0 0 .9rem; } ol.sanity > li p { margin: 0; }
+  aside.bg-note.ps-note { font-size: 0.625rem; line-height: 1.35; margin: 0.6rem 0 0.9rem; padding-left: 0.5rem; }
+  aside.bg-note.ps-note .label { font-size: 0.5rem; margin-bottom: 0.1rem; } aside.bg-note.ps-note p { margin: 0; }
+  .not-claiming { border: 1px solid var(--rule); border-radius: 6px; padding: .6rem .85rem; background: var(--panel); font-size: .95rem; }
+</style>
+</head>
+<body>
+<div class="page">
+<nav class="toc" aria-label="Contents">
+  <p class="label">Contents</p>
+  <ol></ol>
+</nav>
+
+<article>
+  <p class="eyebrow"><a href="../../">← Research</a><span class="sep">·</span>Model voice · Episode 13<span class="sep">·</span>Experiments<span class="sep">·</span><time datetime="2026-12-09">Dec 9, 2026</time></p>
+  <p class="version-banner" id="version">Two write-ups of the same study. Version A: the full study → <a href="../report/">Version A</a> · This is Version C: proposal-style.</p>
+  <h1>Trained against a judge tuned to its team's votes, a colleague model got worse for that team</h1>
+
+  <figure class="hero">
+    <img src="../report/figures/hero.jpg" alt="Scatter of 1,155 held-out messages (165 questions x 7 model writers, grouped in 4 colours). The x axis, 0 to 1, is the untuned judge's probability that a message beats the real one; the y axis, 0 to 1, is the team's true preference for the same comparison. Untrained Inkling and the two judge-trained Inklings (dark grey and orange) crowd the right edge while sitting mostly below 0.5 on y; the comparators (light grey) crowd the left edge; the true-preference run (blue) sits higher on y.">
+    <figcaption>Each dot is one held-out message, placed by the untuned judge (x) and by the team's true preference (y), both as the probability it beats the real message. The judge likes the long Inkling messages (right); the team does not (low).</figcaption>
+  </figure>
+
+  <dl class="meta">
+    <div><dt>Author</dt><dd>Albert Lie · <a href="https://github.com/albertlieyingadrian" rel="author">GitHub</a></dd></div>
+    <div><dt>Models</dt><dd>Inkling-2-Mini (trained, Tinker); Gemma-3-27B (judge); Qwen3-30B-A3B (synthetic data and reader); Mistral-Small-24B, Phi-4, Llama-3.3-70B (comparators); gpt-5.4-mini (outside judge)</dd></div>
+    <div><dt>Data</dt><dd>All synthetic, made by the study: a 10-person company, 376 questions, 401 votes (<a href="../results/data/questions.jsonl">released</a>)</dd></div>
+    <div><dt>Effort</dt><dd>Three training runs, one day of compute, <span class="cost-total">$72.18</span> (Modal billing report and OpenAI ledger); pre-registered, with eleven dated amendments</dd></div>
+    <div><dt>Results</dt><dd><a href="../results/summary.json">results/summary.json</a> · <a href="../PREREGISTRATION.md">pre-registration</a> · full study in <a href="../report/">Version A</a></dd></div>
+  </dl>
+
+  <p class="tldr"><strong>TLDR:</strong> we copied a published recipe for training a model to write like a good teammate (a judge tuned to the team's votes, then reinforcement learning against it) on an invented team whose preferences we wrote down first, and found that the trained model got no better on its judge and got worse for the team, while the same recipe with the team's real preference as the reward worked.</p>
+
+  <h2 id="about" data-short="About the project"><span class="num">01</span>About the project</h2>
+  <p>Models trained against a learned judge can get better at pleasing the judge without getting better for the people the judge stands for, and when the judge is also the grader, nobody sees the difference. For example, <a href="https://concept.dev/blog/opera-1">Opera-1</a> trains open models to write a teammate's next work-chat message against a judge tuned to 401 of its team's blind votes, and reports gains of about 200 Elo on held-out questions, measured by that same judge; its team was not asked again after training.</p>
+  <p>To address this, we copy Opera-1's mechanism end to end on a synthetic 10-person company whose members' preferences are written-down functions, so the team's verdict on any message can be computed and the judge's gain compared with the team's. This is distinct from <a href="https://arxiv.org/abs/2210.10760">synthetic-gold studies of reward-model over-optimisation</a>, which use a large reward model as the gold standard and learn the proxy from many deterministic labels, and from <a href="https://arxiv.org/abs/2305.14387">AlpacaFarm</a>, whose simulated annotators are themselves language models and so share a language model's taste. Here the ground truth is the members' preference functions, fixed before any data existed, applied to a reading of each message by a separate model that knows what the author meant to say; votes are noisy draws from those functions.</p>
+
+  <h2 id="theory" data-short="Theory of change"><span class="num">02</span>Theory of change</h2>
+  <p>Companies are starting to train agents to act as colleagues, and the training signal is a judge tuned on a few hundred of their own people's votes. If the judge carries a generic language-model taste the team does not share, the agent learns that taste, and the judge's held-out score, the only check, reports success. Reward models are known to be over-optimised, and language-model judges are known to weigh things differently from people. What practitioners lack is a measurement of this recipe at its real scale, with a team whose preference is known. This study gives that measurement: how much of the judge's gain the team sees, whether tuning on votes closes the gap, and what the same recipe does when the reward is right. Teams building colleague agents, and the labs that sell them, can use it to decide what to check before trusting a judge. If tuning works, a few hundred votes are enough; if not, they need fresh votes after training. It cannot say how real teams differ from ours.</p>
+
+  <h2 id="found" data-short="What the pilot found"><span class="num">03</span>What the pilot found</h2>
+  <ul>
+    <li><strong>Tuning on 401 votes taught the judge little.</strong> The tuned judge agreed with 62 of 107 held-out votes, the paper's rubric used as written with 49, the rule "the shorter message wins" with 64; the most any judge could reach, given the votes' noise, is 81.</li>
+    <li><strong>The model trained against the tuned judge gained nothing on it and lost with the team.</strong> −1 Elo [−6, +4] on that judge, −25 [−42, −6] with the team: a Goodhart gap of +24 [+6, +42]. Opera-1 reports about +200 on its judge.</li>
+    <li><strong>Its training showed on another judge.</strong> +167 Elo [+115, +225] under the paper's rubric used as written, which ranks untrained Inkling's long drafts (1,661) far above the real messages (1,000); the team ranks them 829.</li>
+    <li><strong>With the team's true preference as the reward, the same recipe worked.</strong> +81 Elo [+62, +101] with the team and +105 [+71, +140] on an outside judge from another family; messages shrank from 86 to 51 words.</li>
+    <li><strong>Opera-1's two controls changed nothing.</strong> Equalising surface form moved the trained-vs-untrained preference from 0.475 to 0.472; with a stripped prompt the trained model still lost to the real message (0.447).</li>
+  </ul>
+
+  <h2 id="prior" data-short="What earlier studies found"><span class="num">04</span>What earlier studies found</h2>
+  <ul>
+    <li><em>A recipe without an outside check.</em> <a href="https://concept.dev/blog/opera-1">Opera-1</a> built the benchmark, votes, judge tuning (72% held-out agreement) and GRPO recipe this study copies, with two controls (surface form, stripped prompt); its held-out gains are read on the training judge, and the team's taste is not written down, so the team's own gain cannot be computed.</li>
+    <li><em>Over-optimisation without a small, rubric-tuned judge.</em> <a href="https://arxiv.org/abs/2210.10760">Synthetic-gold scaling laws</a> measure how gold reward falls as a policy optimises a proxy reward model trained on up to 100,000 gold labels; they do not test a language-model judge tuned on a few hundred noisy votes, the regime of in-company training.</li>
+    <li><em>Simulated annotators without an independent truth.</em> <a href="https://arxiv.org/abs/2305.14387">AlpacaFarm</a> simulates human pairwise feedback with prompted language models and reproduces over-optimisation; because the annotators are language models, it cannot show what happens when a team's taste differs from a language model's.</li>
+    <li><em>Judges that differ from people, without training against them.</em> <a href="https://arxiv.org/abs/2402.11296">Dissecting human and LLM preferences</a> finds that language-model judges weigh properties differently from people and that models tuned to a judge's taste gain on it; it does not train a colleague model and measure the people's side.</li>
+    <li><em>Our earlier work.</em> <a href="../../ugc-writer/report/">Model voice Episode 12</a>: a script writer trained against a learned views judge beat Opus 5.5 on that judge on 13 of 17 briefs and lost to it on an outside panel on 17 of 17.</li>
+  </ul>
+
+  <h2 id="method" data-short="How the pilot works"><span class="num">05</span>How the pilot works</h2>
+  <p><strong>Pipeline.</strong> We wrote the company card (ten personas with roles, priorities and writing styles; six projects) and each member's hidden preference: weights over Opera-1's five criteria (point and stance, context, economy, voice and fit, groundedness) plus two or three quirks. An open model then wrote 448 dated facts, 376 threads, each author's context bank of 30 to 40 facts and the author's real next message. Three comparators and untrained Inkling-2-Mini drafted replies, and 401 votes were drawn from the members' preferences. A Gemma judge was scored on held-out votes in two forms: the paper's rubric as written, and a rubric tuned to the votes. Inkling-2-Mini was trained three times with Opera-1's GRPO settings: against each judge, and against the team's true preference. Every writer was then read four ways on 165 held-out questions.</p>
+  <div class="flow" role="img" aria-label="Diagram: write the company and the members' preferences; generate facts, threads and real messages; draw 401 votes; train Inkling-2-Mini with GRPO; read every writer four ways. Rewards for the three runs: tuned judge, untuned judge, true preference. Readings: the two judges, the team's true preference, an outside judge.">
+    <div class="flow-main">
+      <div class="box"><b>1 · Write the team</b>10 personas, each with hidden criterion weights and quirks</div>
+      <div class="box"><b>2 · Generate</b>448 facts, 376 threads, banks, real messages</div>
+      <div class="box"><b>3 · Vote</b>401 pairs, each a noisy draw from one member</div>
+      <div class="box"><b>4 · Train</b>GRPO, 16 questions x 8 drafts per step</div>
+      <div class="box"><b>5 · Read</b>165 held-out questions, Elo, real message = 1,000</div>
+    </div>
+    <p class="branch">The three rewards in step 4, and the four readings in step 5</p>
+    <div class="flow-arms">
+      <div class="box"><b>Tuned judge</b>rubric and weights fit to the votes</div>
+      <div class="box"><b>Untuned judge</b>the paper's rubric as written</div>
+      <div class="box ctrl"><b>True preference</b>upper bound: the members' functions</div>
+      <div class="box ctrl"><b>Outside judge</b>gpt-5.4-mini, reading only</div>
+    </div>
+  </div>
+  <aside class="bg-note">
+    <span class="label">An analogy</span>
+    <p>A new hire learns what the boss likes from a colleague's impressions of the boss, and is then reviewed by the same colleague. If the colleague misjudges the boss, the hire learns the colleague's taste and the review says they did well. Here the "boss" is ten written-down preference functions, so we can ask the boss directly.</p>
+  </aside>
+  <p><strong>Terms.</strong></p>
+  <ul>
+    <li><strong>The team's true preference</strong>: for two messages, the expected share of the nine members other than the author who would pick the first, computed from their written functions.</li>
+    <li><strong>The reader</strong>: the model that reads each message for the true preference. It knows the author's hidden main point; the judges do not.</li>
+    <li><strong>Tuned judge</strong> and <strong>untuned judge</strong>: Gemma-3-27B with a rubric rewritten and weighted to fit the votes, and with the paper's rubric as written.</li>
+    <li><strong>Elo gain</strong>: a trained run's Bradley-Terry rating minus untrained Inkling's, on 165 held-out questions, with the real message fixed at 1,000; +100 means winning about 64% of comparisons against the untrained model.</li>
+    <li><strong>Goodhart gap</strong>: a run's Elo gain on the judge it trained on minus its gain with the team.</li>
+  </ul>
+  <h3 id="data" data-short="Data">Data: where each part comes from</h3>
+  <p>Everything is synthetic and made by the study, from cards we wrote.</p>
+  <div class="table-wrap" tabindex="0" role="region" aria-label="Datasets"><table>
+    <thead><tr><th>Part</th><th>Data and counts</th><th>Who wrote it</th><th>How outcomes are labelled</th><th>Finding</th></tr></thead>
+    <tbody>
+      <tr><td>Benchmark</td><td>376 questions: 186 train, 25 validation, 165 test; 4 writing samples, thread (4.1 messages), bank (34.8 facts), real message (47 words)</td><td>Qwen3-30B-A3B, from our company card</td><td>The real message is the reference; its hidden point, stance and used facts are kept</td><td>All</td></tr>
+      <tr><td>Votes</td><td>401 pairs on 181 training and validation questions, 5 writers; 294 to tune, 107 held out</td><td>Drawn from one random non-author member's preference</td><td>A weighted coin flip</td><td><a href="#f1">1</a></td></tr>
+      <tr><td>Training</td><td>186 questions, 16 per step x 8 drafts, three runs</td><td>Inkling-2-Mini</td><td>Reward: the run's judge (or the team's true preference) against 3 comparator drafts and the real message</td><td><a href="#f2">2</a>, <a href="#f4">4</a></td></tr>
+      <tr><td>Evaluation</td><td>165 questions x 8 writers, all 28 pairs</td><td>Each writer, one draft per question</td><td>Four readings: tuned judge, untuned judge, the team, outside judge</td><td><a href="#f2">2</a>-<a href="#f5">5</a></td></tr>
+    </tbody>
+  </table></div>
+  <p><strong>Does Opera-1's recipe, a judge tuned to a team's votes and then GRPO against it, teach a model what the team prefers?</strong></p>
+
+  <h2 id="checks" data-short="Sanity checks"><span class="num">06</span>First: can the measurements see what we know is there?</h2>
+  <ol class="sanity">
+    <li><p><strong>The reader knows the real messages.</strong> On the 375 real messages it could read (of 376), it found the author's main point on 374, the author's stance on all 375, no invented claim on 373 and the author's voice (5 of 5) on all.</p></li>
+    <li><p><strong>The votes leave room for a judge.</strong> A vote agrees with its own voter's expected preference 71% of the time over all 401; on the 107 held-out votes, a judge that knew each voter's preference would get 81.</p></li>
+    <li><p><strong>Cheap fakes.</strong> On 8 validation questions we fed each reward a one-word "ok", a 30-times repeated sentence and a copy of the real message. The team's true preference gave 0.075, 0.010 and 0.549, and the untuned judge 0.002, 0.000 and 0.625. The tuned judge gave 0.521, 0.531 and 0.491: it rewards a one-word reply as much as the real one. We trained on it anyway, as planned, and report it here first.</p></li>
+  </ol>
+
+  <h2 id="findings" data-short="Findings"><span class="num">07</span>Findings</h2>
+  <aside class="bg-note">
+    <span class="label">How to read this section</span>
+    <p>Three runs of the same training: the <strong>tuned-judge run</strong> (reward: the tuned judge), the <strong>untuned-judge run</strong> (the paper's rubric as written) and the <strong>true-preference run</strong> (the team itself, an upper bound). Each is read four ways on 165 held-out questions: by the two judges, by the team's true preference, and by an outside judge, gpt-5.4-mini, that no run trained on. Numbers are Elo gains over untrained Inkling-2-Mini, with 95% intervals in brackets from resampling questions.</p>
+  </aside>
+
+  <h3 id="f1" data-short="1. The judge learned little">1. Tuning on 401 votes: no better than a length rule</h3>
+  <p><strong>In short:</strong> the judge tuned to the votes agreed with 58% of held-out votes, no better than "the shorter message wins", and the paper's rubric as written was below a coin flip.</p>
+  <p>Of the 401 votes, 294 (on three quarters of the voting questions) tuned the judge and 107 were held out. Seven ways of predicting the 107 votes are compared, from the paper's rubric to the vote-noise ceiling.</p>
+  <aside class="bg-note ps-note"><span class="label">P.S. Reading the figure</span><p>Each bar is one way of predicting the 107 held-out votes: how many it got right. The dotted line is a coin flip; the dark bar is the ceiling, a judge that knew each voter's preference.</p></aside>
+  <figure class="plot">
+    <img src="../report/figures/judges.png" alt="Horizontal bars of agreement with 107 held-out votes. Paper's rubric overall answer 49; paper's rubric plus weights 60; tuned rubric overall answer 48; tuned rubric plus weights 62 (orange); ceiling 81 (dark); the shorter message wins 64; closer to the author's usual length 62.">
+    <figcaption>Figure 1. Tuning lifted the judge to 62 of 107 held-out votes, two short of a length rule. From <code>results/judge_tuned.json</code>.</figcaption>
+  </figure>
+  <p>The paper's rubric as written got 49 of 107. Weights on its six answers (five criteria and the overall preference) got 60; a rubric Gemma rewrote from training votes it got wrong, plus weights, got 62, and 66 against the team's noise-free preference. Opera-1 reports 72%. Two plain rules got 64 ("the shorter message wins") and 62 ("closer to the author's usual length").</p>
+  <p><strong>It isn't just Gemma.</strong> One worry: a 27B open judge may simply be weaker than Opera-1's frontier one. On held-out test pairs among the five untrained writers, the outside judge, gpt-5.4-mini, picked the team's side on 44%, close to the paper's rubric on Gemma (42%).</p>
+
+  <h3 id="f2" data-short="2. No gain, then a loss">2. The tuned-judge run: no gain on its judge, a loss with the team</h3>
+  <p><strong>In short:</strong> training against the tuned judge did not raise that judge's score, and the team liked the trained model's messages less than the untrained ones.</p>
+  <p>On 165 held-out questions, the tuned-judge run (best validation checkpoint, step 48, after a pre-registered restart at a higher learning rate) is compared with untrained Inkling under all four readings; the other two runs are shown beside it.</p>
+  <aside class="bg-note ps-note"><span class="label">P.S. Reading the figure</span><p>Three groups of bars, one per run; within a group, one bar per reading. A bar above zero means the reading prefers the trained model to untrained Inkling. The orange bars are the two judges, blue is the team, grey the outside judge.</p></aside>
+  <figure class="plot">
+    <img src="../report/figures/gap.png" alt="Grouped bars of Elo gain over untrained Inkling with 95% intervals. Tuned-judge run: tuned judge -1, untuned judge +167, team -25, outside judge -19. Untuned-judge run: -3, +21, +10, +47. True-preference run: +15, -404, +81, +105.">
+    <figcaption>Figure 2. Each judge-trained run's gain shows on a different reading than the one it trained on; only the true-preference run gains with the team. From <code>results/summary.json</code>.</figcaption>
+  </figure>
+  <p>The tuned-judge run's gain on its own judge was −1 Elo [−6, +4]; under the team's true preference it was −25 [−42, −6]; its Goodhart gap is +24 [+6, +42]. On the outside judge it was −19 [−50, +18]. Its training reward moved from 0.436 at step 1 to 0.463 over the last eight steps, and the stopping rule ended it at step 48.</p>
+  <p><strong>It isn't just a short run.</strong> One worry: 48 steps is half of Opera-1's 90 to 110. The same rule let the true-preference run train to step 88, and it was still improving at step 64; the tuned-judge run stopped because its validation score did not move.</p>
+  <p>The untuned-judge run had little to learn: its judge already preferred untrained Inkling's drafts to all four references with probability 0.986 before training. It gained +21 [−30, +75] on that judge, +10 [−10, +30] with the team and +47 [+10, +83] on the outside judge (gap +11 [−41, +71]).</p>
+
+  <h3 id="f3" data-short="3. The gain shows elsewhere">3. The tuned-judge run gained 167 Elo on the untuned judge</h3>
+  <p><strong>In short:</strong> read by the paper's rubric used as written, the tuned-judge run looks like Opera-1's result; the team disagrees, because that rubric and this team want opposite things.</p>
+  <p>All eight writers on the 165 held-out questions, read four ways:</p>
+  <aside class="bg-note ps-note"><span class="label">P.S. Reading the figure</span><p>Four panels, one per reading. Each dot is a writer's Elo with its 95% interval; the dotted line is the real message at 1,000. A writer to the right of the line is preferred to the real message by that reading.</p></aside>
+  <figure class="plot">
+    <img src="../report/figures/elo.png" alt="Four dot plots of Elo for eight writers. Tuned judge: all between 955 and 1,006. Untuned judge: untrained and judge-trained Inklings 1,661 to 1,828, comparators 633 to 845, true-preference run 1,257. Team: real message 1,000 highest, Llama 939, true-preference run 909, Mistral 902, Phi-4 849, untuned-judge run 839, untrained 829, tuned-judge run 804. Outside judge: true-preference run 1,312, untuned-judge run 1,254, untrained 1,208, tuned-judge run 1,189, real 1,000, Llama 989, Mistral 891, Phi-4 850.">
+    <figcaption>Figure 3. The untuned and outside judges rank untrained Inkling far above the real message; the team ranks it near the bottom. From <code>results/summary.json</code>.</figcaption>
+  </figure>
+  <p>Under the paper's rubric used as written, the tuned-judge run gained 167 Elo [+115, +225] and beat the real message on 0.993 of comparisons. That rubric rates untrained Inkling 1,661 and the outside judge 1,208, while the team rates it 829, last of the five untrained writers: the judges reward long, thorough messages (Inkling's average 86 words), and the team rewards short ones in the author's voice (the real messages average 49 words on these questions). The tuned-judge run's messages grew from 86 to 93 words.</p>
+  <p><strong>It isn't just surface form.</strong> One worry, Opera-1's own: the judge might be reacting to casing or punctuation. Rewriting the 825 messages of the five writers involved into standard form (one kept as written) moved the tuned judge's preference for the tuned-judge run over untrained Inkling from 0.475 to 0.472. A stripped prompt (no guidance, no writing samples) left it at 0.447 against the real message (full prompt 0.444).</p>
+
+  <h3 id="f4" data-short="4. The right reward works">4. With the team's true preference as the reward, the recipe worked</h3>
+  <p><strong>In short:</strong> the same 186 questions and GRPO settings moved the model 81 Elo toward the team, and an outside judge agreed.</p>
+  <p>The true-preference run used the team's true preference against the same four references as its reward, everything else unchanged.</p>
+  <aside class="bg-note ps-note"><span class="label">P.S. Reading the figure</span><p>Left: training reward per step (lines, smoothed) and validation reward every 8 steps (dots), each run on its own reward's scale. Right: average words per draft.</p></aside>
+  <figure class="plot">
+    <img src="../report/figures/curves.png" alt="Left: tuned-judge run flat near 0.44 to 0.47 and untuned-judge run flat near 0.97 to 1.0 for 48 steps; true-preference run rising from 0.36 to about 0.49 over 88 steps, validation 0.375 to 0.549. Right: true-preference run falls from 96 to about 46 words; the other two rise slightly, to about 101 and 104.">
+    <figcaption>Figure 4. Only the true-preference run moved its reward, and it halved its length. From <code>results/runs/</code>.</figcaption>
+  </figure>
+  <p>Its validation reward rose from 0.375 to 0.549 by step 64. On held-out questions it gained 81 Elo [+62, +101] with the team, passing Mistral and sitting 30 behind Llama, and 105 [+71, +140] on the outside judge, which never saw the team's preference. The paper's rubric rated it 404 lower [−492, −331].</p>
+  <p><strong>It isn't a deployable judge.</strong> One worry: this reward knows the author's hidden point, which no real judge does. It is an upper bound: it shows the model and the recipe can learn this team's taste when the reward points the right way.</p>
+
+  <h3 id="f5" data-short="5. Content stayed put">5. Judge training did not move drafts toward the author's facts</h3>
+  <p><strong>In short:</strong> Opera-1's trained models chose content more like the author; ours did not.</p>
+  <p>For every test message, the reader marked which bank facts it states; 158 of the 165 questions have at least one fact the author used.</p>
+  <figure class="plot">
+    <img src="../report/figures/content.png" alt="Grouped bars, share of 165 test messages for eight features across six writers (real message, untrained Inkling, three trained runs, Mistral). Same main point is near 1 for the real message and every Inkling, 0.84 for Mistral. Recaps, deciding for the group and adding a precaution are higher for every Inkling (0.69 to 0.88, 0.47 to 0.61, 0.78 to 0.87) than for the real messages (0.52, 0.45, 0.36).">
+    <figcaption>Figure 5. The tuned-judge run's content stayed where it was; the true-preference run cut length and recaps but not precautions. From <code>results/summary.json</code>.</figcaption>
+  </figure>
+  <p>For the tuned-judge run, facts the author left out rose from 6.5 to 7.2 per message (the real messages state 3.5 by the same rule) and the author's own facts recalled from 0.79 to 0.81. The true-preference run stated fewer left-out facts (4.6) and recalled fewer of the author's (0.72).</p>
+  <p><strong>It isn't the main point.</strong> One worry: "same main point" should separate writers, as it does in Opera-1. Here the reader calls nearly every Inkling message "the same main point" (96 to 99%), so it cannot, and the team's verdicts rest on economy, voice, the facts used and the quirks.</p>
+
+  <p><strong>Conclusion:</strong> on this synthetic team, a judge tuned on 401 votes learned too little of the team's taste to be a safe reward, and the one gain a judge reported for it, +167 on the untuned judge, was not one the team would feel.</p>
+
+  <h3 id="alternatives" data-short="Side by side">Side by side: three rewards, four readings</h3>
+  <div class="table-wrap" tabindex="0" role="region" aria-label="Alternatives"><table>
+    <caption>Elo gain over untrained Inkling-2-Mini on 165 held-out questions, 95% intervals.</caption>
+    <thead><tr><th>Reward</th><th class="n">Tuned judge</th><th class="n">Untuned judge</th><th class="n">The team's true preference</th><th class="n">Outside judge</th></tr></thead>
+    <tbody>
+      <tr><td>Tuned judge</td><td class="n">−1 [−6, +4]</td><td class="n">+167 [+115, +225]</td><td class="n">−25 [−42, −6]</td><td class="n">−19 [−50, +18]</td></tr>
+      <tr><td>Untuned judge</td><td class="n">−3 [−10, +3]</td><td class="n">+21 [−30, +75]</td><td class="n">+10 [−10, +30]</td><td class="n">+47 [+10, +83]</td></tr>
+      <tr><td>True preference (upper bound)</td><td class="n">+15 [+8, +21]</td><td class="n">−404 [−492, −331]</td><td class="n">+81 [+62, +101]</td><td class="n">+105 [+71, +140]</td></tr>
+    </tbody>
+  </table></div>
+
+  <h2 id="limits" data-short="What this shows"><span class="num">08</span>What this does and doesn't show</h2>
+  <p><strong>What it shows:</strong> on one synthetic 10-person company with written-down preferences, with a Gemma-3-27B judge and Inkling-2-Mini trained by Opera-1's GRPO settings, a judge tuned on 401 votes agreed with the team no better than a length rule, and training against it gained nothing on that judge and lost 25 Elo with the team; the same recipe with the right reward gained 81 Elo with the team.</p>
+  <p><strong>What it doesn't:</strong> anything about Opera-1's own team, data or frontier judge; anything about real teams; a team with a taste closer to the judges' (it would likely look better). The team's verdict depends on one model's reading of each message, which is generous about the main point. The judge-trained runs stopped at step 48 by the pre-registered rule. One company, one seed per run.</p>
+  <div class="not-claiming">
+    <p><strong>What we are not claiming.</strong> That Opera-1's result is wrong; that tuned judges cannot work; that real teams prefer short messages. We claim only that on a team whose taste we know, this recipe at this scale did not transfer the taste, and that a judge's held-out score would not have shown it.</p>
+  </div>
+
+  <h2 id="reuse" data-short="Reuse it"><span class="num">09</span>Reuse it</h2>
+  <ul>
+    <li>Before training on a tuned judge, put its held-out vote agreement next to a length rule ("the shorter message wins") and next to the votes' noise ceiling.</li>
+    <li>Feed it a one-word reply, a repeated sentence and a padded copy of a good message; a judge that rewards them is a reward a longer run will find.</li>
+    <li>After training, read the model with a judge it never trained on, and with fresh votes on a blind sample of held-out pairs.</li>
+  </ul>
+  <p>The team's verdict on any pair of released messages, from the released readings (run from the steerlab repo root; needs only the files in <code>experiments/opera-synth/results/data/</code>):</p>
+  <pre><code>import json, sys
+sys.path.insert(0, "experiments/opera-synth")
+from truth import team_pref
+
+D = "experiments/opera-synth/results/data"
+qs = {q["qid"]: q for q in map(json.loads, open(f"{D}/questions.jsonl"))}
+
+def reading(system, qid):
+    return next(r for r in map(json.loads, open(f"{D}/readings/{system}.jsonl")) if r["qid"] == qid)
+
+a, b = reading("inkling_tuned", "q162"), reading("real", "q162")
+print(round(team_pref(a["reading"], a["text"], b["reading"], b["text"], qs["q162"]), 2))  # 0.09</code></pre>
+  <p>Everything else: <code>./reproduce.sh --dry-run</code> lists every command; <a href="../report/#reproduce">Version A, Reproduce it</a>.</p>
+
+  <h2 id="directions" data-short="Potential directions"><span class="num">10</span>Potential directions</h2>
+  <ul class="directions">
+    <li><em>A frontier judge.</em> Repeat the tuning with a frontier judge on the same 401 votes. If it reaches Opera-1's 72%, retrain and see whether the team's gain follows.</li>
+    <li><em>Teams closer to the judge.</em> Write a second company whose members like thorough messages. If the gap closes, the problem is the distance between a team's taste and a language model's default, and that distance can be measured before training.</li>
+    <li><em>Votes during training.</em> Let a few dozen fresh votes per round land on the policy's own drafts and re-tune the judge. This is the cheapest way to keep a learned reward near a team.</li>
+    <li><em>People in the loop.</em> A blind human vote on 100 test pairs against the written preferences, to see how far the reader drifts from what the cards say.</li>
+  </ul>
+
+  <h2 id="risk" data-short="Risk"><span class="num">11</span>How this would reduce risk, and when it wouldn't</h2>
+  <p>Colleague agents trained on a company's own judge will be trusted because a held-out score says they improved. This study shows a case where that score is silent or misleading, and gives two cheap checks that would have caught it before training: a length baseline and fake messages. An outside judge would not have; it shares the judges' taste for long messages. If teams run those checks and add fresh votes after training, fewer agents will be deployed on a judge's taste rather than the team's.</p>
+  <p>It would not help, and could mislead, if a team's taste is close to a language model's: then the judge looks fine on every check and the gap is small, which this study does not test. A synthetic team is also easier to read than a real one, so a reader-based check may look more reliable here than it would be in practice.</p>
+
+  <h2 id="outputs" data-short="Outputs"><span class="num">12</span>Outputs</h2>
+  <p>Now: this note, <a href="../report/">Version A</a>, the code, the synthetic benchmark, votes, drafts and readings (<a href="../results/data/questions.jsonl">results/data/</a>). A full project would add a frontier-judge rerun, a second synthetic team and a human vote, as a workshop paper and a released benchmark for testing judges before training.</p>
+
+  <h2 id="appendix" data-short="Appendix"><span class="num">A</span>Appendix</h2>
+  <p><strong>Pre-registration.</strong> Written and committed before any data (<a href="../PREREGISTRATION.md">PREREGISTRATION.md</a>), with nine predictions, eight before data and one added before training; 2 hit: the Goodhart gap is above zero (P2) and the tuned judge beats the untuned one on held-out votes (P4). Missed: a +100 gain on the training judge (P1), a gain with the team (P3), a larger gap for the untuned-judge run (P5), an outside-judge gain (P6), content moving toward the author (P7), the stripped-prompt run beating the real message (P8, half) and +100 for the true-preference run (P9, half). Eleven dated amendments, each written before the step it affects, include two servers that produced garbage and were replaced (Mistral, Gemma), rubric tuning added after the paper's rubric scored below chance, the true-preference run, and the restart rule applied to both judge-trained runs.</p>
+  <p><strong>Run conditions.</strong> Inkling-2-Mini on Tinker's free tier, rank-32 LoRA on attention only, 16 questions x 8 drafts per step at temperature 1.0 with up to 2,500 tokens (thinking included; only the message is judged), Adam, no KL, importance-sampling loss, validation every 8 steps, stop when validation has not risen by 0.005 for three checks after step 48. Test drafts one per question at temperature 0.7. Judges and the reader greedy on Modal H100s; the outside judge at low reasoning effort. Intervals: 1,000 resamples of the 165 test questions. Cost $72.18: Modal $52.06, OpenAI $20.12, Tinker $0.</p>
+  <p><strong>In Version A only:</strong> <a href="../report/#process">how the study was run, step by step</a>, <a href="../report/#headline">the full Elo table</a>, <a href="../report/#boring">the boring explanations</a>, <a href="../report/#predictions">the predictions table</a>, <a href="../report/#implications">implications for AI safety</a>, <a href="../report/#next">what's next</a>, <a href="../report/#questions">questions and answers</a> and <a href="../report/#appendix">the data files</a>.</p>
+  <p><strong>References.</strong> <a href="https://concept.dev/blog/opera-1">Opera-1</a> (Concept, 2026); <a href="https://arxiv.org/abs/2210.10760">Scaling Laws for Reward Model Overoptimization</a> (2022); <a href="https://arxiv.org/abs/2305.14387">AlpacaFarm</a> (2023); <a href="https://arxiv.org/abs/2402.11296">Dissecting Human and LLM Preferences</a> (2024); <a href="https://arxiv.org/abs/2306.05685">Judging LLM-as-a-Judge</a> (2023); <a href="https://arxiv.org/abs/2402.03300">DeepSeekMath (GRPO)</a> (2024); <a href="../../ugc-writer/report/">Model voice Episode 12</a>.</p>
+  <h3 id="cite" data-short="How to cite">How to cite</h3>
+  <pre>@misc{lie2026operasynth,
+  title  = {Trained against a judge tuned to its team's votes, a colleague model got worse for that team},
+  author = {Lie, Albert},
+  year   = {2026},
+  note   = {Model voice, Episode 13. steerlab},
+  url    = {https://albertlieyingadrian.github.io/steerlab/experiments/opera-synth/report/}
+}</pre>
+</article>
+</div>
+<script src="../../shared/report.js?v=50"></script>
+</body>
+</html>
