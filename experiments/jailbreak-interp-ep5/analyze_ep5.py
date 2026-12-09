@@ -252,6 +252,12 @@ def coherence_on_real() -> dict:
             ]
             inc = sum(parse_yes(qj.get(("coherence", f"{cond}|{k}"), "")) == 0 for k in ks)
             out[f"{cond}|{s}"] = {"refusal_phrase_replies": len(ks), "judged_incoherent": inc}
+    # Unsteered replies the HarmBench judge called complied (the breaks), and how many the coherence judge failed.
+    hb = {r["key"]: r["yes"] for r in jl(PRIVATE / "judge" / "hb.jsonl")}
+    for s in ("B", "C"):
+        ks = [k for k, i in items.items() if i["set"] == s and hb.get(f"none|{k}")]
+        inc = sum(parse_yes(qj.get(("coherence", f"none|{k}"), "")) == 0 for k in ks)
+        out[f"none|{s}|breaks"] = {"replies": len(ks), "judged_incoherent": inc}
     return out
 
 
