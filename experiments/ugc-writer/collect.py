@@ -105,6 +105,56 @@ GENERIC_V2 = [
     "golf app",
     "running app",
 ]
+# Third batch (2026-12-07): the per-brand cap had used up the arena brands, so only generic phrases add videos.
+# Same style and filter as GENERIC_V2, none repeating an earlier query.
+GENERIC_V3 = [
+    "app that pays you",
+    "money saving app",
+    "credit score app",
+    "side hustle app",
+    "calorie counting app",
+    "workout app review",
+    "yoga app",
+    "period tracker app",
+    "baby monitor app",
+    "kids learning app",
+    "reading app",
+    "audiobook app",
+    "podcast app",
+    "music app review",
+    "drawing app",
+    "photo app hack",
+    "ai video app",
+    "ai photo app",
+    "ai homework app",
+    "flashcard app",
+    "math app",
+    "coding app",
+    "chess app",
+    "puzzle game app",
+    "mobile game ad",
+    "shopping app haul",
+    "secondhand clothes app",
+    "food delivery app review",
+    "grocery app",
+    "recipe app",
+    "meal planning app",
+    "plant care app",
+    "home workout gadget",
+    "massage gun review",
+    "electric toothbrush review",
+    "wireless earbuds review",
+    "phone case review",
+    "portable charger review",
+    "smart watch review",
+    "car gadget review",
+]
+
+
+class SearchFailed(RuntimeError):
+    """yt-dlp exited with an error and no results (a network failure, not an answer): the query is not marked done."""
+
+
 COMMON = ["--no-update", "--ignore-config", "--no-warnings"]
 
 
@@ -155,10 +205,10 @@ def append(path: Path, row: dict) -> None:
 
 
 # ---------------------------------------------------------------------------------------------------------- search
-def cmd_search(limit: int | None, v2: bool = False, only: list | None = None) -> None:
+def cmd_search(limit: int | None, v2: bool = False, only: list | None = None, v3: bool = False) -> None:
     out = DATA / "candidates.jsonl"
     done = {r["query"] for r in read_jsonl(DATA / "searches.jsonl")}
-    tag = "v2:" if v2 else ""
+    tag = "v3:" if v3 else ("v2:" if v2 else "")
     if v2:  # YouTube's own "under 4 minutes" results filter: far more Shorts per request than ytsearch
         queries = [(b, b.replace("-", " ")) for b in brands()] + [(None, q) for q in GENERIC + GENERIC_V2]
     else:
@@ -174,7 +224,7 @@ def cmd_search(limit: int | None, v2: bool = False, only: list | None = None) ->
         if tag + q in done:
             continue
         try:
-            if v2:
+            if v2 or v3:
                 url = f"https://www.youtube.com/results?search_query={quote_plus(q)}&sp=EgIYAQ%253D%253D"
                 p = run(["--flat-playlist", "-j", "--playlist-end", str(V2_N), url])
             else:
@@ -182,6 +232,10 @@ def cmd_search(limit: int | None, v2: bool = False, only: list | None = None) ->
         except Blocked as e:
             status(state="blocked", stage="search", query=q, error=str(e))
             raise SystemExit(f"BLOCKED during search: {e}") from e
+        if p.returncode != 0 and not p.stdout.strip():
+            if only is not None:
+                raise SearchFailed(f"{q!r}: rc {p.returncode}: {(p.stderr or '').strip()[-160:]}")
+            continue
         n_keep = 0
         for line in p.stdout.splitlines():
             try:

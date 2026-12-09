@@ -59,6 +59,13 @@ class Blocked(RuntimeError):
     pass
 
 
+class NetworkDown(RuntimeError):
+    """This Mac's connection failed (DNS, connect): no answer from YouTube, so nothing is marked done."""
+
+
+NET_WAIT_S, NET_MAX = 600, 6  # wait 10 min after a network failure; end the session after 6 in a row
+
+
 def log(msg: str) -> None:
     line = f"{datetime.now():%Y-%m-%d %H:%M:%S} {msg}"
     print(line, flush=True)
@@ -157,6 +164,8 @@ def fetch_one(c: dict) -> tuple[dict, dict | None]:
         fetched = tr.fetch()
     except Blocked:
         raise
+    except (requests.exceptions.ConnectionError, requests.exceptions.Timeout) as e:
+        raise NetworkDown(type(e).__name__) from e
     except (RequestBlocked, IpBlocked) as e:
         raise Blocked(type(e).__name__) from e
     except YouTubeRequestFailed as e:
@@ -222,14 +231,18 @@ def one_search() -> int:
     done = {r["query"] for r in C.read_jsonl(DATA / "searches.jsonl")}
     queries = [(b, b.replace("-", " ")) for b in C.brands()] + [(None, q) for q in C.GENERIC + C.GENERIC_V2]
     random.Random(0).shuffle(queries)
-    todo = [(b, q) for b, q in queries if "v2:" + q not in done]
+    todo = [("v2", b, q) for b, q in queries if "v2:" + q not in done]
+    todo += [("v3", None, q) for q in C.GENERIC_V3 if "v3:" + q not in done]  # 2026-12-07 batch, in list order
     if not todo:
         return -1
+    batch, b, q = todo[0]
     before = len(C.read_jsonl(DATA / "candidates.jsonl"))
     try:
-        C.cmd_search(limit=None, v2=True, only=[todo[0]])
+        C.cmd_search(limit=None, v2=batch == "v2", v3=batch == "v3", only=[(b, q)])
     except SystemExit as e:  # collect.py exits with "BLOCKED during search"
         raise Blocked(str(e)) from e
+    except C.SearchFailed as e:
+        raise NetworkDown(str(e)) from e
     return len(C.read_jsonl(DATA / "candidates.jsonl")) - before
 
 
@@ -278,8 +291,24 @@ def run_day(st: dict) -> None:
             cands = candidates_left()
             time.sleep(random.uniform(*GAP))
             sess["units"] += 1
+            try:
+                if not cands:
+                    added = one_search()
+                else:
+                    added = None
+                    row, video = fetch_one(cands[0])
+            except NetworkDown as e:
+                sess["net_fail"] = sess.get("net_fail", 0) + 1
+                log(f"network down ({e}); nothing recorded; wait {NET_WAIT_S // 60} min ({sess['net_fail']} in a row)")
+                if sess["net_fail"] >= NET_MAX:
+                    sess["network"] = True
+                    log("network down too long: ending the session")
+                    break
+                save_state(st)
+                time.sleep(NET_WAIT_S)
+                continue
+            sess["net_fail"] = 0
             if not cands:
-                added = one_search()
                 if added < 0:
                     log("no candidates and no searches left")
                     st["state"] = "exhausted"
@@ -287,7 +316,6 @@ def run_day(st: dict) -> None:
                 log(f"search: +{added} candidates")
                 save_state(st)
                 continue
-            row, video = fetch_one(cands[0])
             C.append(DATA / "attempts.jsonl", row)
             if video:
                 C.append(DATA / "videos.jsonl", video)
@@ -320,6 +348,9 @@ def run_day(st: dict) -> None:
         st["state"] = "done"
     elif st["state"] in ("exhausted", "error"):
         pass
+    elif sess.get("network"):
+        st["state"] = "waiting"
+        st["allowed_after"] = (now + timedelta(hours=1)).isoformat(timespec="seconds")
     elif sess["blocked"]:
         prev = st["sessions"][:-1]
         yesterday = (now - timedelta(days=1)).strftime("%Y-%m-%d")
