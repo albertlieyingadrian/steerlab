@@ -18,8 +18,12 @@ from pathlib import Path
 import numpy as np
 
 HERE = Path(__file__).resolve().parent
-DATA = HERE / "data"
-RESULTS = HERE / "results"
+COLLECTED = HERE / "data"  # the collector's own files (videos.jsonl, candidates, attempts) always live here
+# UGC_RUN=<name> keeps a later run apart from the published pilot: every downstream step reads and writes
+# data/runs/<name>/ and results/runs/<name>/ instead (the pilot, Model voice Ep 12, used the unnamed default).
+RUN = os.environ.get("UGC_RUN", "")
+DATA = COLLECTED / "runs" / RUN if RUN else COLLECTED
+RESULTS = HERE / "results" / "runs" / RUN if RUN else HERE / "results"
 # Frozen video set (user, Dec 5: train on what we have, don't wait for 300/500). The collector keeps appending to
 # data/videos.jsonl; every downstream step reads only this snapshot.
 VIDEOS = DATA / "videos_frozen.jsonl"

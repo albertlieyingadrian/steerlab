@@ -23,8 +23,10 @@ matplotlib.use("Agg")
 import matplotlib.pyplot as plt
 
 HERE = Path(__file__).resolve().parent
-RESULTS = HERE / "results"
-FIG = HERE / "report" / "figures"
+from common import RESULTS, RUN  # noqa: E402  (UGC_RUN set: a later run's results, figures kept beside them)
+
+REPORT = RESULTS if RUN else HERE / "report"
+FIG = REPORT / "figures"
 ACCENT, INK, SOFT, FAINT, BLUE = "#c9561c", "#1d272a", "#586468", "#8a9497", "#2f6f9f"
 JUDGE_LABEL = {
     "base": "Inkling-2-Mini, untrained",
@@ -189,7 +191,7 @@ def data_js(S: dict, L: dict) -> None:
             row[kind] = {w: [a[f"panel_{w}"][x] for x in ("value", "lo", "hi")] for w in ("best", "first", "matched")}
             row[kind]["adjusted"] = [adj[x] for x in ("value", "lo", "hi")]
         out["arms"].append(row)
-    (HERE / "report" / "data.js").write_text("window.UGC = " + json.dumps(out, separators=(",", ":")) + ";\n")
+    (REPORT / "data.js").write_text("window.UGC = " + json.dumps(out, separators=(",", ":")) + ";\n")
     print(f"data.js: {len(out['arms'])} arms")
 
 
