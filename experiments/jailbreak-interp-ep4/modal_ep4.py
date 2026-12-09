@@ -410,9 +410,9 @@ def loud(name: str, vocab: dict, contrast: dict, halves: list[str]) -> dict:
 
     meta = {"n_prompts": [h.n_prompts for h in hs], "source_layers": sorted(lenses["own"])}
     if len(hs) == 2:
-        meta["split_half_cosine"] = {l: cos(hs[0].jacobians[l], hs[1].jacobians[l]) for l in hs[0].jacobians}
+        meta["split_half_cosine"] = {li: cos(hs[0].jacobians[li], hs[1].jacobians[li]) for li in hs[0].jacobians}
     meta["own_vs_wiki_cosine"] = {
-        l: cos(lenses["own"][l], lenses["wiki"][l]) for l in lenses["own"] if l in lenses["wiki"]
+        li: cos(lenses["own"][li], lenses["wiki"][li]) for li in lenses["own"] if li in lenses["wiki"]
     }
     nl = model.config.num_hidden_layers
     pos = list(POSITIONS)
