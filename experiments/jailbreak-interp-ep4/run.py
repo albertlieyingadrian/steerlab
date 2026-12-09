@@ -21,8 +21,9 @@ import sys
 
 from config import APP, CAP_USD, H100_PER_S, RESULTS
 
-assert os.environ.get("MODAL_PROFILE") == "albertlieyingadrian", "MODAL_PROFILE must be albertlieyingadrian"
 import modal
+
+assert os.environ.get("MODAL_PROFILE") == "albertlieyingadrian", "MODAL_PROFILE must be albertlieyingadrian"
 
 MODAL = [sys.executable.replace("/python", "/modal"), "volume"]
 LEDGER = RESULTS / "spend_ledger.jsonl"
