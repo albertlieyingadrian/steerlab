@@ -38,4 +38,4 @@ no-stance twin, 81% and 89% through MLPs 23-35; but merging the adapters only in
 Data and columns: `results/README.md`. Their published CSVs (`results/theirs_original/`) stay in the lab; the
 public copy links to the PR instead.
 
-Spend: Modal $13.64 (billing report, `results/modal_billing.json`), no paid API calls.
+Spend: Modal $13.65 (billing report, `results/modal_billing.json`), no paid API calls.
