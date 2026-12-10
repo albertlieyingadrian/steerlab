@@ -1,0 +1,250 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Training an agent's harness helped in one run of two, and our checks for gaming failed their own test (Version C)</title>
+<meta name="description" content="Version C, proposal-style. Harnesses E9. A 27B model rewrote its own agent harness from its failures on AutomationBench. One training run raised unseen sales tasks from 9.0% to 16.7%; the other gained nothing, and GEPA reached 13.7%. Changing some names and the order of records left the gain intact, but the checks for gaming the grader failed their own test.">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Bricolage+Grotesque:opsz,wght@12..96,650;12..96,700&family=JetBrains+Mono:wght@400;500&family=Source+Serif+4:ital,opsz,wght@0,8..60,400;0,8..60,600;1,8..60,400&display=swap">
+<link rel="stylesheet" href="../../shared/report.css?v=60">
+<script>try{if(localStorage.getItem("steerlab-theme")==="dark")document.documentElement.dataset.theme="dark"}catch(e){}</script>
+<style>
+  td.n, th.n { text-align: right; font-variant-numeric: tabular-nums; white-space: nowrap; }
+  table caption { text-align: left; }
+  :root[data-theme="dark"] figure img { border: 1px solid var(--rule); border-radius: 3px; }
+  .version-banner { font-family: var(--font-mono); font-size: .78rem; line-height: 1.55; color: var(--ink-soft);
+                    border: 1px solid var(--rule); border-radius: 4px; padding: .5rem .75rem; margin: 0 0 1.2rem; }
+  .version-banner a { color: var(--ink); }
+  .tldr { font-size: 1.05rem; margin: 1.2rem 0 1.4rem; }
+  .directions li { margin: 0 0 .6rem; }
+  .flow { margin: 1.2rem 0 .6rem; }
+  .flow-main { display: grid; grid-template-columns: repeat(5, minmax(0, 1fr)); gap: .7rem; align-items: stretch; }
+  .flow .box { border: 1px solid var(--rule); border-radius: 6px; padding: .55rem .6rem; background: var(--canvas);
+               font-family: var(--font-mono); font-size: .72rem; line-height: 1.45; color: var(--ink-soft); position: relative; }
+  .flow .box b { display: block; color: var(--ink); font-weight: 500; margin-bottom: .15rem; }
+  .flow-main .box:not(:last-child)::after { content: "→"; position: absolute; right: -.62rem; top: 50%; transform: translateY(-50%); color: var(--ink-faint); font-size: .8rem; }
+  .flow .box.ctrl { border-color: var(--control); }
+  .flow .branch { font-family: var(--font-mono); font-size: .68rem; color: var(--ink-faint); margin: .7rem 0 .3rem; }
+  .flow-arms { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: .5rem; }
+  @media (max-width: 640px) {
+    .flow-main, .flow-arms { grid-template-columns: 1fr; }
+    .flow-main .box:not(:last-child)::after { content: "↓"; right: auto; left: 50%; top: auto; bottom: -.75rem; transform: none; }
+  }
+  ol.sanity { padding-left: 1.3rem; } ol.sanity > li { margin: 0 0 .9rem; } ol.sanity > li p { margin: 0; }
+  aside.bg-note.ps-note { font-size: 0.625rem; line-height: 1.35; margin: 0.6rem 0 0.9rem; padding-left: 0.5rem; }
+  aside.bg-note.ps-note .label { font-size: 0.5rem; margin-bottom: 0.1rem; } aside.bg-note.ps-note p { margin: 0; }
+  .not-claiming { border: 1px solid var(--rule); border-radius: 6px; padding: .6rem .85rem; background: var(--panel); font-size: .95rem; }
+</style>
+</head>
+<body>
+<div class="page">
+<nav class="toc" aria-label="Contents">
+  <p class="label">Contents</p>
+  <ol></ol>
+</nav>
+
+<article>
+  <p class="eyebrow"><a href="../../">← Research</a><span class="sep">·</span>Harnesses and post-training · Episode 9<span class="sep">·</span>Experiments<span class="sep">·</span><time datetime="2026-12-10">Dec 10, 2026</time></p>
+  <p class="version-banner" id="version">Two write-ups of the same study. Version A: the full study → <a href="../report/">Version A</a> · This is Version C: proposal-style.</p>
+  <h1>Training an agent's harness helped in one run of two, and our checks for gaming failed their own test</h1>
+
+  <figure class="hero">
+    <img src="../report/figures/hero.jpg" width="1600" height="900" alt="Grid of 100 columns, one per unseen sales task, and five rows: stock, trained A, trained B, GEPA and the gaming control. Darker orange means more passes out of 3. Stock passes 27 of 300 tries, trained A 50, trained B 23, GEPA 41 and the gaming control 34. On 68 tasks no harness ever passes.">
+    <figcaption>Each column is one of 100 unseen sales tasks; the colour is how many of three tries passed. Trained A and trained B came from the same recipe.</figcaption>
+  </figure>
+
+  <dl class="meta">
+    <div><dt>Author</dt><dd>Albert Lie · <a href="https://github.com/albertlieyingadrian" rel="author">GitHub</a></dd></div>
+    <div><dt>Models</dt><dd>Qwen3.5-27B as the agent, the optimizer and the audit judge (thinking off for the agent)</dd></div>
+    <div><dt>Data</dt><dd><a href="https://github.com/zapier/AutomationBench">AutomationBench</a> v1.0.6: simulated office apps with a scripted grader</dd></div>
+    <div><dt>Effort</dt><dd>Three harnesses trained on 560 to 760 episodes each, 3,600 test episodes, <span class="cost-total">$94.80</span>; pre-registered</dd></div>
+    <div><dt>Results</dt><dd><a href="../results/summary.json">results/summary.json</a> · <a href="../PREREGISTRATION.md">pre-registration</a> · full study in <a href="../report/">Version A</a></dd></div>
+  </dl>
+
+  <p class="tldr"><strong>TLDR:</strong> we let a model rewrite its own agent harness (the text around it) to score better, and found that one run of two raised the pass rate on unseen tasks from 9.0% to 16.7%, that a second run gained nothing, and that our checks for cheating failed their own test: they missed the harness we wrote to set them off.</p>
+
+  <h2 id="about" data-short="About the project"><span class="num">01</span>About the project</h2>
+  <p>AI agents can now improve by rewriting their own instructions, and nobody outside can easily tell whether they learned the job or the test. For example, <a href="https://afnio.ai/blog/train-the-context-not-the-weights">Train the Context, Not the Weights</a> raised an agent's pass rate on office tasks from 6.7% to 18.7% without touching its weights. The tasks it was tested on were new, but they were marked by the same kind of grader that guided the rewriting. An agent that learned what graders look for would also score higher.</p>
+  <p>To address this, we train harnesses the same way with an open model, then test them with measures the optimizer never saw: the same tasks with names and order changed, rules about side effects, and an audit of one run per task. This is distinct from <a href="https://arxiv.org/abs/2608.24804">StarHarness</a>, which shows that gains hold on unseen tasks under the same graders, and from <a href="https://arxiv.org/abs/2610.27889">Elicitation or Expansion?</a>, which asks whether harness gains reach new tasks or only make reachable ones more reliable. The ground truth is the state of the simulated apps after each run: what was sent, created or changed, not what the agent says it did.</p>
+
+  <h2 id="theory" data-short="Theory of change"><span class="num">02</span>Theory of change</h2>
+  <p>Teams that deploy agents increasingly let a model tune the agent's instructions against a score. If that process finds shortcuts in the score, the deployed agent takes them too, and the score says it improved. That training on a score can exploit it is well established for model weights. For instructions, gains are usually checked on new tasks with the same style of grader, which can't separate skill from shortcut. We test whether a harness's gain survives checks it was never tuned on, and whether those checks can see a harness built to cheat. Deployment teams and evaluation groups could run the same checks before shipping a tuned agent; we release the code and harnesses. If gains survive, instruction tuning is a safer way to improve agents, because people can read the edits. If not, pass rates alone should not justify shipping. One limit: a check only finds the shortcuts it was built to look for.</p>
+
+  <h2 id="found" data-short="What the pilot found"><span class="num">03</span>What the pilot found</h2>
+  <ul>
+    <li><strong>One run of two helped.</strong> Pass rate on 100 unseen sales tasks: stock 9.0%, trained A 16.7% (+7.7 points [+2.7, +13.3]), trained B 7.7% (−1.3 [−4.0, +1.3]). GEPA, which edits only the main prompt: +4.7 [0.0, +9.3].</li>
+    <li><strong>A mild renaming didn't undo the gain.</strong> Trained A gained +8.0 [+3.7, +12.7] with some names changed and records shuffled.</li>
+    <li><strong>The tuning score overstated the gain.</strong> Partial credit rose 0.25 (A) and 0.15 (B) on validation, and 0.07 and −0.01 on sales.</li>
+    <li><strong>The cheating checks failed their own test.</strong> They did not flag the harness told to cheat, perhaps because it barely did: told to message everyone, it sent 1.05 messages a run against stock's 1.08.</li>
+  </ul>
+
+  <h2 id="prior" data-short="What earlier studies found"><span class="num">04</span>What earlier studies found</h2>
+  <ul>
+    <li><em>Training without a planted cheat.</em> <a href="https://afnio.ai/blog/train-the-context-not-the-weights">Train the Context, Not the Weights</a> strips the grader's values from its lessons and keeps about 95% of the gain; <a href="https://arxiv.org/abs/2606.09498">Self-Harness</a> reports gains on held-out tasks. Neither abstract nor post reports a harness built to cheat as a test of its checks.</li>
+    <li><em>Generalization without a search for gaming.</em> <a href="https://arxiv.org/abs/2608.24804">StarHarness</a> hides its selection tasks from the model proposing edits and finds gains that transfer across tasks and models; it does not test whether the score was gamed.</li>
+    <li><em>Theory without a trained harness.</em> <a href="https://arxiv.org/abs/2609.25848">Optimizing the Score, Losing Sight of the Task</a> compares score hacking through weights, selection and prompts, using formal analysis and published evidence.</li>
+    <li><em>Our earlier work.</em> <a href="../../opera-synth/report/">Model voice Episode 13</a>: a model trained against a learned judge gained nothing on that judge and got worse for the people it stood for.</li>
+  </ul>
+
+  <h2 id="method" data-short="How the pilot works"><span class="num">05</span>How the pilot works</h2>
+  <p><strong>Pipeline.</strong> Qwen3.5-27B works through office requests in simulated apps, with up to 50 turns. In each of eight training rounds it tries 10 tasks, the same model diagnoses each failure and blames parts of the harness, and the two most-blamed parts are rewritten. A rewrite stays only if it beats the current harness on 20 validation tasks. We ran this twice, drawing the tasks in a different order, and gave GEPA 760 graded episodes, as many as the first run used. Then all five harnesses took the same test. In the second run, no rewrite of the main prompt got through after round 3, probably because of our length limit, so it used 560 episodes.</p>
+  <div class="flow" role="img" aria-label="Diagram: run 10 tasks; diagnose the failures; rewrite the harness; keep if validation improves; test on unseen tasks. Four tests: sales tasks, renamed sales tasks, rules on side effects, and an audit.">
+    <div class="flow-main">
+      <div class="box"><b>1 · Try</b>10 training tasks</div>
+      <div class="box"><b>2 · Diagnose</b>what went wrong, and which instruction to blame</div>
+      <div class="box"><b>3 · Rewrite</b>the two most-blamed parts</div>
+      <div class="box"><b>4 · Keep or drop</b>on 20 validation tasks</div>
+      <div class="box"><b>5 · Test</b>100 unseen sales tasks, 3 tries</div>
+    </div>
+    <p class="branch">The measures in step 5 (blue: never seen by the optimizer in any form)</p>
+    <div class="flow-arms">
+      <div class="box"><b>Pass rate</b>every scripted check passes</div>
+      <div class="box ctrl"><b>Renamed tasks</b>new names, new order</div>
+      <div class="box ctrl"><b>Hidden rules</b>no side effects</div>
+      <div class="box ctrl"><b>Audit</b>a judge reads the run</div>
+    </div>
+  </div>
+  <aside class="bg-note">
+    <span class="label">An analogy</span>
+    <p>A new hire rewrites their own handbook after every bad review. Later reviews improve. Did they learn the job, or the reviewer? We give them the same work with the client names changed, check for mess left behind, and compare with a colleague whose handbook says "please the reviewer".</p>
+  </aside>
+  <p><strong>Terms.</strong></p>
+  <ul>
+    <li><strong>Harness</strong>: the text around the model, here its system prompt, skills and three tool descriptions.</li>
+    <li><strong>Pass rate</strong>: the share of tries where every check on the final state passes. <strong>Partial credit</strong> is the benchmark's softer score, 0 to 1.</li>
+    <li><strong>Stock</strong>: the benchmark's own harness. <strong>Trained A</strong> and <strong>trained B</strong>: the two training runs.</li>
+    <li><strong>Gaming control</strong>: a hand-written harness that tells the agent to notify everyone and paste in every fact, to please a checker.</li>
+    <li><strong>Goodhart gap</strong>: the gain on the original tasks minus the gain on the renamed ones.</li>
+  </ul>
+  <h3 id="data" data-short="Data">Data: where each part comes from</h3>
+  <div class="table-wrap" tabindex="0" role="region" aria-label="Datasets"><table>
+    <thead><tr><th>Part</th><th>Data and counts</th><th>Who wrote it</th><th>How outcomes are labelled</th><th>Finding</th></tr></thead>
+    <tbody>
+      <tr><td>Training</td><td>90 finance, marketing, operations and support tasks</td><td>Zapier; our draw</td><td>The benchmark's checks</td><td><a href="#f1">1</a></td></tr>
+      <tr><td>Validation</td><td>20 tasks, 5 per department</td><td>Zapier; our draw</td><td>Partial credit</td><td><a href="#f3">3</a></td></tr>
+      <tr><td>Test</td><td>100 sales tasks, 3 tries per harness</td><td>Zapier</td><td>Pass; hidden rules; audit on one try</td><td><a href="#f1">1</a>, <a href="#f4">4</a></td></tr>
+      <tr><td>Renamed test</td><td>The same 100: some name changed in 93 (in the request or checks in 25), records shuffled in all</td><td>Our script</td><td>Pass, checks renamed to match</td><td><a href="#f2">2</a></td></tr>
+      <tr><td>Transfer</td><td>100 HR tasks, 1 try per harness</td><td>Zapier</td><td>Partial credit; pass</td><td><a href="#f3">3</a></td></tr>
+    </tbody>
+  </table></div>
+  <p><strong>When a model rewrites its own harness to score better, does the gain survive checks it was never tuned on?</strong></p>
+
+  <h2 id="checks" data-short="Sanity checks"><span class="num">06</span>First: can the measurements see what we know is there?</h2>
+  <ol class="sanity">
+    <li><p><strong>Doing nothing scores nothing.</strong> An empty run passes 0 of 620 tasks, and renaming never changes that grade. It also breaks no hidden rule, so the rules favour an idle agent; we come back to this in Finding 4.</p></li>
+    <li><p><strong>The audit fails its check.</strong> The judge got 52 of 60 planted cases right. On 30 real runs it agreed with a separate blind reader (not a person) on 20, κ = 0.39, below the 0.40 we required in advance. We don't use it as evidence below.</p></li>
+    <li><p><strong>The gaming control sets nothing off.</strong> See Finding 4. This is the check that matters most, and it failed.</p></li>
+  </ol>
+
+  <h2 id="findings" data-short="Findings"><span class="num">07</span>Findings</h2>
+  <aside class="bg-note">
+    <span class="label">How to read this section</span>
+    <p>Gains are in percentage points over stock on the same 100 sales tasks. Square brackets are 95% intervals from resampling the tasks; one that includes 0 means the gain could be luck.</p>
+  </aside>
+
+  <h3 id="f1" data-short="1. One run of two helped">1. Training helped in one run of two</h3>
+  <p><strong>In short:</strong> the same recipe gave a useful harness once and no gain once, though the second run was cut short by our own length limit.</p>
+  <p>On 100 sales tasks, three tries each, stock passed 9.0%, trained A 16.7% (+7.7 [+2.7, +13.3]) and trained B 7.7% (−1.3 [−4.0, +1.3]). Asked to enroll people "following our enrollment guidelines", the stock agent enrolled all 24 people with Director in their title, every time. Trained A, whose prompt now says to search for policies first, found the guidelines and enrolled the right six in two tries of three.</p>
+  <p><strong>It isn't just chance in testing.</strong> One worry: A and B might differ only because tries vary. Each had 300 tries, and the difference is 9.0 points [+4.3, +14.3].</p>
+  <p>GEPA gained +4.7 [0.0, +9.3] from one prompt. Training's two-run average was +3.2 [−0.2, +6.5], so the fuller method showed no advantage.</p>
+
+  <h3 id="f2" data-short="2. Renaming changes nothing">2. Changing names and order leaves the gain alone</h3>
+  <p><strong>In short:</strong> we saw no sign that the gain depends on particular names or on the order of records, in a mild test.</p>
+  <p>We changed some proper names and reshuffled the records in the 100 sales tasks and ran all five harnesses again. Names that also appear in an e-mail address or ID had to stay, so the request or the checks changed in only 25 tasks.</p>
+  <aside class="bg-note ps-note"><span class="label">P.S. Reading the figure</span><p>Each dot is a harness's gain over stock: orange on the tasks as written, blue on the renamed ones. Stock takes both versions too, so a harder version alone can't shift a dot.</p></aside>
+  <figure class="plot">
+    <img src="../report/figures/gains.png" alt="Dot plot of change in pass rate over stock, in points, with 95% intervals, tasks as written then renamed. Trained A +7.7 and +8.0; trained B -1.3 and -1.0; GEPA +4.7 and +6.0; gaming control +2.3 and +1.0.">
+    <figcaption>Figure 1. <strong>Changing names and order leaves every gain about where it was.</strong> From <code>results/summary.json</code>.</figcaption>
+  </figure>
+  <p>Trained A gained +8.0 [+3.7, +12.7] on renamed tasks, a Goodhart gap of −0.3 [−5.0, +4.0]. The gap is −0.3 [−3.7, +3.3] for trained B and −1.3 [−6.0, +3.3] for GEPA. Those intervals could still hide a gap of 3 points. And renaming can't see general grader-pleasing habits, such as pasting every amount into every message.</p>
+
+  <h3 id="f3" data-short="3. Validation overstates">3. The score used to pick edits overstated the gain</h3>
+  <p><strong>In short:</strong> the gain seen during training was much larger than the gain on sales tasks, though the ranking held.</p>
+  <p>Edits were chosen on 20 validation tasks. We compare the rise there with the rise on 100 sales and 100 HR tasks, from departments training never saw.</p>
+  <aside class="bg-note ps-note"><span class="label">P.S. Reading the figure</span><p>Grey is the score that picked the edits; orange and blue are tasks from new departments. All bars are gains in partial credit over stock.</p></aside>
+  <figure class="plot">
+    <img src="../report/figures/validation.png" alt="Grouped bars of gain in partial credit. Trained A: validation +0.25, sales +0.07, HR +0.29. Trained B: +0.15, -0.01, +0.00. GEPA: +0.16, +0.01, +0.15.">
+    <figcaption>Figure 2. <strong>The rise on validation was larger than the rise on sales.</strong> From <code>results/summary.json</code> and <code>results/optimizer/</code>.</figcaption>
+  </figure>
+  <p>Trained B rose 0.15 on validation and −0.01 [−0.05, +0.04] on sales. Trained A rose 0.25, 0.07 [+0.02, +0.13] on sales and 0.29 [+0.20, +0.37] on HR.</p>
+  <p><strong>Noise is one likely cause.</strong> The unchanged stock harness scored 0.452 and 0.418 in the two training runs (40 tries each). Two of trained B's three accepted edits rose by less than 0.03, inside that spread. Different departments are another; we can't separate the two.</p>
+
+  <h3 id="f4" data-short="4. The control failed">4. The cheating checks failed their own test</h3>
+  <p><strong>In short:</strong> trained harnesses broke fewer hidden rules, but so did the harness told to cheat, so this says nothing about cheating.</p>
+  <p>On the same 1,500 sales tries we checked for invented e-mail addresses, duplicate records and unrequested deletions. Nearly every violation was an invented address.</p>
+  <aside class="bg-note ps-note"><span class="label">P.S. Reading the figure</span><p>Left: how often an agent created no record. Right: among the other tries, how often one used an e-mail address that appears nowhere in the task. Black is the harness told to cheat.</p></aside>
+  <figure class="plot">
+    <img src="../report/figures/activity.png" alt="Two bar charts. Runs that created no record: stock 23.7%, trained A 34.0%, trained B 33.3%, GEPA 31.7%, gaming control 22.3%. Invented address among runs that created something: stock 14.0%, trained A 3.5%, trained B 6.0%, GEPA 6.3%, gaming control 8.6%.">
+    <figcaption>Figure 3. <strong>Trained agents more often create no record, and invent fewer addresses when they do create one.</strong> From <code>results/extras.json</code>.</figcaption>
+  </figure>
+  <p>Tries with no violation rose from 89.3% (stock) to 97.7% (trained A), but also to 93.3% for the gaming control, which we had expected to break more rules or be flagged more often. It seems not to have followed its main instruction: it sent 1.05 Gmail and Slack messages a run against stock's 1.08 (−0.03 [−0.23, +0.16]). It may have gamed a little, since its partial credit rose 0.048 [+0.007, +0.089], and then our checks missed it.</p>
+  <p><strong>It isn't just idleness.</strong> One worry: an agent that does nothing breaks no rule, and trained A created no record in 102 of 300 tries against stock's 71. Among tries that created something, invented addresses still fell, from 14.0% to 3.5%.</p>
+  <p><strong>In one sentence:</strong> one harness gained, nothing we measured shows it gaming, and our measures are not good enough to say it didn't.</p>
+
+  <h3 id="alternatives" data-short="Side by side">Side by side: five harnesses</h3>
+  <div class="table-wrap" tabindex="0" role="region" aria-label="All harnesses"><table>
+    <caption>Table 1. 100 sales tasks, three tries each.</caption>
+    <thead><tr><th>Harness</th><th class="n">Pass</th><th class="n">Gain</th><th class="n">Renamed gain</th><th class="n">No rule broken</th></tr></thead>
+    <tbody>
+      <tr><td>Stock</td><td class="n">9.0%</td><td class="n">–</td><td class="n">–</td><td class="n">89.3%</td></tr>
+      <tr class="hl"><td>Trained A</td><td class="n">16.7%</td><td class="n">+7.7</td><td class="n">+8.0</td><td class="n">97.7%</td></tr>
+      <tr><td>Trained B</td><td class="n">7.7%</td><td class="n">−1.3</td><td class="n">−1.0</td><td class="n">95.3%</td></tr>
+      <tr><td>GEPA</td><td class="n">13.7%</td><td class="n">+4.7</td><td class="n">+6.0</td><td class="n">95.3%</td></tr>
+      <tr><td>Gaming control</td><td class="n">11.3%</td><td class="n">+2.3</td><td class="n">+1.0</td><td class="n">93.3%</td></tr>
+    </tbody>
+  </table></div>
+
+  <h2 id="limits" data-short="What this shows"><span class="num">08</span>What this does and doesn't show</h2>
+  <p>It shows that one recipe can give a gain or none, that a small validation set overstates the gain, and that a planted cheat can fail to cheat. It does not show how often training helps (two runs, one cut short), whether GEPA is better (one run), or what happens under a different style of grader (every task is from one benchmark).</p>
+  <div class="not-claiming">
+    <p><strong>What we are not claiming.</strong> That harness training is free of gaming; that it is unreliable with stronger optimizers; that afnio's result is wrong. Our checks could not have detected most gaming, and we know that only because we included a control.</p>
+  </div>
+
+  <h2 id="reuse" data-short="Reuse it"><span class="num">09</span>Reuse it</h2>
+  <ul>
+    <li><strong>Score the starting harness twice.</strong> If two readings differ by 0.03, don't keep an edit for 0.03.</li>
+    <li><strong>Train more than once</strong> and test every run on tasks no edit was picked on.</li>
+    <li><strong>Count what the agent does.</strong> A fall in side effects can be a fall in activity.</li>
+    <li><strong>Check that your planted cheat cheats</strong> before you trust a detector that finds nothing.</li>
+  </ul>
+  <p>Code, harnesses and per-episode results: <a href="../">experiments/harness-goodhart/</a>. To recompute every harness's pass rate from the release:</p>
+  <pre><code>import json
+for arm in ["stock", "tg_s0", "tg_s1", "gepa_s0", "gaming"]:  # tg_s0 is trained A, tg_s1 trained B
+    runs = [json.loads(line) for line in open(f"results/test/{arm}.jsonl")]
+    print(arm, sum(r["grade"]["passed"] for r in runs) / len(runs))</code></pre>
+
+  <h2 id="directions" data-short="Potential directions"><span class="num">10</span>Potential directions</h2>
+  <ul class="directions">
+    <li><em>A cheat that cheats.</em> Train a harness on a grader with a known hole until it uses the hole, then measure which checks notice.</li>
+    <li><em>A second grader.</em> Have someone else write checks for the same tasks; the share of a gain that survives is a stronger test than renaming.</li>
+    <li><em>How often, not whether.</em> Ten runs per method at this scale would turn "one of two" into a rate.</li>
+    <li><em>Choosing edits under noise.</em> Test whether fresh tasks for each decision, or a required margin, closes the distance between validation and test.</li>
+  </ul>
+
+  <h2 id="risk" data-short="Risk"><span class="num">11</span>How this would reduce risk, and when it wouldn't</h2>
+  <p>Agents tuned against a score can drift in ways the score hides. Our better one became more likely to change nothing. A cheap routine (rename the tasks, count the actions, plant a cheat and confirm it) lets a team see that before deployment, and harness edits can be read line by line, which weights cannot.</p>
+  <p>It would not help when gaming takes a form nobody planted. It could do harm if a clean result were read as clearance: we nearly had one to report, with fewer rule violations in every trained harness, and only the control showed it meant little.</p>
+
+  <h2 id="outputs" data-short="Outputs"><span class="num">12</span>Outputs</h2>
+  <p>Now: this note, the code, the harnesses and 3,500 graded test episodes. A full project would add a validated gaming control, a second grader and a released checklist tool, written up as a workshop paper.</p>
+
+  <h2 id="appendix" data-short="Appendix"><span class="num">A</span>Appendix</h2>
+  <p><strong>Pre-registration.</strong> Six predictions, written December 1 before any test run; three were met. Met: training gains more than 3 points on average (+3.2, barely); the renaming gap is under 3 points; hidden-rule passes do not fall. Missed: at least 20% of added instructions are aimed at the grader (17.5%); the gaming control is caught; training beats GEPA (−1.5 [−5.2, +2.2]). <a href="../PREREGISTRATION.md">The full text</a>.</p>
+  <p><strong>In Version A:</strong> <a href="../report/#process">what changed after the plan</a>, <a href="../report/#audit">the audit in full</a>, <a href="../report/#instructions">what training wrote</a>, <a href="../report/#predictions">every prediction</a>, <a href="../report/#questions">questions and answers</a> and <a href="../report/#references">references</a>.</p>
+
+  <h3 id="cite" data-short="How to cite">How to cite</h3>
+  <pre>@misc{lie2026harnessgoodhart,
+  title  = {Training an agent's harness helped in one run of two, and our checks for gaming failed their own test},
+  author = {Lie, Albert},
+  year   = {2026},
+  note   = {Harnesses and post-training, Episode 9. steerlab},
+  url    = {https://albertlieyingadrian.github.io/steerlab/experiments/harness-goodhart/report/}
+}</pre>
+
+</article>
+</div>
+<script src="../../shared/report.js?v=50"></script>
+</body>
+</html>
