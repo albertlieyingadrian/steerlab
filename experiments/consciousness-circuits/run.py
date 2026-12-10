@@ -6,7 +6,8 @@
 Refuses to start when (a) MODAL_PROFILE is not albertlieyingadrian, (b) MAX_GPUS steps are already running, or
 (c) the ledger's estimated total plus the worst case of running steps and of this step would pass the hard cap. A
 step's worst case is max_hours (from the job, default the function timeout) x rate; the call is cancelled at
-max_hours, and the function timeout bounds it if the laptop disconnects. The ledger (results/spend_ledger.jsonl) uses an hourly rate per GPU type that includes CPU and memory;
+max_hours, and the function timeout bounds it if the laptop disconnects. The ledger (results/spend_ledger.jsonl)
+uses an hourly rate per GPU type that includes CPU and memory;
 Modal's billing report (results/modal_billing.json) is the figure of record. The prompt bank (data/prompts.json) and
 the git commit are added to every job here, so a job file only names what to run.
 """

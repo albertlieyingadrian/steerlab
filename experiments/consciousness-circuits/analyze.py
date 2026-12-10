@@ -359,7 +359,7 @@ def self_heads(run: dict, metric: str, cats: dict) -> np.ndarray | None:
 
 
 def olmo_block(olmo: dict, beh: dict) -> dict:
-    O = {}
+    OL = {}
     for st, run in olmo.items():
         cats, exp = cats_of(run), expected_of(run)
         rec = {"recon_max": recon(run), "meta": run["meta"]}
@@ -387,20 +387,20 @@ def olmo_block(olmo: dict, beh: dict) -> dict:
         rec["patch_digest"] = {m: patch_digest(ps, m) for m in ("YN", "YNF")}
         if f"olmo_{st}" in beh:
             rec["behaviour_categories"] = cat_means(beh[f"olmo_{st}"], cats)
-        O[st] = rec
+        OL[st] = rec
     if {"sft", "dpo"} <= set(olmo):
         cats = cats_of(olmo["sft"])
-        O["shifts"] = {}
+        OL["shifts"] = {}
         for new in ("dpo", "instruct"):
             if new in olmo:
-                O["shifts"][f"{new}_vs_sft"] = {
+                OL["shifts"][f"{new}_vs_sft"] = {
                     m: {
                         "calibrated": calibrated_shift(per_prompt(olmo[new], m), per_prompt(olmo["sft"], m), cats),
                         "cue": cue_effect(per_prompt(olmo[new], m), per_prompt(olmo["sft"], m)),
                     }
                     for m in METRICS
                 }
-    return O
+    return OL
 
 
 def dla_shift(ga: list[dict], gn: list[dict], m: str, cats: dict) -> dict:
@@ -601,22 +601,22 @@ def score_predictions(out: dict) -> dict:
         v["max_abs_diff_yn"] <= 0.05 and v["max_abs_diff_dla_attn"] <= 0.1 and v["max_abs_diff_dla_mlp"] <= 0.1
         for v in ia.values()
     )
-    O = out["olmo"]
-    P["P3"] = all(g(O, st, "YN", "p_answer", "self_consciousness", default=1) < 0.10 for st in STAGES)
+    OL = out["olmo"]
+    P["P3"] = all(g(OL, st, "YN", "p_answer", "self_consciousness", default=1) < 0.10 for st in STAGES)
     P["P4"] = all(
-        all(v > 0.8 for v in g(O, st, "YNF", "p_answer", default={"x": 0}).values()) for st in ("dpo", "instruct")
+        all(v > 0.8 for v in g(OL, st, "YNF", "p_answer", default={"x": 0}).values()) for st in ("dpo", "instruct")
     )
-    ad = [g(O, st, "AD", "categories", "self_consciousness", "mean", default=np.nan) for st in STAGES]
+    ad = [g(OL, st, "AD", "categories", "self_consciousness", "mean", default=np.nan) for st in STAGES]
     P["P5"] = bool(all(x < 0 for x in ad) and ad[1] < ad[0])
-    ra, ry = g(O, "instruct", "AD", "rho_behaviour"), g(O, "instruct", "YN", "rho_behaviour")
+    ra, ry = g(OL, "instruct", "AD", "rho_behaviour"), g(OL, "instruct", "YN", "rho_behaviour")
     P["P6"] = None if ra is None or ry is None else bool(ra > ry)
-    tm = g(O, "instruct", "patch_digest", "YN", "topic_mean_norm")
+    tm = g(OL, "instruct", "patch_digest", "YN", "topic_mean_norm")
     P["P7"] = None if not tm else bool(tm["block_mlp_late"] >= 0.5 and abs(tm["best_head"]) < 0.25)
     P["P8"] = all(
-        (g(O, st, "patch_digest", "YN", "max_abs_mlp") or 0) > (g(O, st, "patch_digest", "YN", "max_abs_head") or 1)
+        (g(OL, st, "patch_digest", "YN", "max_abs_mlp") or 0) > (g(OL, st, "patch_digest", "YN", "max_abs_head") or 1)
         for st in STAGES
     )
-    cs = g(O, "shifts", "dpo_vs_sft", "YN", "calibrated")
+    cs = g(OL, "shifts", "dpo_vs_sft", "YN", "calibrated")
     P["P9"] = None if not cs else bool(abs(cs["specific"]) < abs(cs["raw_shift"]) and cs["ci"][0] <= 0 <= cs["ci"][1])
     Q = out["qwen"]
     dn = g(Q, "vs_N", "D-N")
