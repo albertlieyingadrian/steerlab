@@ -19,7 +19,7 @@ from common import DATA, RESULTS, append_jsonl, judge_messages, questions, read_
 
 MODEL = "gpt-5.4-mini"
 PRICE = {"in": 0.75e-6, "cached": 0.075e-6, "out": 4.50e-6}  # USD per token, list price
-CAP_USD = 30.0
+CAP_USD = 90.0
 LEDGER = RESULTS / "spend_openai.jsonl"
 OUT = DATA / "outside.jsonl"
 
@@ -63,14 +63,20 @@ async def judge_all(jobs: list[dict], conc: int = 24) -> None:
             for attempt in range(5):
                 try:
                     r = await oa.chat.completions.create(
-                        model=MODEL, messages=msgs, reasoning_effort="low", max_completion_tokens=2000
+                        model=MODEL,
+                        messages=msgs,
+                        reasoning_effort="low",
+                        max_completion_tokens=2000,
                     )
                     break
                 except Exception as e:
                     if "insufficient_quota" in str(e) or "billing" in str(e).lower():
                         raise SystemExit(f"OpenAI refused payment: {e}") from e
                     if attempt == 4:
-                        return {**{k: job[k] for k in ("qid", "a", "b", "order")}, "choice": None}
+                        return {
+                            **{k: job[k] for k in ("qid", "a", "b", "order")},
+                            "choice": None,
+                        }
                     await asyncio.sleep(5 * (attempt + 1))
         u = r.usage
         cached = getattr(getattr(u, "prompt_tokens_details", None), "cached_tokens", 0) or 0
@@ -78,7 +84,10 @@ async def judge_all(jobs: list[dict], conc: int = 24) -> None:
         usage["cached"] += cached
         usage["out"] += u.completion_tokens
         usage["calls"] += 1
-        return {**{k: job[k] for k in ("qid", "a", "b", "order")}, "choice": parse(r.choices[0].message.content or "")}
+        return {
+            **{k: job[k] for k in ("qid", "a", "b", "order")},
+            "choice": parse(r.choices[0].message.content or ""),
+        }
 
     for i in range(0, len(jobs), 600):
         if spent() >= CAP_USD:
@@ -119,7 +128,17 @@ def main() -> None:
                 if (q["qid"], a, b, order) in done or q["qid"] not in tx[a] or q["qid"] not in tx[b]:
                     continue
                 x, y = (tx[a][q["qid"]], tx[b][q["qid"]]) if order == 0 else (tx[b][q["qid"]], tx[a][q["qid"]])
-                jobs.append({"q": q, "qid": q["qid"], "a": a, "b": b, "order": order, "x": x, "y": y})
+                jobs.append(
+                    {
+                        "q": q,
+                        "qid": q["qid"],
+                        "a": a,
+                        "b": b,
+                        "order": order,
+                        "x": x,
+                        "y": y,
+                    }
+                )
     print(f"{len(jobs)} outside-judge calls to make", flush=True)
     asyncio.run(judge_all(jobs))
     rows = read_jsonl(OUT)

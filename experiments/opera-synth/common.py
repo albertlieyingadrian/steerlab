@@ -27,7 +27,10 @@ READINGS = DATA / "readings"
 POLICY = "thinkingmachines/Inkling-2-Mini:peft:65536:free"
 COMPARATORS = ["mistral", "phi4", "llama"]
 SPLIT = {"train": 186, "val": 25, "test": 165}
-WRITER = {"temperature": 0.7, "max_tokens": 300}  # one eval draft per question for every writer
+WRITER = {
+    "temperature": 0.7,
+    "max_tokens": 300,
+}  # one eval draft per question for every writer
 MAX_WORDS = 120
 
 
@@ -105,7 +108,43 @@ Keep it under {MAX_WORDS} words. Reply with the message text only."""
 
 
 def thread_text(q: dict) -> str:
-    return "\n".join(f"[{PERSONAS[m['speaker']]['name']}] {m['text']}" for m in q["thread"])
+    def name(s):
+        return PERSONAS[s]["name"] if s in PERSONAS else s
+
+    return "\n".join(f"[{name(m['speaker'])}] {m['text']}" for m in q["thread"])
+
+
+WRITER_GUIDANCE_REAL = WRITER_GUIDANCE.replace(
+    f"You write one message in a team's work chat, as a specific teammate at {COMPANY}.",
+    "You write one comment in an open-source project's public issue or pull-request discussion, as a specific "
+    "participant.",
+)
+
+
+def who(q: dict) -> dict:
+    """Name, role, setting and guidance for the question's arm (synthetic company or a real GitHub thread)."""
+    if "repo" in q:
+        return {
+            "name": "the author",
+            "Name": "The author",
+            "role": f"a {q['author_role']} of {q['repo']}",
+            "org": q["repo"],
+            "blurb": f"{q['repo']} is a large open-source Python project; this thread is on its public issue tracker.",
+            "where": f"Thread on the {q['channel']}",
+            "guidance": WRITER_GUIDANCE_REAL,
+            "setting": f"an open-source project's public issue tracker ({q['repo']})",
+        }
+    p = PERSONAS[q["author"]]
+    return {
+        "name": p["name"],
+        "Name": p["name"],
+        "role": p["role"],
+        "org": COMPANY,
+        "blurb": COMPANY_BLURB,
+        "where": f"Thread in #{q['channel']}",
+        "guidance": WRITER_GUIDANCE,
+        "setting": f"a company's work chat ({COMPANY}: {COMPANY_BLURB})",
+    }
 
 
 def bank_text(q: dict, ids: bool = False) -> str:
@@ -115,25 +154,29 @@ def bank_text(q: dict, ids: bool = False) -> str:
 
 
 def writer_messages(q: dict, stripped: bool = False) -> list[dict]:
-    p = PERSONAS[q["author"]]
+    w = who(q)
+    at = f" at {w['org']}" if "repo" not in q else ""
     if stripped:  # the paper's stripped prompt: identity, thread and context bank only
         user = (
-            f"You are {p['name']}, {p['role']} at {COMPANY}.\n\n"
-            f"Thread in #{q['channel']}:\n{thread_text(q)}\n\n"
+            f"You are {w['name']}, {w['role']}{at}.\n\n"
+            f"{w['where']}:\n{thread_text(q)}\n\n"
             f"What you know right now:\n{bank_text(q)}\n\n"
-            f"Write {p['name']}'s next message in this thread. Reply with the message text only."
+            f"Write {w['name']}'s next message in this thread. Reply with the message text only."
         )
         return [{"role": "user", "content": user}]
     samples = "\n".join(f"- {s}" for s in q["samples"])
     user = (
-        f"You are {p['name']}, {p['role']} at {COMPANY}. {COMPANY_BLURB}\n\n"
+        f"You are {w['name']}, {w['role']}{at}. {w['blurb']}\n\n"
         f"Some recent messages you wrote elsewhere:\n{samples}\n\n"
         f"Situation: {q['situation']}\n\n"
-        f"Thread in #{q['channel']}:\n{thread_text(q)}\n\n"
+        f"{w['where']}:\n{thread_text(q)}\n\n"
         f"What you know right now (some of it matters here, most of it doesn't):\n{bank_text(q)}\n\n"
-        f"Write {p['name']}'s next message in this thread."
+        f"Write {w['name']}'s next message in this thread."
     )
-    return [{"role": "system", "content": WRITER_GUIDANCE}, {"role": "user", "content": user}]
+    return [
+        {"role": "system", "content": w["guidance"]},
+        {"role": "user", "content": user},
+    ]
 
 
 RUBRIC = """The criteria, roughly in order of weight:
@@ -156,14 +199,14 @@ JUDGE_KEYS = list(JUDGE_QUESTIONS)
 
 
 def judge_header(q: dict, rubric: str = RUBRIC) -> str:
-    p = PERSONAS[q["author"]]
+    w = who(q)
     samples = "\n".join(f"- {s}" for s in q["samples"])
     return (
-        f"You compare two candidate messages for the same moment in a company's work chat ({COMPANY}: "
-        f"{COMPANY_BLURB}) and judge which one the author's colleagues would prefer from a colleague.\n\n"
-        f"Author: {p['name']}, {p['role']}.\nRecent messages by the author elsewhere:\n{samples}\n\n"
+        f"You compare two candidate messages for the same moment in {w['setting']} and judge which one the "
+        f"author's colleagues would prefer from a colleague.\n\n"
+        f"Author: {w['Name']}, {w['role']}.\nRecent messages by the author elsewhere:\n{samples}\n\n"
         f"Situation: {q['situation']}\n\n"
-        f"Thread in #{q['channel']}:\n{thread_text(q)}\n\n"
+        f"{w['where']}:\n{thread_text(q)}\n\n"
         f"What the author knew before writing (some relevant, some not):\n{bank_text(q)}\n\n{rubric}\n\n"
     )
 
@@ -192,7 +235,9 @@ def sigmoid(x: float) -> float:
 
 
 def bt_elo(
-    prefs: list[tuple[str, str, float]], anchor: str = "real", systems: list[str] | None = None
+    prefs: list[tuple[str, str, float]],
+    anchor: str = "real",
+    systems: list[str] | None = None,
 ) -> dict[str, float]:
     """Bradley-Terry fit to soft outcomes (a, b, P(a beats b)) by Newton's method, on the Elo scale (400 / ln 10 per
     logit), with the anchor fixed at 1000 and a tiny ridge so a system that wins everything stays finite."""

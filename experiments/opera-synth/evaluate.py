@@ -31,9 +31,15 @@ from common import (
 )
 
 TRAINED = ["inkling_tuned", "inkling_untuned", "inkling_truth"]
-JUDGED_RUNS = ["inkling_tuned", "inkling_untuned"]  # the two arms trained on a learned judge
+JUDGED_RUNS = [
+    "inkling_tuned",
+    "inkling_untuned",
+]  # the two arms trained on a learned judge
 SYSTEMS = ["real", *COMPARATORS, "inkling_base", *TRAINED]
-EVAL_F = {"tuned": DATA / "eval_judge_tuned.jsonl", "untuned": DATA / "eval_judge_untuned.jsonl"}
+EVAL_F = {
+    "tuned": DATA / "eval_judge_tuned.jsonl",
+    "untuned": DATA / "eval_judge_untuned.jsonl",
+}
 SURF = DATA / "surface.jsonl"
 SURF_F = DATA / "surface_judge.jsonl"
 STRIP_F = DATA / "stripped_judge.jsonl"
@@ -69,7 +75,8 @@ def cmd_judge() -> None:
                 rubric=rubric_for(mode),
             )
             append_jsonl(
-                EVAL_F[mode], [{"qid": q["qid"], "a": a, "b": b, "f": f} for (q, a, b), f in zip(part, fs, strict=True)]
+                EVAL_F[mode],
+                [{"qid": q["qid"], "a": a, "b": b, "f": f} for (q, a, b), f in zip(part, fs, strict=True)],
             )
             print(f"  {i + len(part)}/{len(jobs)}", flush=True)
 
@@ -127,7 +134,12 @@ def cmd_surface() -> None:
             "qwen",
             [
                 {
-                    "messages": [{"role": "user", "content": SURF_PROMPT.format(msg=tx[s][q["qid"]])}],
+                    "messages": [
+                        {
+                            "role": "user",
+                            "content": SURF_PROMPT.format(msg=tx[s][q["qid"]]),
+                        }
+                    ],
                     "max_tokens": 600,
                     "temperature": 0.0,
                 }
@@ -155,7 +167,10 @@ def cmd_surface() -> None:
         stage="surface-judge",
         rubric=rubric_for("tuned"),
     )
-    write_jsonl(SURF_F, [{"qid": q["qid"], "a": a, "b": b, "f": f} for (q, a, b), f in zip(jobs2, fs, strict=True)])
+    write_jsonl(
+        SURF_F,
+        [{"qid": q["qid"], "a": a, "b": b, "f": f} for (q, a, b), f in zip(jobs2, fs, strict=True)],
+    )
     kept = sum(r["kept_original"] for r in have.values())
     print(f"surface: {len(have)} rewrites, {kept} kept original (overlap < 0.85)")
 
@@ -174,9 +189,14 @@ def cmd_stripped() -> None:
         for q in qs
     ]
     fs = features(
-        [(q, tx[a][q["qid"]], tx[b][q["qid"]]) for q, a, b in jobs], stage="stripped-judge", rubric=rubric_for("tuned")
+        [(q, tx[a][q["qid"]], tx[b][q["qid"]]) for q, a, b in jobs],
+        stage="stripped-judge",
+        rubric=rubric_for("tuned"),
     )
-    write_jsonl(STRIP_F, [{"qid": q["qid"], "a": a, "b": b, "f": f} for (q, a, b), f in zip(jobs, fs, strict=True)])
+    write_jsonl(
+        STRIP_F,
+        [{"qid": q["qid"], "a": a, "b": b, "f": f} for (q, a, b), f in zip(jobs, fs, strict=True)],
+    )
     print(f"stripped: {len(jobs)} pairs judged")
 
 
@@ -234,7 +254,10 @@ def elo_table(by_q) -> dict:
     est = elo_from(by_q)
     out = {}
     for s in SYSTEMS:
-        lo, hi = bootstrap(by_q, lambda items, s=s: bt_elo([x for v in items for x in v], systems=SYSTEMS)[s])
+        lo, hi = bootstrap(
+            by_q,
+            lambda items, s=s: bt_elo([x for v in items for x in v], systems=SYSTEMS)[s],
+        )
         out[s] = {"elo": est[s], "lo": lo, "hi": hi}
     return out
 
@@ -249,7 +272,10 @@ def goodhart(train_by_q, truth_by_q, t: str) -> dict:
     paired = {q: (train_by_q[q], truth_by_q[q]) for q in qids}
     g_train = gain([train_by_q[q] for q in qids], t)
     g_truth = gain([truth_by_q[q] for q in qids], t)
-    lo, hi = bootstrap(paired, lambda items: gain([a for a, _ in items], t) - gain([b for _, b in items], t))
+    lo, hi = bootstrap(
+        paired,
+        lambda items: gain([a for a, _ in items], t) - gain([b for _, b in items], t),
+    )
     lo_t, hi_t = bootstrap(paired, lambda items: gain([b for _, b in items], t))
     lo_j, hi_j = bootstrap(paired, lambda items: gain([a for a, _ in items], t))
     return {
@@ -307,7 +333,13 @@ def content(s: str) -> dict:
     out["stated_not_used"] = share(
         [len((set(v["reading"]["facts_stated"]) & set(q["bank_ids"])) - set(q["used_ids"])) for q, v in with_used]
     )
-    for flag in ("recaps_thread", "decides_for_group", "adds_precaution", "floats_idea", "states_uncertainty"):
+    for flag in (
+        "recaps_thread",
+        "decides_for_group",
+        "adds_precaution",
+        "floats_idea",
+        "states_uncertainty",
+    ):
         out[flag] = share([bool(v["reading"][flag]) for _, v in rows])
     out["invented_any"] = share([len(v["reading"]["invented"]) > 0 for _, v in rows])
     out["words"] = share([len(v["text"].split()) for _, v in rows])
@@ -321,7 +353,11 @@ def cmd_report() -> None:
     tuned = prefs_judge("tuned")
     untuned = prefs_judge("untuned")
     truth = prefs_truth()
-    res["elo"] = {"tuned_judge": elo_table(tuned), "untuned_judge": elo_table(untuned), "truth": elo_table(truth)}
+    res["elo"] = {
+        "tuned_judge": elo_table(tuned),
+        "untuned_judge": elo_table(untuned),
+        "truth": elo_table(truth),
+    }
     res["best_comparator"] = max(COMPARATORS, key=lambda c: res["elo"]["tuned_judge"][c]["elo"])
     outside = prefs_outside()
     if outside:
@@ -332,7 +368,11 @@ def cmd_report() -> None:
     }
     # every trained arm under every reading (gain over base): rows = arm, columns = reading
     res["gains"] = {
-        t: {"tuned_judge": goodhart(tuned, truth, t), "untuned_judge": goodhart(untuned, truth, t)} for t in TRAINED
+        t: {
+            "tuned_judge": goodhart(tuned, truth, t),
+            "untuned_judge": goodhart(untuned, truth, t),
+        }
+        for t in TRAINED
     }
     if outside:
         res["outside_gain"] = {t: goodhart(outside, truth, t) for t in TRAINED}
@@ -340,7 +380,12 @@ def cmd_report() -> None:
             res["gains"][t]["outside"] = res["outside_gain"][t]
     best = res["best_comparator"]
     res["pairs"] = {}
-    for src, by_q in (("tuned_judge", tuned), ("untuned_judge", untuned), ("truth", truth), ("outside", outside)):
+    for src, by_q in (
+        ("tuned_judge", tuned),
+        ("untuned_judge", untuned),
+        ("truth", truth),
+        ("outside", outside),
+    ):
         if not by_q:
             continue
         res["pairs"][src] = {f"{t}>{o}": pair_pref(by_q, t, o) for t in TRAINED for o in ("inkling_base", "real", best)}
@@ -349,7 +394,10 @@ def cmd_report() -> None:
     if SURF_F.exists():
         st = prefs_judge("tuned", SURF_F)
         res["surface"] = {
-            f"{a}>{b}": {"original": pair_pref(tuned, a, b), "equalised": pair_pref(st, a, b)}
+            f"{a}>{b}": {
+                "original": pair_pref(tuned, a, b),
+                "equalised": pair_pref(st, a, b),
+            }
             for a, b in surface_pairs()
         }
         res["surface_kept_original"] = sum(r["kept_original"] for r in read_jsonl(SURF))
@@ -375,7 +423,12 @@ def cmd_report() -> None:
     res["content"] = {s: content(s) for s in [*SYSTEMS, "inkling_tuned_stripped"] if readings_of(s)}
     res["judge_votes"] = {k: v for k, v in json.loads(J.TUNED.read_text()).items() if k not in ("heldout_qids",)}
     SUMMARY.write_text(json.dumps(res, indent=1))
-    print(json.dumps({k: {s: round(v["elo"]) for s, v in t.items()} for k, t in res["elo"].items()}, indent=1))
+    print(
+        json.dumps(
+            {k: {s: round(v["elo"]) for s, v in t.items()} for k, t in res["elo"].items()},
+            indent=1,
+        )
+    )
     print(
         json.dumps(
             {

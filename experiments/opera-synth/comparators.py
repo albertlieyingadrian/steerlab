@@ -11,10 +11,8 @@ import argparse
 
 from common import (
     COMPARATORS,
-    DRAFTS,
     WRITER,
     clean_draft,
-    questions,
     read_jsonl,
     write_jsonl,
     writer_messages,
@@ -22,10 +20,14 @@ from common import (
 from serve import chat
 
 
-def run(key: str) -> None:
-    out = DRAFTS / f"{key}.jsonl"
+def run(key: str, arm: str = "synth") -> None:
+    import arm_data
+
+    A = arm_data.load(arm)
+    out = A.drafts_dir / f"{key}.jsonl"
+    out.parent.mkdir(parents=True, exist_ok=True)
     have = {r["qid"]: r for r in read_jsonl(out)}
-    qs = [q for q in questions() if q["qid"] not in have or not have[q["qid"]]["text"]]
+    qs = [q for q in A.questions() if q["qid"] not in have or not have[q["qid"]]["text"]]
     items = [{"messages": writer_messages(q), **WRITER} for q in qs]
     rows = chat(key, items, stage=f"drafts-{key}", chunk=400)
     for q, r in zip(qs, rows, strict=True):
@@ -47,9 +49,10 @@ def run(key: str) -> None:
 def main() -> None:
     ap = argparse.ArgumentParser()
     ap.add_argument("--key", choices=COMPARATORS)
+    ap.add_argument("--arm", default="synth")
     a = ap.parse_args()
     for k in [a.key] if a.key else COMPARATORS:
-        run(k)
+        run(k, a.arm)
 
 
 if __name__ == "__main__":

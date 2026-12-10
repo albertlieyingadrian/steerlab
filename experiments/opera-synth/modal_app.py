@@ -25,7 +25,11 @@ import modal
 VOL = "/vol"
 app = modal.App("opera-synth")
 volume = modal.Volume.from_name("opera-synth", create_if_missing=True)
-ENV = {"HF_HOME": f"{VOL}/hf", "HF_HUB_ENABLE_HF_TRANSFER": "1", "TOKENIZERS_PARALLELISM": "false"}
+ENV = {
+    "HF_HOME": f"{VOL}/hf",
+    "HF_HUB_ENABLE_HF_TRANSFER": "1",
+    "TOKENIZERS_PARALLELISM": "false",
+}
 image = (
     modal.Image.debian_slim(python_version="3.11")
     .pip_install("vllm==0.10.1.1", "transformers==4.55.4", "hf_transfer==0.1.9", "numpy")
@@ -39,7 +43,10 @@ image_new = (
 
 MODELS = {
     "qwen": {"id": "Qwen/Qwen3-30B-A3B-Instruct-2507-FP8"},
-    "gemma": {"id": "google/gemma-3-27b-it", "kw": {"limit_mm_per_prompt": {"image": 0}}},
+    "gemma": {
+        "id": "google/gemma-3-27b-it",
+        "kw": {"limit_mm_per_prompt": {"image": 0}},
+    },
     # Mistral-Small-3.2-24B-2506 failed under vLLM 0.10.1.1 (fp8: word salad; bf16: CUDA illegal memory access in the
     # mistral-format path), so the comparator is the same family's Mistral-Small-24B-Instruct-2501 in HF format.
     "mistral": {"id": "mistralai/Mistral-Small-24B-Instruct-2501"},
@@ -95,12 +102,23 @@ class _Server:
         t0 = time.time()
         groups: dict = {}
         for i, it in enumerate(items):
-            k = (it.get("max_tokens", 512), it.get("temperature", 0.0), it.get("top_p", 1.0), it.get("n", 1))
+            k = (
+                it.get("max_tokens", 512),
+                it.get("temperature", 0.0),
+                it.get("top_p", 1.0),
+                it.get("n", 1),
+            )
             groups.setdefault(k, []).append(i)
         out = [None] * len(items)
         for (mt, temp, top_p, n), idx in groups.items():
             params = SamplingParams(
-                max_tokens=mt, temperature=temp, top_p=top_p, top_k=-1, n=n, repetition_penalty=1.0, seed=None
+                max_tokens=mt,
+                temperature=temp,
+                top_p=top_p,
+                top_k=-1,
+                n=n,
+                repetition_penalty=1.0,
+                seed=None,
             )
             res = self.llm.generate(self._texts([items[i]["messages"] for i in idx]), params, use_tqdm=False)
             for i, r in zip(idx, res, strict=False):
@@ -126,7 +144,12 @@ class _Server:
                 t = (v.decoded_token or "").strip()
                 if t in it["options"] and (t not in best or v.logprob > best[t]):
                     best[t] = v.logprob
-            out.append({"lp": {o: best.get(o) for o in it["options"]}, "top": r.outputs[0].text})
+            out.append(
+                {
+                    "lp": {o: best.get(o) for o in it["options"]},
+                    "top": r.outputs[0].text,
+                }
+            )
         return {"rows": out, "seconds": time.time() - t0}
 
 

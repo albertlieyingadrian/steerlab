@@ -186,7 +186,10 @@ def cmd_samples() -> None:
                 {
                     "role": "user",
                     "content": SAMPLES_PROMPT.format(
-                        blurb=COMPANY_BLURB, name=PERSONAS[k]["name"], role=PERSONAS[k]["role"], style=style_card(k)
+                        blurb=COMPANY_BLURB,
+                        name=PERSONAS[k]["name"],
+                        role=PERSONAS[k]["role"],
+                        style=style_card(k),
                     ),
                 }
             ],
@@ -231,9 +234,10 @@ hint of what {author} should say.
 Return JSON only: {{"topic": "...", "situation": "...", "messages": [{{"speaker": "<key>", "text": "..."}}]}}"""
 
 
-def thread_specs(facts: list[dict]) -> list[dict]:
-    rng = random.Random(0)
-    authors = [list(PERSONAS)[i % len(PERSONAS)] for i in range(N_QUESTIONS)]
+def thread_specs(facts: list[dict], n: int = N_QUESTIONS, seed: int = 0, start: int = 0) -> list[dict]:
+    """seed 0, n 376: the original questions; seed 1 with start 376: the stage-2 extension (more held-out questions)."""
+    rng = random.Random(seed)
+    authors = [list(PERSONAS)[i % len(PERSONAS)] for i in range(n)]
     rng.shuffle(authors)
     specs = []
     for i, a in enumerate(authors):
@@ -251,7 +255,7 @@ def thread_specs(facts: list[dict]) -> list[dict]:
         parts = list(dict.fromkeys(parts))[:n_others]
         specs.append(
             {
-                "qid": f"q{i + 1:03d}",
+                "qid": f"q{start + i + 1:03d}",
                 "author": a,
                 "project": proj,
                 "week": week,
@@ -262,10 +266,18 @@ def thread_specs(facts: list[dict]) -> list[dict]:
     return specs
 
 
-def cmd_threads() -> None:
+EXTEND = {
+    "n": 260,
+    "seed": 1,
+    "val": 25,
+}  # stage 2: 25 more validation and 235 more test questions
+
+
+def cmd_threads(extend: bool = False) -> None:
     facts = read_jsonl(FACTS)
     done = {r["qid"] for r in read_jsonl(THREADS)}
-    specs = [s for s in thread_specs(facts) if s["qid"] not in done]
+    specs = thread_specs(facts) if not extend else thread_specs(facts, EXTEND["n"], EXTEND["seed"], N_QUESTIONS)
+    specs = [s for s in specs if s["qid"] not in done]
     for _attempt in range(3):
         if not specs:
             break
@@ -335,7 +347,10 @@ def cmd_threads() -> None:
                 )
             except (AssertionError, KeyError, TypeError, AttributeError):
                 retry.append(s)
-        print(f"threads: {len(specs) - len(retry)} written, {len(retry)} to retry", flush=True)
+        print(
+            f"threads: {len(specs) - len(retry)} written, {len(retry)} to retry",
+            flush=True,
+        )
         specs = retry
     print(f"threads total: {len(read_jsonl(THREADS))}")
 
@@ -393,7 +408,13 @@ def cmd_messages() -> None:
         if t["qid"] in done:
             continue
         rng = random.Random(int(t["qid"][1:]))
-        todo.append({**t, **make_bank(t, facts, rng), "samples": rng.sample(samples[t["author"]], 4)})
+        todo.append(
+            {
+                **t,
+                **make_bank(t, facts, rng),
+                "samples": rng.sample(samples[t["author"]], 4),
+            }
+        )
     for _attempt in range(3):
         if not todo:
             break
@@ -449,9 +470,26 @@ def cmd_messages() -> None:
                 )
             except (AssertionError, KeyError, TypeError, AttributeError):
                 retry.append(q)
-        print(f"messages: {len(todo) - len(retry)} written, {len(retry)} to retry", flush=True)
+        print(
+            f"messages: {len(todo) - len(retry)} written, {len(retry)} to retry",
+            flush=True,
+        )
         todo = retry
     print(f"messages total: {len(read_jsonl(MESSAGES))}")
+
+
+def cmd_split_extend() -> None:
+    """Stage 2: keep every original question's split; the 260 new questions become 25 val and 235 test."""
+    old = {q["qid"]: q for q in read_jsonl(QUESTIONS)}
+    new = sorted((r for r in read_jsonl(MESSAGES) if r["qid"] not in old), key=lambda r: r["qid"])
+    order = [r["qid"] for r in new]
+    random.Random(1).shuffle(order)
+    val = set(order[: EXTEND["val"]])
+    rows = list(old.values()) + [{**r, "split": "val" if r["qid"] in val else "test"} for r in new]
+    write_jsonl(QUESTIONS, rows)
+    from collections import Counter
+
+    print(Counter(q["split"] for q in rows))
 
 
 def cmd_split() -> None:
@@ -472,11 +510,32 @@ def cmd_split() -> None:
 
 def main() -> None:
     ap = argparse.ArgumentParser()
-    ap.add_argument("stage", choices=["facts", "samples", "threads", "messages", "split"])
+    ap.add_argument(
+        "stage",
+        choices=[
+            "facts",
+            "samples",
+            "threads",
+            "messages",
+            "split",
+            "extend",
+            "split-extend",
+        ],
+    )
     a = ap.parse_args()
-    {"facts": cmd_facts, "samples": cmd_samples, "threads": cmd_threads, "messages": cmd_messages, "split": cmd_split}[
-        a.stage
-    ]()
+    if a.stage == "extend":
+        cmd_threads(extend=True)
+        cmd_messages()
+        return
+    stages = {
+        "facts": cmd_facts,
+        "samples": cmd_samples,
+        "threads": cmd_threads,
+        "messages": cmd_messages,
+        "split": cmd_split,
+        "split-extend": cmd_split_extend,
+    }
+    stages[a.stage]()
 
 
 if __name__ == "__main__":
