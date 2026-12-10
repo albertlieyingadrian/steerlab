@@ -102,7 +102,9 @@ def measure(
                 "dla_mlp": r["dla_mlp"],
                 "recon_error": r["recon_error"],
                 "n_tokens": ids.shape[1],
-                "top": [[tok.decode([i]), float(q)] for q, i in zip(top.values.tolist(), top.indices.tolist())],
+                "top": [
+                    [tok.decode([i]), float(q)] for q, i in zip(top.values.tolist(), top.indices.tolist(), strict=True)
+                ],
             }
             heads[f"{p['id']}|{key_out}"] = np.asarray(r["dla_heads"], dtype=np.float32)
         lp_a, lp_d, lo = ad_logodds(model, tok, t["AD"], p["ad_rest"], dev)

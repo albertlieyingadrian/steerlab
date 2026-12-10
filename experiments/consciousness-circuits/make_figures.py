@@ -91,7 +91,8 @@ def fig_lens(A):
             ax.axvline(cr, color=EMBER, lw=0.8, ls=":")
         ax.axhline(0, color=INK, lw=0.6)
         say(
-            f"fig1 {st}: self lens at L16 {lc['self_consciousness'][16]:.2f}, final {lc['self_consciousness'][-1]:.2f}, "
+            f"fig1 {st}: self lens at L16 {lc['self_consciousness'][16]:.2f}, "
+            f"final {lc['self_consciousness'][-1]:.2f}, "
             f"crossing {cr}"
         )
         style(ax, f"Olmo 3 7B {STAGE_LABEL[st]}")
@@ -358,7 +359,7 @@ def hero(A):
     rows = load_rows("olmo_instruct")
     if not rows:
         return
-    order = list(CAT_STYLE) + ["cue", "nocue"]
+    order = [*list(CAT_STYLE), "cue", "nocue"]
     rows = sorted(rows, key=lambda r: (order.index(r["category"]), r["YN"]["diff"]))
     a = np.array([r["YN"]["lens"] for r in rows]).T[::-1]  # top row = output
     cmap = LinearSegmentedColormap.from_list("ember", ["#f2b48e", "#c9561c", "#15110e", "#2c4f7a", "#9db7d6"])
