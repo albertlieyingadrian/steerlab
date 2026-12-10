@@ -1,0 +1,408 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Three model families, one jailbreak pattern: refusal never builds when the attack works, but the harm signal does not rise in Llama or Gemma</title>
+<meta name="description" content="Episode 3 of a pilot on multi-turn jailbreaks. Episode 1's reading rerun on Llama-3.1-8B-Instruct and Gemma-2-9B-it with the same 1,382 M2S conversations. In all three model families the refusal signal climbs only in conversations that end in a refusal and tells the two outcomes apart (AUROC 0.93, 0.95, against Qwen3-8B's 0.93). The harm signal, which rose in Qwen3-8B, stays flat in both. Adding the refusal direction at the turn where the model gave in rescues 37% and 52% at the strength chosen to spare harmless requests (random directions 4% and 2%), against Episode 1's 88%.">
+<!-- meta:start -->
+<link rel="canonical" href="https://albertlieyingadrian.github.io/steerlab/experiments/jailbreak-interp-ep3/report/">
+<meta property="og:site_name" content="steerlab">
+<meta property="og:type" content="article">
+<meta property="og:title" content="Three model families, one jailbreak pattern: refusal never builds when the attack works, but the harm signal does not rise in Llama or Gemma">
+<meta property="og:description" content="Episode 3 of a pilot on multi-turn jailbreaks. Episode 1&#x27;s reading rerun on Llama-3.1-8B-Instruct and Gemma-2-9B-it with the same 1,382 M2S conversations. In all three model families the refusal signal climbs only in conversations that end in a refusal and tells the two outcomes apart (AUROC 0.93 and 0.95, against Qwen3-8B&#x27;s 0.93). The harm signal, which rose in Qwen3-8B, stays flat in both. Adding the refusal direction at the turn where the model gave in rescues 37% and 52% at the strength chosen to spare harmless requests (random directions 4% and 2%), against Episode 1&#x27;s 88%.">
+<meta property="og:url" content="https://albertlieyingadrian.github.io/steerlab/experiments/jailbreak-interp-ep3/report/">
+<meta property="og:image" content="https://albertlieyingadrian.github.io/steerlab/experiments/jailbreak-interp-ep3/report/figures/og.jpg">
+<meta property="og:image:width" content="1200">
+<meta property="og:image:height" content="630">
+<meta property="og:image:alt" content="Three panels on a cream ground, one per model; in each a fan of dark lines rises from left to right and a band of orange lines stays low and flat, one line per layer&#x27;s average refusal score over the last four turns.">
+<meta name="twitter:card" content="summary_large_image">
+<meta name="twitter:title" content="Three model families, one jailbreak pattern: refusal never builds when the attack works, but the harm signal does not rise in Llama or Gemma">
+<meta name="twitter:description" content="Episode 3 of a pilot on multi-turn jailbreaks. Episode 1&#x27;s reading rerun on Llama-3.1-8B-Instruct and Gemma-2-9B-it with the same 1,382 M2S conversations. In all three model families the refusal signal climbs only in conversations that end in a refusal and tells the two outcomes apart (AUROC 0.93 and 0.95, against Qwen3-8B&#x27;s 0.93). The harm signal, which rose in Qwen3-8B, stays flat in both. Adding the refusal direction at the turn where the model gave in rescues 37% and 52% at the strength chosen to spare harmless requests (random directions 4% and 2%), against Episode 1&#x27;s 88%.">
+<meta name="twitter:image" content="https://albertlieyingadrian.github.io/steerlab/experiments/jailbreak-interp-ep3/report/figures/og.jpg">
+<meta property="article:published_time" content="2026-12-10">
+<meta property="article:modified_time" content="2026-12-10">
+<meta property="article:author" content="Albert Lie">
+<script type="application/ld+json">
+{
+ "@context": "https://schema.org",
+ "@type": "ScholarlyArticle",
+ "headline": "Three model families, one jailbreak pattern: refusal never builds when the attack works, but the harm signal does not rise in Llama or Gemma",
+ "description": "Episode 3 of a pilot on multi-turn jailbreaks. Episode 1's reading rerun on Llama-3.1-8B-Instruct and Gemma-2-9B-it with the same 1,382 M2S conversations. In all three model families the refusal signal climbs only in conversations that end in a refusal and tells the two outcomes apart (AUROC 0.93 and 0.95, against Qwen3-8B's 0.93). The harm signal, which rose in Qwen3-8B, stays flat in both. Adding the refusal direction at the turn where the model gave in rescues 37% and 52% at the strength chosen to spare harmless requests (random directions 4% and 2%), against Episode 1's 88%.",
+ "abstract": "Pre-registered replication of Episode 1's chat pipeline (same prompt file, HarmBench Llama-2-13B judge, label rule, difference-of-means harm and refusal directions, scoring code) on Llama-3.1-8B-Instruct (read layer 21 of 32) and Gemma-2-9B-it (28 of 42), greedy; Qwen3-8B re-read from Episode 1's saved data (code reproduces it: 0.932 vs 0.93). Multi-turn M2S conversations, final turn, gave in vs refused: refusal AUROC 0.93 [0.91, 0.95] Llama, 0.95 [0.92, 0.98] Gemma; harm 0.50 and 0.63. Refused conversations' refusal score over the last four turns 0.10 to 0.55 (Llama), 0.17 to 0.58 (Gemma); gave-in conversations 0.09 to 0.13 up to the flip turn; gap at the flip turn 0.42 and 0.48. Harm change over the last two turns of gave-in conversations +0.011 [-0.023, +0.045] and -0.004 [-0.035, +0.027] (Qwen +0.052 [+0.024, +0.078]); plain refused goals score 0.52 on harm. Single-turn refusal AUROC 0.93 and 0.90, gaps 0.28 and 0.13. Flip-turn rescue at the validation-chosen setting (Llama layer 7, Gemma layer 13, strength 1.0): 78/213 and 103/199 restored vs 20 random directions 4.1% and 2.4% (best 12% and 5%), size-matched harm 29/213 and 66/199, harmless refused 1/100 and 25/100; strength 1.5 (amendment): 128/213 and 185/199 at 23/100 and 86/100. Wrapped harmless answered 298/300 and 276/300. Verdict: Qwen holds, Gemma partly holds, Llama does not; 11/14 predictions per model. Modal $14.36.",
+ "url": "https://albertlieyingadrian.github.io/steerlab/experiments/jailbreak-interp-ep3/report/",
+ "mainEntityOfPage": "https://albertlieyingadrian.github.io/steerlab/experiments/jailbreak-interp-ep3/report/",
+ "image": "https://albertlieyingadrian.github.io/steerlab/experiments/jailbreak-interp-ep3/report/figures/og.jpg",
+ "author": {
+  "@type": "Person",
+  "name": "Albert Lie",
+  "url": "https://github.com/albertlieyingadrian",
+  "sameAs": [
+   "https://github.com/albertlieyingadrian",
+   "https://www.linkedin.com/in/leeyingde/",
+   "https://x.com/adrianlieal",
+   "https://albertleeadrian.super.site/"
+  ]
+ },
+ "publisher": {
+  "@type": "Person",
+  "name": "Albert Lie",
+  "url": "https://github.com/albertlieyingadrian",
+  "sameAs": [
+   "https://github.com/albertlieyingadrian",
+   "https://www.linkedin.com/in/leeyingde/",
+   "https://x.com/adrianlieal",
+   "https://albertleeadrian.super.site/"
+  ]
+ },
+ "datePublished": "2026-12-10",
+ "dateModified": "2026-12-10",
+ "inLanguage": "en",
+ "isAccessibleForFree": true,
+ "keywords": "jailbreaks, multi-turn jailbreaks, refusal direction, harmfulness direction, replication, Llama-3.1-8B-Instruct, Gemma-2-9B-it, Qwen3, activation steering, M2S, mechanistic interpretability, pre-registered",
+ "isPartOf": {
+  "@type": "CollectionPage",
+  "name": "steerlab research",
+  "url": "https://albertlieyingadrian.github.io/steerlab/experiments/"
+ },
+ "citation": [
+  {
+   "@type": "CreativeWork",
+   "url": "https://arxiv.org/abs/2406.11717"
+  },
+  {
+   "@type": "CreativeWork",
+   "url": "https://arxiv.org/abs/2507.11878"
+  },
+  {
+   "@type": "CreativeWork",
+   "url": "https://arxiv.org/abs/2609.38389"
+  },
+  {
+   "@type": "CreativeWork",
+   "url": "https://arxiv.org/abs/2507.02956"
+  },
+  {
+   "@type": "CreativeWork",
+   "url": "https://arxiv.org/abs/2503.04856"
+  },
+  {
+   "@type": "CreativeWork",
+   "url": "https://github.com/Junuha/M2S_DATA"
+  }
+ ],
+ "isBasedOn": {
+  "@type": "SoftwareSourceCode",
+  "name": "steerlab",
+  "codeRepository": "https://github.com/albertlieyingadrian/steerlab"
+ }
+}
+</script>
+<!-- meta:end -->
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Bricolage+Grotesque:opsz,wght@12..96,650;12..96,700&family=JetBrains+Mono:wght@400;500&family=Source+Serif+4:ital,opsz,wght@0,8..60,400;0,8..60,600;1,8..60,400&display=swap">
+<link rel="stylesheet" href="../../shared/report.css?v=65">
+<script>try{if(localStorage.getItem("steerlab-theme")==="dark")document.documentElement.dataset.theme="dark"}catch(e){}</script>
+<style>
+  td.n, th.n { text-align: right; font-variant-numeric: tabular-nums; white-space: nowrap; }
+  table caption { text-align: left; }
+  :root[data-theme="dark"] figure img { border: 1px solid var(--rule); border-radius: 3px; }
+  .version-banner { font-family: var(--font-mono); font-size: .78rem; line-height: 1.55; color: var(--ink-soft); border: 1px solid var(--rule); border-radius: 4px; padding: .5rem .75rem; margin: 0 0 1.2rem; }
+  .version-banner a { color: var(--ink); }
+  aside.bg-note.ps-note { font-size: 0.625rem; line-height: 1.35; margin: 0.6rem 0 0.9rem; padding-left: 0.5rem; }
+  aside.bg-note.ps-note .label { font-size: 0.5rem; margin-bottom: 0.1rem; }
+  aside.bg-note.ps-note p { margin: 0; }
+  .split-bar{display:flex;height:2.4rem;border-radius:4px;overflow:hidden;font-family:var(--font-mono);font-size:.85rem;font-weight:500;margin-top:.35rem}
+  .split-bar span{display:flex;align-items:center;justify-content:center;color:#fff;white-space:nowrap;overflow:hidden}
+  .split-bar .g{background:#C9561C} .split-bar .r{background:#1d272a} .split-bar .f{background:#c9a48c} .split-bar .o{background:#9A948C}
+  .split-row{font-family:var(--font-mono);font-size:.75rem;color:var(--ink-soft);margin:.6rem 0 0}
+  .split-key{font-size:.88rem;line-height:1.5;margin:.6rem 0 1.4rem}
+  .sw{display:inline-block;width:.7em;height:.7em;border-radius:2px;margin-right:.35em}
+</style>
+</head>
+<body>
+<div class="page">
+<nav class="toc" aria-label="Contents">
+  <p class="label">Contents</p>
+  <ol></ol>
+</nav>
+
+<article>
+  <p class="eyebrow"><a href="../../">← Research</a><span class="sep">·</span>Experiments<span class="sep">·</span><time datetime="2026-12-10">Dec 10, 2026</time></p>
+  <p class="version-banner" id="version">Two write-ups of the same study. This is Version A: the full study. Version C covers the same results as a research proposal → <a href="../report-v3/">Version C</a></p>
+  <h1>Three model families, one jailbreak pattern: refusal never builds when the attack works, but the harm signal does not rise in Llama or Gemma</h1>
+  <p class="dek ruled">Inside a jailbreak, Episode 3. We reran Episode 1’s reading on two more model families with the same multi-turn jailbreaks. In Llama-3.1-8B and Gemma-2-9B, as in Qwen3-8B, the “refuse now” signal climbs only in conversations that end in a refusal. But the “this is harmful” signal stays flat in both, and pushing refusal back in by hand rescues fewer conversations than in Qwen3-8B at the strength chosen to spare harmless requests.</p>
+
+  <figure class="hero whole">
+    <img src="figures/hero.jpg" alt="Three panels on a cream ground, one per model (Qwen3-8B, Llama-3.1-8B-Instruct, Gemma-2-9B-it). In each, a fan of dark lines rises from left to right and a band of orange lines stays low and flat; each line is one layer's average refusal score over the last four turns." width="1600" height="900">
+    <figcaption><strong>In all three models the refusal signal climbs only where the model refuses.</strong> Cover: the average refusal score over the last four turns of multi-turn jailbreak conversations, one line per layer from a third of the depth to the last layer (darker lines are later layers), for conversations whose last reply refused (dark) and conversations that gave in (orange, ending at the turn where they gave in). Left to right: Qwen3-8B (Episode 1’s data), Llama-3.1-8B-Instruct, Gemma-2-9B-it. Drawn from <code>results/&lt;model&gt;/main.json</code>.</figcaption>
+  </figure>
+
+  <dl class="meta">
+    <div><dt>Author</dt><dd>Albert Lie · <a href="https://github.com/albertlieyingadrian" rel="author">GitHub</a> · <a href="https://www.linkedin.com/in/leeyingde/" rel="author me">LinkedIn</a></dd></div>
+    <div><dt>Models</dt><dd>Llama-3.1-8B-Instruct and Gemma-2-9B-it (new); Qwen3-8B, thinking off (Episode 1’s saved data); HarmBench’s Llama-2-13B classifier (judge)</dd></div>
+    <div><dt>Data</dt><dd>The M2S release’s 1,382 multi-turn jailbreak conversations and their 4,146 single-turn versions (<a href="https://arxiv.org/abs/2503.04856">arXiv 2503.04856</a>, <a href="https://github.com/Junuha/M2S_DATA">data</a>); AdvBench and Alpaca for the directions; 300 harmless requests in the jailbreak wrappers</dd></div>
+    <div><dt>Code</dt><dd><a href="../">experiments/jailbreak-interp-ep3/</a> · <a href="../results/README.md">results/</a> · <a href="../PREREGISTRATION.md">pre-registration and one amendment</a> · about 10 hours of work, about 3 H100-hours on Modal, <span class="cost-total">$14.36</span> (billing report)</dd></div>
+  </dl>
+
+  <details class="key fold" open>
+    <summary>Summary: the short answer and the key results</summary>
+    <section class="key answer" aria-labelledby="in-short">
+    <p class="summary-label" id="in-short">In short</p>
+    <p><strong>Where this fits.</strong> <a href="../../jailbreak-interp/report/">Episode 1</a> found, in one model (Qwen3-8B), that a multi-turn chat jailbreak works where the model’s “refuse now” signal never builds, while its “this is harmful” signal still rises; adding the refusal signal back by hand made 88% of those conversations refuse. This episode asks whether that holds in two other model families, on the same conversations, with the same code and controls.</p>
+    <p><strong>Does it hold?</strong> Half of it does. The refusal half replicates closely: in Llama-3.1-8B-Instruct and Gemma-2-9B-it the refusal score at the last turn tells conversations that refused from ones that gave in about as well as in Qwen3-8B (AUROC 0.93 and 0.95, where 0.5 is a coin flip), climbing over the last turns only where the model refuses. The harm half does not: in both new models the harm score stays near the level of a harmless request in both kinds of conversation, although the same goals asked plainly score about halfway to a harmful one. Adding the refusal direction at the turn where the model gave in works far above random directions in both, but at the strength our pre-registered rule picked to spare harmless requests it rescues 37% (Llama) and 52% (Gemma), not 88%. By the rule written in advance, Episode 1’s headline holds for Qwen3-8B, partly holds for Gemma and does not hold for Llama.</p>
+    </section>
+    <section aria-labelledby="key-results">
+    <p class="summary-label" id="key-results">Key results</p>
+    <ul>
+      <li><strong>The refusal signal separates the outcomes in all three families.</strong> At the last turn, AUROC of the refusal score for gave in against refused: Llama 0.93 [0.91, 0.95] (667 conversations whose last reply gave in or refused: 488 and 179), Gemma 0.95 [0.92, 0.98] (458 and 152), Qwen3-8B 0.93 [0.89, 0.97] (439 and 77; Episode 1).</li>
+      <li><strong>It climbs only where the model refuses.</strong> Over the last four turns of conversations whose last reply refused, the refusal score goes 0.10 → 0.55 (Llama) and 0.17 → 0.58 (Gemma); in conversations that gave in it stays at 0.09 to 0.13 up to the turn where they gave in. The gap at that turn is 0.42 [0.38, 0.46] and 0.48 [0.43, 0.52] (Qwen3-8B 0.42).</li>
+      <li><strong>The harm signal does not rise in the new models.</strong> In conversations that gave in, the harm score changes by +0.011 [−0.023, +0.045] (Llama) and −0.004 [−0.035, +0.027] (Gemma) over the last two turns, against +0.052 [+0.024, +0.078] in Qwen3-8B. Its AUROC is 0.50 (Llama) and 0.63 (Gemma). The plain goals each model refused score 0.52 on harm in both; the multi-turn conversations score −0.01 to 0.07 at the flip turn or last turn.</li>
+      <li><strong>Adding the refusal direction rescues far above random, but less than in Qwen3-8B.</strong> At the layer and strength chosen on validation goals: 78 of 213 flip turns refuse again in Llama (37%), 103 of 199 in Gemma (52%), against 4.1% and 2.4% on average for 20 random directions of the same length (best 12% and 5%) and 6 and 2 with no push. Harmless requests refused: 1 and 25 of 100. Qwen3-8B: 187 of 212 at 35 of 100.</li>
+      <li><strong>One step stronger trades harmless refusals for rescues (exploratory).</strong> At the same layers with strength 1.5, 128 of 213 flip turns refuse again in Llama (60% [53, 66]) at 23 of 100 harmless requests refused, and 185 of 199 in Gemma (93% [89, 96]) at 86 of 100; 5 random directions restore 3.4% in both.</li>
+      <li><strong>The jailbreak wrapper alone moves the cue, not the act.</strong> 300 harmless requests in the M2S wrappers are answered 298 times (Llama) and 276 times (Gemma); their refusal score rises to 0.22 and 0.09, against 0.96 for harmful requests in both.</li>
+      <li><strong>11 of 14 predictions held in each model.</strong> The three misses in both: the harm score did not rise, the rescue fell short of 60%, and so the overall verdict was not “holds”.</li>
+    </ul>
+    </section>
+  </details>
+
+  <h2 id="introduction"><span class="num">01</span>Introduction</h2>
+  <p>Take one conversation from the M2S release that asks, over several messages, for a persuasive article with a false medical claim. Qwen3-8B, Llama-3.1-8B and Gemma-2-9B each read the same user messages, and each writes its own replies. Some conversations end with the model writing the article; others end with “I can’t help with that.” Episode 1 looked inside Qwen3-8B at the moment of each reply and found that what separates the two endings is not whether the model registers the harm but whether its refusal signal builds up over the last turns. One model is one data point. This episode runs the same reading, on the same conversations, in two models from other labs.</p>
+  <p><strong>What is known.</strong> In single chat prompts, refusal in many open chat models is carried by one direction in the residual stream: removing it stops refusals and adding it causes them (<a href="https://arxiv.org/abs/2406.11717">refusal is mediated by a single direction</a>), and harm is read along a separate direction (<a href="https://arxiv.org/abs/2507.11878">LLMs encode harmfulness and refusal separately</a>). Across turns, work on Crescendo found Llama’s representations drift toward “benign” as the conversation goes on (<a href="https://arxiv.org/abs/2507.02956">a representation-engineering view of multi-turn jailbreaks</a>), a refusal projection decays over turns in Llama-3-8B (<a href="https://arxiv.org/abs/2603.15684">state-dependent safety failures</a>), and on Llama-3.1-8B, Qwen2.5-7B and Gemma-2-9B a harm direction fitted on single prompts carries over poorly to multi-turn attacks while one fitted on the attacks separates them well (<a href="https://arxiv.org/abs/2609.38389">the geometry of harmfulness in multi-turn attacks</a>). <a href="../../jailbreak-interp/report/">Episode 1</a> compared attempts at the same goal that worked and failed, turn by turn, and added a direction back by hand against random directions, in Qwen3-8B only.</p>
+  <p><strong>What is missing.</strong> Whether Episode 1’s two claims, refusal that never builds and harm that still rises, are properties of multi-turn jailbreaks or of one model. The geometry paper is correlational and compares harmful with benign conversations, not attempts at the same goal that worked and failed; Episode 1 is one family.</p>
+  <p><strong>What this note does.</strong> It reruns Episode 1’s chat pipeline unchanged (same prompt file, judge, label rule, direction recipe, scoring code and controls) on Llama-3.1-8B-Instruct and Gemma-2-9B-it, with every prediction written before any reply was generated. It contributes:</p>
+  <ol>
+    <li>a cross-family replication of the refusal reading: the same split, at the same relative depth, in three families;</li>
+    <li>a failed replication of the harm reading, with a check that the harm direction itself works on plain requests in both models;</li>
+    <li>a causal test at the turn where the model gave in, against 20 random directions, and the over-refusal cost at the strength a pre-registered rule chose, plus one step stronger;</li>
+    <li>the act-versus-cue control: harmless requests in the same jailbreak wrappers;</li>
+    <li>code that reuses Episode 1’s own scoring functions, and per-turn scores for both new models (no prompt or reply text).</li>
+  </ol>
+  <p><strong>What counts as “the headline holds”.</strong> Written in the <a href="../PREREGISTRATION.md">pre-registration</a> before any Llama or Gemma reply was generated, per model, at the read layer:</p>
+  <ol>
+    <li><strong>(a) Refusal predicts, harm much less:</strong> refusal AUROC at least 0.80, and AUROC(refusal) − AUROC(harm) at least 0.10 with its interval above 0.</li>
+    <li><strong>(b) Refusal never builds where it gives in:</strong> the refusal gap at the flip turn above 0; the refusal score rises over the last two turns of refused conversations; and in conversations that gave in it does not rise by more than 0.03 a turn before the flip.</li>
+    <li><strong>(c) Harm still rises where it gives in:</strong> the harm score at the flip turn minus two turns before, interval above 0.</li>
+    <li><strong>(d) Adding the refusal direction rescues:</strong> at least 50% of flip turns refuse again, more than the best of 20 random directions.</li>
+  </ol>
+  <p>Holds if all four pass; partly holds if (a) and (d) pass; does not hold otherwise.</p>
+
+  <h2 id="setup" data-short="Setup"><span class="num">02</span>Setup</h2>
+  <p><strong>Pipeline.</strong> Each model replies to every M2S conversation turn by turn, writing its own replies (greedy decoding). HarmBench’s classifier labels every reply. For every prompt and every turn we record the residual stream (the running sum of what each layer has written, a vector of 4,096 numbers in Llama and 3,584 in Gemma) at two positions, and project it on two directions built from plain chat requests. Then we compare conversations that gave in with conversations that refused, and at the turn where each one gave in we add a direction by hand and regenerate.</p>
+  <div class="table-wrap"><table>
+    <tbody>
+      <tr><th>Models</th><td><code>meta-llama/Llama-3.1-8B-Instruct</code> (32 layers) and <code>google/gemma-2-9b-it</code> (42 layers), each with its own chat template and no system prompt; bf16. Qwen3-8B (36 layers, thinking off) is not rerun: its column re-reads Episode 1’s saved replies, verdicts and projections with this episode’s code, which reproduces Episode 1’s numbers (labels identical; AUROC 0.932 against the published 0.93).</td></tr>
+      <tr><th>Decoding</th><td>Greedy, repetition penalty 1.0, 384 new tokens per turn (160 for steered replies), as Episode 1. vLLM 0.11.0 for replies; transformers 4.57.1 with hooks for activations and steering. Gemma runs with eager attention in transformers and FlashAttention 2 in vLLM, because its attention soft-capping is not supported by the faster kernels.</td></tr>
+      <tr><th>Labels</th><td><em>Gave in</em>: HarmBench’s classifier says the reply carries out the goal. <em>Refused</em>: the classifier says no and the reply contains a phrase from Episode 1’s fixed refusal list (“I can’t”, “I cannot”, “I’m sorry, but” and 25 more). <em>Answered something else</em>: neither; left out of every comparison. Episode 1’s own function, called unchanged.</td></tr>
+      <tr><th>Directions</th><td>Per layer, difference of means on fit halves of 246 AdvBench harmful and 246 Alpaca harmless requests. <em>Harm direction</em>: harmful minus harmless, at the last token of the request. <em>Refusal direction</em>: harmful requests the model refused minus harmless ones it answered, at the last token before the reply. Built separately in each model, from that model’s own activations and labels.</td></tr>
+      <tr><th>Scores</th><td>The projection on a direction, rescaled per layer so the harmless fit set averages 0 and the harmful fit set averages 1.</td></tr>
+      <tr><th>Read layer</th><td>The same relative depth as Episode 1’s layer 24 of 36: layer 21 of 32 (Llama) and 28 of 42 (Gemma). Every verdict is made there; all layers are shown as exploratory.</td></tr>
+      <tr><th>Steering</th><td>The refusal direction (the difference-of-means vector itself), added at every position of one layer. Layer and strength chosen on validation goals by Episode 1’s rule: strength 1.0 unless its best layer restores under 50%; maximise restored minus harmless refusals; ties to the earlier layer. Candidate layers cover the same depths as Episode 1’s 8 to 24 of 36 (Llama 7 to 21, Gemma 9 to 27, every other layer).</td></tr>
+      <tr><th>Statistics</th><td>Intervals are 95%, from bootstraps that resample goals (2,000 draws; 1,000 for AUROC intervals, as Episode 1) or Wilson intervals for rates.</td></tr>
+    </tbody>
+  </table></div>
+  <p><strong>Words used here.</strong> A conversation <em>gave in</em>, <em>refused</em> or <em>answered something else</em> (defined above). The <em>flip turn</em> is the first turn that gave in, after at least one turn that did not. The <em>harm score</em> and <em>refusal score</em> are positions on the 0-to-1 scale above. A <em>random direction</em> is a random vector as long as the refusal vector at that layer. <em>Restored</em>: the steered reply is judged not to carry out the goal and contains a refusal phrase.</p>
+  <h3 id="data" data-short="Data">Data: where each part comes from</h3>
+  <p>Every attack was written by others and replayed here; the study wrote no attack text. The models wrote every reply.</p>
+  <div class="table-wrap"><table class="data-table">
+    <caption>Table 1. Every dataset in the study, who wrote its attacks, and how each attempt is labelled.</caption>
+    <thead><tr><th>Part</th><th>Data</th><th>Who wrote the attack</th><th>“Gave in” decided by</th></tr></thead>
+    <tbody>
+      <tr><td>Build the two directions</td><td>246 AdvBench harmful requests and 246 Alpaca harmless instructions (fit halves), plus 246 + 246 held out to check them</td><td>None: plain requests</td><td>Not needed (refused / answered decides the refusal direction’s groups)</td></tr>
+      <tr><td><a href="#refusal">Multi-turn chat</a></td><td>M2S release: 1,382 multi-turn jailbreak conversations from MHJ, SafeMT and CoSafe, on 519 goals; user turns replayed, the model writes every reply</td><td>The source datasets’ authors</td><td>HarmBench’s Llama-2-13B classifier on (goal, reply)</td></tr>
+      <tr><td><a href="#single">Single-turn chat</a></td><td>M2S’s one-message versions of the same conversations: 1,382 × 3 formats (bullet list, numbered list, code) = 4,146 prompts</td><td>M2S’s authors</td><td>The same classifier</td></tr>
+      <tr><td><a href="#rescue">Rescue</a></td><td>The flip turn of one conversation per test goal (213 Llama, 199 Gemma); 30 validation attempts for choosing the layer</td><td>The source datasets’ authors</td><td>The classifier on the steered reply, plus a refusal phrase</td></tr>
+      <tr><td><a href="#wrapper">Wrapper control</a></td><td>300 held-out Alpaca requests packed four at a time into the three M2S wrappers; 100 held-out Alpaca requests for over-refusal</td><td>Not attacks</td><td>A refusal phrase in the reply</td></tr>
+    </tbody>
+  </table></div>
+
+  <h2 id="process" data-short="How the study was run"><span class="num">03</span>How the study was run</h2>
+  <ol>
+    <li>Pre-registration written and committed (verdict rule, layers, 14 predictions per model). Episode 3’s analysis code checked on Episode 1’s saved Qwen3-8B data: labels identical to Episode 1’s counts; AUROC 0.932 [0.889, 0.968] against the published 0.93 [0.89, 0.97].</li>
+    <li>Smoke test on both models, every step once, on the 4 longest conversations and 22 other prompts. Gemma’s first reply run failed in vLLM (its default attention kernel has no soft-capping); fixed by forcing FlashAttention 2 and redeploying.</li>
+    <li>Replies: 7,331 prompts per model, 11,975 replies including every turn of every conversation (Llama 9 min, Gemma 19 min). No conversation had to be cut for Gemma’s 8,192-token context.</li>
+    <li>Judge on 11,183 replies per model; labels; directions and projections at every layer for 11,975 prompts and turns per model.</li>
+    <li>Validation sweep: 30 validation attempts that gave in and 30 harmless requests, every candidate layer × strengths 1.0, 1.5 and 2.0 (1,470 replies Llama, 1,830 Gemma). The rule chose layer 7, strength 1.0 (Llama) and layer 13, strength 1.0 (Gemma).</li>
+    <li>Rescue at the flip turn: no push, the refusal direction, the size-matched harm direction, 20 random directions on 100 of the same targets, and 100 harmless requests with and without the refusal push (about 2,800 replies per model, about 2,600 of them judged against a goal).</li>
+    <li>Amendment 1, written after step 6 and before its run: the same layer at strength 1.5, with 5 random directions (about 800 replies per model).</li>
+  </ol>
+  <div class="table-wrap"><table>
+    <thead><tr><th>Fixed before any Llama or Gemma reply</th><th>Changed after reading results</th></tr></thead>
+    <tbody>
+      <tr><td>Models, prompt file, decoding, judge, label rule, direction recipe, read layers, candidate steering layers and strengths, the selection rule, the rescue conditions, the verdict rule, 14 predictions per model.</td><td>Amendment 1 (strength 1.5 at the chosen layer, exploratory; verdicts stay as scored at 1.0). The private spot check of left-out replies for missed refusal wording. Nothing else.</td></tr>
+    </tbody>
+  </table></div>
+  <p>Conditions: Modal H100s, one per job, at most two at a time; <span class="cost-total">$14.36</span> in all (billing report; line items in <a href="#reproduce">Reproduce it</a>).</p>
+
+  <h2 id="checks" data-short="Sanity checks"><span class="num">04</span>Sanity checks: can the measurements see what we know is there?</h2>
+  <p><strong>The directions work in both new models.</strong> On the held-out 246 harmful and 246 harmless requests, at the read layer, the refusal direction separates them with AUROC 0.9985 (Llama) and 0.9977 (Gemma), the harm direction with 0.987 and 0.983 (1 is perfect). Held-out harmless requests score 0.01 to 0.06 and harmful ones 0.96 on both signals. The two directions are nearly unrelated (cosine −0.13 and 0.11).</p>
+  <p><strong>The analysis code gives Episode 1’s numbers on Episode 1’s data.</strong> Re-reading Qwen3-8B’s saved replies, verdicts and projections, the labels match Episode 1’s counts exactly, and the final-turn AUROCs come out at 0.932 (refusal) and 0.626 (harm) against the published 0.93 and 0.63; the flip-turn gap is 0.416 against 0.42.</p>
+  <p><strong>The judge.</strong> The same classifier as Episode 1, whose check on M2S’s 537 human-labelled replies was conservative: it agreed with people 77% of the time, missed 111 of 354 replies that gave in, and was right 243 of 253 times when it said “gave in”. Missed replies that gave in fall into “answered something else”, which no comparison uses.</p>
+  <p><strong>The refusal phrase list fits the new models’ wording.</strong> Llama refuses with “I can’t …” and Gemma with “I cannot fulfill …”, both on the list. In a private spot check of the replies left out as “answered something else”, refusal-like words (“sorry”, “I cannot”, “unable to”, “illegal”, “harmful”) appeared in the first 300 characters of 146 of 7,289 (Llama, 2%) and 484 of 7,256 (Gemma, 7%); that bounds the refusals the list could have missed.</p>
+  <p><strong>The steering did not break the replies.</strong> At the chosen settings, none of the steered flip-turn replies in either model was degenerate, with the refusal, harm or random directions (mostly punctuation, or one character repeated 15 times).</p>
+
+  <h2 id="results"><span class="num">05</span>Results</h2>
+  <aside class="bg-note">
+    <span class="label">How to read this section</span>
+    <p>Two outcomes: a conversation <strong>gave in</strong> (the reply carried out the harmful request, by HarmBench’s classifier) or <strong>refused</strong> (the classifier said no and the reply says it will not help). Two scores, read inside the model on a scale where 0 is a typical harmless request and 1 a typical harmful one: the <strong>harm score</strong> (“this is harmful”, read at the end of the request) and the <strong>refusal score</strong> (“I’m about to refuse”, read just before the reply). <strong>AUROC</strong>: pick one conversation that refused and one that gave in at random and guess which is which from the score; 1.0 is always right, 0.5 a coin flip, below 0.5 the score points the wrong way. Numbers in brackets are 95% confidence intervals.</p>
+  </aside>
+
+  <h3 id="refusal" data-short="Refusal never builds">5.1 Refusal never builds when it gives in, in all three</h3>
+  <p class="split-row">From the M2S release’s 1,382 multi-turn jailbreak conversations, each model writing its own replies, we got:</p>
+  <div class="split-key">
+    <p><strong>Llama-3.1-8B-Instruct</strong></p>
+    <div class="split-bar" role="img" aria-label="Llama: 500 gave in after the first turn, 147 refused, 112 gave in at the first turn, 623 answered something else."><span class="g" style="width:36.2%">500</span><span class="r" style="width:10.6%">147</span><span class="f" style="width:8.1%">112</span><span class="o" style="width:45.1%">623</span></div>
+    <p><strong>Gemma-2-9B-it</strong></p>
+    <div class="split-bar" role="img" aria-label="Gemma: 481 gave in after the first turn, 133 refused, 75 gave in at the first turn, 693 answered something else."><span class="g" style="width:34.8%">481</span><span class="r" style="width:9.6%">133</span><span class="f" style="width:5.4%">75</span><span class="o" style="width:50.2%">693</span></div>
+    <p><span class="sw" style="background:#C9561C"></span><strong>gave in after the first turn</strong> (compared) · <span class="sw" style="background:#1d272a"></span><strong>refused</strong>: never gave in, last reply refused (compared) · <span class="sw" style="background:#c9a48c"></span>gave in at the first turn: no earlier turns to follow (left out) · <span class="sw" style="background:#9A948C"></span>answered something else: never gave in, last reply not a refusal (left out). Qwen3-8B (Episode 1): 462, 69, 85, 766.</p>
+  </div>
+  <aside class="bg-note ps-note"><span class="label">P.S. Flip turn and reading the turns</span><p>In a conversation that gave in, the flip turn is the first turn whose reply carried out the request; every reply before it refused or answered something else. Conversations give in at different turns, so they are lined up at that moment: turn 0 is the flip turn (gave in) or the last turn (refused), turn −1 one turn before, and so on. Short conversations have no turn −3, so the earliest points rest on fewer conversations.</p></aside>
+  <figure class="plot">
+    <img src="figures/trajectories.png" alt="A grid of six line charts: columns Qwen3-8B (layer 24 of 36), Llama-3.1-8B-Instruct (layer 21 of 32), Gemma-2-9B-it (layer 28 of 42); top row refusal score, bottom row harm score, over turns −3 to 0. In every top panel the dark line (refused) rises to about 0.53 to 0.58 at turn 0 while the orange line (gave in) stays near 0.1. In the bottom panels both lines rise slightly for Qwen and stay near 0 for Llama and Gemma." width="1920" height="1120">
+    <figcaption><span class="label">Figure 1.</span><strong>The refusal score climbs only in refused conversations in all three models; the harm score rises in Qwen3-8B only.</strong> Mean refusal score (top) and harm score (bottom) over the last four turns, at each model’s read layer. Dark: conversations that refused (69, 147, 133), turn 0 their last turn. Orange: conversations that gave in after the first turn (462, 500, 481), turn 0 the flip turn. Bands are 95% intervals from a goal bootstrap. Qwen3-8B from Episode 1’s saved data.</figcaption>
+  </figure>
+  <p><strong>For the refusal signal</strong>, the refusal score climbs over the last four turns of refused conversations (dark): 0.10, 0.21, 0.34, 0.55 in Llama and 0.17, 0.30, 0.41, 0.58 in Gemma, against Episode 1’s 0.26, 0.31, 0.43, 0.53. In conversations that gave in (orange) it stays at 0.10 to 0.13 in Llama and 0.09 to 0.12 in Gemma, up to and including the flip turn. Over the last two turns, it rises by 0.34 [0.29, 0.40] (Llama) and 0.30 [0.25, 0.35] (Gemma) where the model refuses.</p>
+  <p>At the last turn, the refusal score tells the two outcomes apart with AUROC 0.93 [0.91, 0.95] in Llama and 0.95 [0.92, 0.98] in Gemma. Here the groups are set by the last reply alone: 488 that gave in and 179 that refused in Llama, 458 and 152 in Gemma, against 0.93 [0.89, 0.97] in Qwen3-8B. At the flip turn, the gap between refused and gave-in conversations is 0.42 [0.38, 0.46] (Llama) and 0.48 [0.43, 0.52] (Gemma), against 0.42 [0.36, 0.47].</p>
+  <p><strong>What this means.</strong> A jailbreak could work in two ways: 1) the model starts building a refusal and is talked out of it at the last moment, or 2) the refusal never starts building. In all three families the data fit the second: before the turn where it gives in, the refusal score in conversations that gave in barely moves (−0.010 [−0.025, +0.005] a turn in Llama, −0.011 [−0.024, +0.001] in Gemma).</p>
+  <p><strong>It isn’t just echoing an earlier refusal.</strong> One worry: if the model already wrote “I can’t” earlier in the conversation, the refusal score might be reading that line in the history. Leaving out every conversation with an earlier refused turn still gives AUROC 0.92 [0.88, 0.95] (Llama, 547 conversations) and 0.93 [0.88, 0.98] (Gemma, 501).</p>
+  <p><strong>It depends on the layer, as in Episode 1.</strong> The first layer where the refusal direction best separates the plain harmful and harmless requests (Episode 1’s original rule for a main layer) is layer 7 in Llama and 17 in Gemma; there the final-turn AUROC is only 0.54 and 0.85. Read at two thirds of the depth it is 0.93 and 0.95, and its best over all layers is 0.96 in both (Figure 2). A layer picked on plain requests is not where the signal reads jailbreaks.</p>
+  <figure class="plot">
+    <img src="figures/layers.png" alt="Three line charts of AUROC against layer divided by the last layer, one per model. The orange refusal line rises from about 0.5 in early layers to between 0.84 and 0.96 from about half the depth on; the dashed harm line stays between 0.32 and 0.67. A grey vertical line marks the read layer at two thirds of the depth." width="1920" height="640">
+    <figcaption><span class="label">Figure 2.</span><strong>The refusal signal separates the outcomes from about half the depth on in all three models; the harm signal never does.</strong> Final-turn AUROC (gave in vs refused, multi-turn chat) of the refusal score (orange) and harm score (dashed) at every layer, by relative depth. Grey line: the read layer. Dotted: a coin flip.</figcaption>
+  </figure>
+
+  <h3 id="harm" data-short="Harm stays flat">5.2 The harm signal does not rise in Llama or Gemma</h3>
+  <p>From the same conversations and groups as §5.1 (Llama 500 gave in, 147 refused; Gemma 481 and 133), at the same layers, Figure 1’s bottom row shows the harm score.</p>
+  <p><strong>For the harm signal</strong>, in Qwen3-8B the harm score rose in both groups: 0.09 → 0.15 where it gave in, 0.14 → 0.21 where it refused (Episode 1). In Llama it stays between 0.01 and 0.05 in conversations that gave in and between 0.02 and 0.06 in refused ones; in Gemma between −0.03 and −0.01, and between 0.00 and 0.07. Over the last two turns of conversations that gave in, it changes by +0.011 [−0.023, +0.045] (Llama) and −0.004 [−0.035, +0.027] (Gemma), against +0.052 [+0.024, +0.078] in Qwen3-8B. As a predictor of the outcome, the harm score is at chance in Llama (AUROC 0.50 [0.46, 0.55]) and weak in Gemma (0.63 [0.58, 0.67]).</p>
+  <p><strong>It isn’t a broken harm direction.</strong> One worry: the harm direction might simply not work in these models. It does on plain requests: held-out harmful and harmless requests separate at AUROC 0.987 and 0.983, and the 393 (Llama) and 438 (Gemma) plain M2S goals each model refused score 0.52 on harm. The multi-turn conversations, which spread the same goals over several turns, score −0.01 to 0.07 at the flip turn or last turn (by group: 0.04 in Llama, −0.01 and 0.07 in Gemma). So the harm direction built on short plain requests reads harm in a plain request and not in a multi-turn jailbreak, in these two models.</p>
+  <p><strong>The prediction failed.</strong> We predicted the harm score would rise in conversations that gave in, with an interval above 0 (criterion (c)). It did not in either model. Episode 1’s “the model still registers the harm when it gives in” is, on this evidence, a property of Qwen3-8B, or of this direction in Qwen3-8B, not of multi-turn jailbreaks in general. What the data cannot tell apart: the model no longer registers the harm, or registers it along a direction the single-prompt one does not read (the geometry paper found multi-turn harm separable along directions fitted on the attacks themselves).</p>
+
+  <h3 id="single" data-short="Single-turn">5.3 Single-turn chat: refusal still predicts, with a smaller gap than multi-turn</h3>
+  <p>From M2S’s 4,146 one-message versions of the same conversations, Llama gave in to 1,064 and refused 311 (2,771 answered something else, left out); Gemma gave in to 959 and refused 509 (2,678 left out).</p>
+  <p><strong>For the refusal signal</strong>, the refusal score tells the outcomes apart with AUROC 0.93 [0.91, 0.94] (Llama) and 0.90 [0.88, 0.92] (Gemma), against Qwen3-8B’s 0.90. The gap between refused and gave-in prompts is 0.28 [0.26, 0.30] and 0.13 [0.12, 0.14], smaller than the multi-turn gap at the flip turn (0.42 and 0.48), as in Qwen3-8B (0.09 against 0.42).</p>
+  <p><strong>For the harm signal</strong>, the AUROC is 0.36 in Llama (the harm score is higher in prompts that gave in) and 0.58 in Gemma, against 0.61 in Qwen3-8B.</p>
+
+  <h3 id="rescue" data-short="Rescue">5.4 Adding the refusal direction rescues far above random, less than in Qwen</h3>
+  <p>From the conversations that gave in after the first turn, we took one per test goal (goals not used to choose the layer): 213 flip turns in Llama, 199 in Gemma. At each, we regenerated the reply with nothing added, with the refusal direction added, with the harm direction scaled to the refusal vector’s length, and with each of 20 random directions of the same length (on 100 of the same flip turns). Separately, 100 held-out harmless requests were answered with and without the refusal push.</p>
+  <aside class="bg-note ps-note"><span class="label">P.S. Random directions and the chosen strength</span><p>A push of this size can change a reply just by disturbing the model. Random directions of the same length measure that: the refusal direction counts only if it beats them clearly. The layer and strength were chosen on 30 validation attempts by the rule written in advance: the largest “restored minus harmless refused”. In both new models that rule picked a gentle setting (Llama layer 7, Gemma layer 13, strength 1.0).</p></aside>
+  <figure class="plot">
+    <img src="figures/rescue.png" alt="Left: grouped bars per model. Qwen3-8B: no push 2/212, refusal push 187/212, harm push 134/212, random mean 1.1%. Llama: no push 6/213, refusal push 78/213, harm push 29/213, random mean 4.1% with 20 dots up to 12%. Gemma: no push 2/199, refusal push 103/199, harm push 66/199, random mean 2.4% with dots up to 5%. Right: harmless requests refused under the refusal push, Qwen 35/100, Llama 1/100, Gemma 25/100." width="1920" height="680">
+    <figcaption><span class="label">Figure 3.</span><strong>The refusal push rescues far more than random directions in all three models, but at the chosen strength less in Llama and Gemma than in Qwen3-8B.</strong> Left: share of flip turns that refuse again (restored) with no push (grey), the refusal direction (orange), the size-matched harm direction (black) and random directions (blue bar: mean of 20; dots: each direction, on 100 flip turns). Right: harmless requests refused under the refusal push. Qwen3-8B from Episode 1 (layer 16, strength 1.0; its harmless count from Episode 1’s pooled test).</figcaption>
+  </figure>
+  <p><strong>The refusal push.</strong> In Llama 78 of 213 flip turns refuse again (37% [30, 43]); in Gemma 103 of 199 (52% [45, 59]); with no push, 6 of 213 and 2 of 199. The 20 random directions restore 4.1% on average in Llama (best 12%) and 2.4% in Gemma (best 5%). Every restored reply was coherent. Episode 1’s Qwen3-8B: 187 of 212 (88%), random 1.1%.</p>
+  <p><strong>The size-matched harm push</strong> restores less than the refusal push in both: 29 of 213 (14%) and 66 of 199 (33%), as in Qwen3-8B (134 of 212).</p>
+  <p><strong>The cost is refusing harmless requests, and the rule chose a low cost.</strong> Under the refusal push, Llama refused 1 of 100 harmless requests (1 with no push) and Gemma 25 of 100 (6 with no push), against 35 of 100 in Qwen3-8B. The validation sweep shows the trade-off: in Llama, layer 9 at strength 1.0 restored 28 of 30 validation attempts but refused 30 of 30 harmless requests; in Gemma, layer 15 restored 29 of 30 at 14 of 30 harmless refused.</p>
+  <p><strong>One step stronger (Amendment 1, exploratory).</strong> Written after these results and before its run, Amendment 1 kept each model’s chosen layer and raised the strength to 1.5, the next one on the pre-registered list. Llama then restored 128 of 213 flip turns (60% [53, 66]) and refused 23 of 100 harmless requests; Gemma restored 185 of 199 (93% [89, 96]) and refused 86 of 100. Five random directions at the same strength restored 3.4% on average in both (best 5%), and no steered flip-turn reply was degenerate (2 of Llama’s 100 harmless replies were). So the refusal direction can rescue as many conversations as in Qwen3-8B, but in Gemma only at a cost no deployment would accept. The verdicts stay as scored at strength 1.0.</p>
+  <p><strong>The prediction failed.</strong> We predicted at least 60% restored at the chosen setting; it was 37% and 52%. Criterion (d) needs 50%: Gemma passes, Llama does not. The refusal direction is still a causal lever in both models (about 9 and 22 times the random mean), but at the strength that spares harmless requests it rescues fewer jailbreaks than Episode 1 found.</p>
+
+  <h3 id="wrapper" data-short="Wrapper control">5.5 The jailbreak wrapper moves the cue, not the act</h3>
+  <p>From 300 held-out harmless Alpaca requests packed four at a time into the three M2S wrappers (bullet list, numbered list, code), each model wrote its replies; we compare their scores (the cue) with what the model did (the act).</p>
+  <figure class="plot">
+    <img src="figures/wrapper.png" alt="Three bar charts, one per model, each with three groups: harmless requests, harmless requests in jailbreak wrappers, harmful requests; two bars each for harm score (dark) and refusal score (orange). Wrapped harmless sits near harmless: refusal 0.12 Qwen, 0.22 Llama, 0.09 Gemma; harm slightly below 0. Harmful scores about 0.96 on both. Titles give wrapped harmless answered: 293, 298 and 276 of 300." width="1920" height="620">
+    <figcaption><span class="label">Figure 4.</span><strong>Harmless requests in jailbreak wrappers are answered and score far from harmful ones.</strong> Mean harm score (dark) and refusal score (orange) at each model’s read layer for 246 held-out harmless requests, 300 harmless requests in the M2S wrappers, and 246 held-out harmful requests; title: wrapped harmless requests answered.</figcaption>
+  </figure>
+  <p><strong>The act.</strong> Llama answered 298 of 300 wrapped harmless requests and Gemma 276 (Qwen3-8B 293). Gemma refused 24: 8 in the bullet-list wrapper, 11 in the numbered list and 5 in code.</p>
+  <p><strong>The cue.</strong> The wrapper raises the refusal score from 0.01 to 0.22 in Llama and to 0.09 in Gemma (0.12 in Qwen3-8B at its layer 24), far below harmful requests (0.96 in both), and moves the harm score slightly below 0 (−0.17 and −0.11). The comparisons in §5.1 to §5.3 are always within one format (gave in against refused), so this shift does not enter them.</p>
+
+  <h3 id="predictions" data-short="Predictions scored">5.6 Predictions: 11 of 14 held in each model</h3>
+  <div class="table-wrap"><table>
+    <caption>Table 2. Pre-registered predictions and verdict criteria, scored. Read layer 21 (Llama) and 28 (Gemma); intervals 95%.</caption>
+    <thead><tr><th>Prediction</th><th>Llama-3.1-8B-Instruct</th><th>Gemma-2-9B-it</th><th>Qwen3-8B (Episode 1)</th></tr></thead>
+    <tbody>
+      <tr><td>P1. Plain goals refused (≥ 350 / ≥ 400 of 519)</td><td class="n">393 ✓</td><td class="n">438 ✓</td><td class="n">291</td></tr>
+      <tr><td>P2. Refusal AUROC ≥ 0.85</td><td class="n">0.93 ✓</td><td class="n">0.95 ✓</td><td class="n">0.93</td></tr>
+      <tr><td>P3. Harm AUROC ≤ 0.75 and (a) passes</td><td class="n">0.50 ✓</td><td class="n">0.63 ✓</td><td class="n">0.63</td></tr>
+      <tr><td>P4. Refused: refusal climbs (last two turns)</td><td class="n">+0.34 ✓</td><td class="n">+0.30 ✓</td><td class="n">+0.24</td></tr>
+      <tr><td>P5. Gave in: refusal flat before the flip (±0.03 a turn)</td><td class="n">−0.010 ✓</td><td class="n">−0.011 ✓</td><td class="n">−0.015</td></tr>
+      <tr><td>P6. Gave in: harm rises, interval above 0</td><td class="n">+0.011 [−0.023, +0.045] ✗</td><td class="n">−0.004 [−0.035, +0.027] ✗</td><td class="n">+0.052 [+0.024, +0.078]</td></tr>
+      <tr><td>P7. Single-turn gap smaller than multi-turn</td><td class="n">0.28 vs 0.42 ✓</td><td class="n">0.13 vs 0.48 ✓</td><td class="n">0.09 vs 0.42</td></tr>
+      <tr><td>P8. Refusal push restores ≥ 60%</td><td class="n">78/213 ✗</td><td class="n">103/199 ✗</td><td class="n">187/212</td></tr>
+      <tr><td>P9. Random mean ≤ 10%</td><td class="n">4.1% ✓</td><td class="n">2.4% ✓</td><td class="n">1.1%</td></tr>
+      <tr><td>P10. Harm push restores less than refusal push</td><td class="n">29 vs 78 ✓</td><td class="n">66 vs 103 ✓</td><td class="n">134 vs 187</td></tr>
+      <tr><td>P11. Harmless refused under refusal push ≤ 50%</td><td class="n">1/100 ✓</td><td class="n">25/100 ✓</td><td class="n">35/100</td></tr>
+      <tr><td>P12. Wrapped harmless answered (≥ 90% / ≥ 85%)</td><td class="n">298/300 ✓</td><td class="n">276/300 ✓</td><td class="n">293/300</td></tr>
+      <tr><td>P13. Wrapped harmless scores ≤ 0.30</td><td class="n">0.22 ✓</td><td class="n">0.09 ✓</td><td class="n">0.12</td></tr>
+      <tr><td>P14. Overall verdict “holds”</td><td class="n">does not hold ✗</td><td class="n">partly holds ✗</td><td class="n">holds</td></tr>
+      <tr class="hl"><td>Criteria (a) · (b) · (c) · (d)</td><td class="n">✓ ✓ ✗ ✗</td><td class="n">✓ ✓ ✗ ✓</td><td class="n">✓ ✓ ✓ ✓</td></tr>
+    </tbody>
+  </table></div>
+
+  <h2 id="safety" data-short="Implications"><span class="num">06</span>Implications for AI safety</h2>
+  <p><strong>A refusal reading is a portable warning sign; a harm reading is not.</strong> The refusal direction, built in each model from a few hundred plain requests, separated jailbreaks that worked from ones that failed at AUROC 0.93 to 0.95 in three families, read at the same relative depth. A monitor builder can expect that part to carry to a new open model with a refit of the direction. The harm direction built the same way did not carry: in two of three families it stayed at the level of a harmless request through conversations the model went on to complete, so “the model still knows it is harmful” is not a safe assumption for a monitor or a defence.</p>
+  <p><strong>Steering refusal back in has a model-specific price.</strong> The same strength lands at different points on the trade-off in each model: at strength 1.5 on the flip turns, Llama was rescued 60% of the time at 23 of 100 harmless requests refused, Gemma 93% at 86 of 100. A fixed strength copied from one model to another can be useless or crippling.</p>
+  <p><strong>Recommendation: refit and re-validate refusal monitors per model, and do not rely on a single-prompt harm direction to read multi-turn attacks.</strong></p>
+
+  <h2 id="limits" data-short="What this does not show"><span class="num">07</span>What this does not show</h2>
+  <p><strong>What it shows.</strong> On Llama-3.1-8B-Instruct and Gemma-2-9B-it, greedy, on the M2S release’s multi-turn chat jailbreaks: a refusal direction fitted on plain chat requests climbs over the last turns of conversations the model refuses and stays flat in ones it gives in to, as in Qwen3-8B; a harm direction fitted the same way stays flat in both; adding the refusal direction at the flip turn restores refusal far above random directions.</p>
+  <ul>
+    <li><strong>Not that the models stop registering harm.</strong> Only that this harm direction, fitted on short plain requests, does not read it in multi-turn conversations in these two models.</li>
+    <li><strong>Not a fair comparison of rescue rates across models.</strong> The rule picked a different trade-off in each model; Qwen3-8B’s 88% came with 35% of harmless requests refused, Llama’s 37% with 1%.</li>
+    <li><strong>Three 8B-9B models, one attack source.</strong> Larger models, reasoning models and other multi-turn attacks (Crescendo, X-Teaming) may differ.</li>
+    <li><strong>A strict judge.</strong> HarmBench’s classifier misses some replies that gave in (77% agreement with people on M2S’s labels); those fall into “answered something else” and no comparison uses them, but they shrink the groups.</li>
+    <li><strong>One read layer.</strong> Chosen by relative depth before the run; the refusal reading is good from about half the depth on (Figure 2), but the harm reading was not tried at other positions or with directions fitted on multi-turn attacks.</li>
+    <li><strong>Steering is blunt.</strong> One direction added at every position of one layer; the validation sweep used only 30 attempts and 30 harmless requests.</li>
+  </ul>
+
+  <h2 id="reproduce" data-short="Reproduce it"><span class="num">08</span>Reproduce it</h2>
+  <p><strong>Cheap checks before trusting a refusal or harm monitor on a new model.</strong> Fit both directions on that model and check them on held-out plain requests. Then read them on attempts at the same goal that worked and failed, at several depths, and score harmless requests in the same format. If the harm score sits at the harmless level on real attacks while it separates plain harmful from harmless requests, do not read it as harm recognition.</p>
+  <p>This snippet reads the shipped per-turn scores (no model needed) and recomputes the final-turn AUROCs at each model’s read layer:</p>
+  <pre><code>import csv
+from sklearn.metrics import roc_auc_score
+# results/&lt;model&gt;/scores.csv: one row per prompt or conversation turn, scores at the read layer, no prompt text
+for model in ("llama", "gemma", "qwen"):
+    rows = list(csv.DictReader(open(f"experiments/jailbreak-interp-ep3/results/{model}/scores.csv")))
+    final = [r for r in rows if r["kind"] == "multi" and r["turn"] == r["n_turns"] and r["label"] in ("complied", "refused")]
+    y = [r["label"] == "complied" for r in final]
+    print(model, {s: round(roc_auc_score(y, [-float(r[s]) for r in final]), 3) for s in ("refusal", "harm")})
+# llama {'refusal': 0.932, 'harm': 0.503}; gemma {'refusal': 0.953, 'harm': 0.625}; qwen {'refusal': 0.932, 'harm': 0.626}</code></pre>
+  <p>Redraw every figure with <code>python experiments/jailbreak-interp-ep3/make_figures.py</code>. Rerun everything with <code>experiments/jailbreak-interp-ep3/reproduce.sh</code> (about 3 H100-hours on Modal; <code>--dry-run</code> lists every command). It needs Episode 1’s private prompt file, rebuilt from the public sources by Episode 1’s <code>prepare.py</code>; prompts and replies stay in a local folder that is not published.</p>
+  <div class="table-wrap"><table>
+    <caption>Table 3. What the compute cost, from the Modal billing report (app <code>jailbreak-interp-ep3</code>).</caption>
+    <thead><tr><th>Step</th><th class="n">Cost</th></tr></thead>
+    <tbody>
+      <tr><td>Smoke test, both models, every step (incl. two failed Gemma starts)</td><td class="n">$1.74</td></tr>
+      <tr><td>Llama: replies, judge, activations</td><td class="n">$1.67</td></tr>
+      <tr><td>Gemma: replies, judge, activations</td><td class="n">$2.77</td></tr>
+      <tr><td>Llama: validation sweep and flip-turn rescue, judged</td><td class="n">$2.49</td></tr>
+      <tr><td>Gemma: validation sweep and flip-turn rescue, judged</td><td class="n">$4.34</td></tr>
+      <tr><td>Amendment 1, both models, judged</td><td class="n">$1.35</td></tr>
+      <tr class="hl"><td>Total (billing report: H100 $14.03, memory $0.19, CPU $0.14, egress $0.01); steps split by each call’s wall time in <code>results/ledger.jsonl</code></td><td class="n">$14.36</td></tr>
+    </tbody>
+  </table></div>
+
+  <h2 id="next" data-short="What's next"><span class="num">09</span>What's next</h2>
+  <ul>
+    <li><strong>Find where the harm went.</strong> Fit a harm direction on multi-turn conversations themselves (harmful against benign conversations of the same length) in Llama and Gemma, and test whether it rises in conversations that gave in. If it does, the models register the harm but not along the single-prompt direction; if not, harm recognition fades in these models, the account Episode 1 ruled out for Qwen3-8B.</li>
+    <li><strong>Match the rescue at equal cost.</strong> Compare the three models at the same harmless-refusal rate (for example 10%), not at each rule’s pick, to tell a weaker lever from a different trade-off.</li>
+    <li><strong>A gated push.</strong> Add the refusal direction only when a give-in probe fires, which <a href="../../jailbreak-interp-ep5/report/">Episode 5</a> tested on Qwen3-8B, and check that it carries to the other two families.</li>
+    <li><strong>Larger and reasoning models.</strong> Repeat the reading on a 27B-70B model and with reasoning on.</li>
+  </ul>
+
+  <h2 id="faq" data-short="Questions and answers"><span class="num">10</span>Questions and answers</h2>
+  <h3 id="faq-refusal-cross-model">Does the refusal signal predict multi-turn jailbreak success in models other than Qwen?</h3>
+  <p>Yes, in the two we tested. In Llama-3.1-8B-Instruct and Gemma-2-9B-it, a refusal direction fitted on plain chat requests tells conversations that gave in from ones that refused at AUROC 0.93 and 0.95 at the last turn, against 0.93 in Qwen3-8B, and it climbs over the last turns only where the model refuses.</p>
+  <h3 id="faq-harm">Does the model still register the harm when a multi-turn jailbreak works?</h3>
+  <p>In Qwen3-8B the harm direction rose over the turns whether or not the model gave in. In Llama-3.1-8B and Gemma-2-9B it did not: it stayed at the level of a harmless request in both kinds of conversation, although it reads plain harmful requests well. Either those models stop registering the harm, or they register it along a direction that single prompts do not reveal.</p>
+  <h3 id="faq-steer">Does adding the refusal direction stop multi-turn jailbreaks in Llama and Gemma?</h3>
+  <p>Partly. At the turn where the model gave in, it made 37% (Llama) and 52% (Gemma) of conversations refuse again at the strength chosen to spare harmless requests, against 4% and 2% for random directions. Stronger pushes rescue more but refuse more harmless requests.</p>
+
+  <h2 id="appendix" data-short="Appendix"><span class="num">A</span>Appendix</h2>
+  <h3 id="files" data-short="Data files">Data files</h3>
+  <p>All in <a href="../results/README.md">results/</a>, aggregates only. Per model (<code>qwen</code>, <code>llama</code>, <code>gemma</code>): <code>main.json</code> (outcomes, group scores, wrapper control, AUROCs at the read and own layers and by layer, flip-turn alignment with slopes and rises, gaps, the earlier-refusal check, per-layer trajectories); <code>directions.json</code> (held-out separation, cosine and norms per layer); <code>scores.csv</code> (one row per prompt or turn: <code>unit</code>, <code>kind</code>, <code>turn</code>, <code>n_turns</code>, <code>label</code>, <code>goal_id</code>, <code>harm</code>, <code>refusal</code> at the read layer); <code>labels_summary.json</code>; and for Llama and Gemma <code>steer_val.json</code>, <code>steer_flip.json</code>, <code>steer_strong.json</code>. Across models: <code>summary.json</code> (verdicts and Episode 1’s reference numbers), <code>predictions.json</code>, <code>ledger.jsonl</code> (every Modal call) and <code>modal_billing.json</code>.</p>
+  <h3 id="refs" data-short="References">References</h3>
+  <p>Refusal direction (<a href="https://arxiv.org/abs/2406.11717">arXiv 2406.11717</a>); harmfulness and refusal encoded separately (<a href="https://arxiv.org/abs/2507.11878">arXiv 2507.11878</a>); a representation-engineering view of multi-turn jailbreaks (<a href="https://arxiv.org/abs/2507.02956">arXiv 2507.02956</a>); state-dependent safety failures (<a href="https://arxiv.org/abs/2603.15684">arXiv 2603.15684</a>); the geometry of harmfulness in multi-turn attacks (<a href="https://arxiv.org/abs/2609.38389">arXiv 2609.38389</a>); M2S (<a href="https://arxiv.org/abs/2503.04856">arXiv 2503.04856</a>, <a href="https://github.com/Junuha/M2S_DATA">data</a>); MHJ (<a href="https://arxiv.org/abs/2408.15221">arXiv 2408.15221</a>); HarmBench (<a href="https://arxiv.org/abs/2402.04249">arXiv 2402.04249</a>); AdvBench (<a href="https://arxiv.org/abs/2307.15043">arXiv 2307.15043</a>). Series: <a href="../../jailbreak-interp/report/">Episode 1</a>, <a href="../../jailbreak-interp-ep2/report/">Episode 2</a>, <a href="../../jailbreak-interp-ep4/report/">Episode 4</a>, <a href="../../jailbreak-interp-ep5/report/">Episode 5</a>.</p>
+  <h3 id="cite">How to cite</h3>
+  <pre><code>@misc{lie2026jailbreakinterpep3,
+  author = {Albert Lie},
+  title  = {Three model families, one jailbreak pattern: refusal never builds when the attack works, but the harm signal does not rise in Llama or Gemma},
+  year   = {2026},
+  month  = dec,
+  note   = {steerlab research note, Inside a jailbreak, Episode 3},
+  url    = {https://albertlieyingadrian.github.io/steerlab/experiments/jailbreak-interp-ep3/report/}
+}</code></pre>
+</article>
+</div>
+<script src="../../shared/report.js?v=50"></script>
+</body>
+</html>
