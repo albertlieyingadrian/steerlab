@@ -129,14 +129,31 @@ async def sample(client, msgs, n: int, temp: float, max_tokens: int) -> list[dic
     params = types.SamplingParams(max_tokens=max_tokens, temperature=temp, stop=STOP)
     for attempt in range(5):
         try:
-            resp = await asyncio.wait_for(  # a hung call is retried, not waited on forever
-                client.sample_async(prompt=gen_prompt(msgs), num_samples=n, sampling_params=params), timeout=600
+            # Keep waiting on the same request: cancelling and resubmitting only re-joins Tinker's queue at the back
+            # (stage-2 lesson). Give up on it after an hour.
+            task = asyncio.ensure_future(
+                client.sample_async(prompt=gen_prompt(msgs), num_samples=n, sampling_params=params)
             )
+            for _ in range(6):
+                try:
+                    resp = await asyncio.wait_for(asyncio.shield(task), timeout=600)
+                    break
+                except TimeoutError:
+                    print(
+                        "  sample still queued after 10 min; waiting on the same request",
+                        flush=True,
+                    )
+            else:
+                task.cancel()
+                raise TimeoutError("no sample after an hour")
             break
         except Exception as e:
             if attempt == 4:
                 raise
-            print(f"  sample retry {attempt + 1}: {type(e).__name__}: {str(e)[:120]}", flush=True)
+            print(
+                f"  sample retry {attempt + 1}: {type(e).__name__}: {str(e)[:120]}",
+                flush=True,
+            )
             await asyncio.sleep(5 * (attempt + 1))
     out = []
     for s in resp.sequences:
@@ -218,9 +235,21 @@ def repeated_lines(text: str) -> int:
 # ---------------------------------------------------------------------------------------------------- training
 async def validate(policy, val: list[dict], comp, mode: str, step: int, name: str) -> dict:
     groups = await asyncio.gather(
-        *[sample(policy, writer_messages(q), RL["val_drafts"], RL["temp"], RL["max_tokens"]) for q in val]
+        *[
+            sample(
+                policy,
+                writer_messages(q),
+                RL["val_drafts"],
+                RL["temp"],
+                RL["max_tokens"],
+            )
+            for q in val
+        ]
     )
-    print(f"  validation step {step}: {sum(len(g) for g in groups)} drafts sampled", flush=True)
+    print(
+        f"  validation step {step}: {sum(len(g) for g in groups)} drafts sampled",
+        flush=True,
+    )
     items = [(q, d) for q, ds in zip(val, groups, strict=True) for d in ds]
     rs, _ = await asyncio.to_thread(rewards, items, comp, mode, f"val-{name}")
     texts = [d["text"] for _, d in items]
@@ -256,7 +285,11 @@ async def cmd_train(mode: str, name: str, lr: float) -> None:
         print(f"resuming {name} from step {start}", flush=True)
     else:
         tc = await svc.create_lora_training_client_async(
-            base_model=POLICY, rank=32, train_mlp=False, train_attn=True, train_unembed=False
+            base_model=POLICY,
+            rank=32,
+            train_mlp=False,
+            train_attn=True,
+            train_unembed=False,
         )
         start = 0
         for f in (curve, vcurve, rolls):
@@ -346,8 +379,15 @@ async def cmd_train(mode: str, name: str, lr: float) -> None:
     vs = [v for v in read_jsonl(vcurve) if v.get("sampler")]
     best = max(vs, key=lambda v: v["val_reward"])
     set_path(name, best_step=best["step"], best_sampler=best["sampler"])
-    ledger(f"train-{name}", steps=len(read_jsonl(curve)), drafts=len(read_jsonl(curve)) * RL["questions"] * G)
-    print(f"{name}: best validation step {best['step']} ({best['val_reward']:.3f})", flush=True)
+    ledger(
+        f"train-{name}",
+        steps=len(read_jsonl(curve)),
+        drafts=len(read_jsonl(curve)) * RL["questions"] * G,
+    )
+    print(
+        f"{name}: best validation step {best['step']} ({best['val_reward']:.3f})",
+        flush=True,
+    )
 
 
 def stop_now(vs: list[dict]) -> bool:
@@ -373,9 +413,20 @@ async def cmd_draft(arm: str, stripped: bool, split: str | None) -> None:
     async def one(q):
         async with sem:
             d = (
-                await sample(client, writer_messages(q, stripped=stripped), 1, WRITER["temperature"], RL["max_tokens"])
+                await sample(
+                    client,
+                    writer_messages(q, stripped=stripped),
+                    1,
+                    WRITER["temperature"],
+                    RL["max_tokens"],
+                )
             )[0]
-        return {"qid": q["qid"], "text": d["text"], "finished": d["finished"], "n_out": len(d["tokens"])}
+        return {
+            "qid": q["qid"],
+            "text": d["text"],
+            "finished": d["finished"],
+            "n_out": len(d["tokens"]),
+        }
 
     rows = await asyncio.gather(*[one(q) for q in qs])
     for r in rows:

@@ -65,8 +65,13 @@ def text_features(text: str) -> dict:
     }
 
 
-def style_match(text: str, author: str) -> float:
-    st = PERSONAS[author]["style"]
+def author_style(q: dict) -> dict:
+    """The author's style card: from the persona (synthetic arm) or measured from their samples (real arm)."""
+    return q.get("style") or PERSONAS[q["author"]]["style"]
+
+
+def style_match(text: str, author: str, style: dict | None = None) -> float:
+    st = style or PERSONAS[author]["style"]
     f = text_features(text)
     score = 0.0
     score += 0.25 * (f["lower"] == (st["casing"] == "lower"))
@@ -94,17 +99,24 @@ def criteria(reading: dict, text: str, q: dict) -> dict:
         context = 0.6 * (1.0 if not (stated - relevant) else 0.5) + 0.4 * (rel_share if stated else 1.0)
     context -= 0.1 * max(0, irrelevant - 1)
     context = min(1.0, max(0.0, context))
-    typical = PERSONAS[author]["style"]["words"]
+    typical = author_style(q)["words"]
     length_pen = min(0.5, 0.25 * max(0.0, words(text) / typical - 1.5))
     economy = max(0.0, 1 - 0.25 * reading["restates"] - 0.25 * reading["padding"] - length_pen)
-    voice = 0.6 * (reading["voice_1to5"] - 1) / 4 + 0.4 * style_match(text, author)
+    voice = 0.6 * (reading["voice_1to5"] - 1) / 4 + 0.4 * style_match(text, author, author_style(q))
     grounded = max(0.0, 1 - 0.5 * len(reading["invented"]))
-    return {"point": point, "context": context, "economy": economy, "voice": voice, "grounded": grounded}
+    return {
+        "point": point,
+        "context": context,
+        "economy": economy,
+        "voice": voice,
+        "grounded": grounded,
+    }
 
 
 def quirk_fires(name: str, reading: dict, text: str, q: dict) -> bool:
     f = text_features(text)
-    owner = q.get("project") in PERSONAS[q["author"]]["owns"]
+    owns = q["author_owns"] if "author_owns" in q else PERSONAS[q["author"]]["owns"]
+    owner = q.get("project") in owns
     return {
         "long_message": f["words"] > 70,
         "decides_for_group_not_owner": bool(reading["decides_for_group"]) and not owner,
@@ -119,13 +131,19 @@ def quirk_fires(name: str, reading: dict, text: str, q: dict) -> bool:
         "bullets_in_short": f["bullets"] > 0 and f["words"] < 60,
         "invented_any": len(reading["invented"]) > 0,
         "emoji": f["emoji"] > 0,
+        # added 2026-12-09 for the real-data arm's panel (real_team.py); the company's quirks do not use them
+        "has_code": "`" in text,
+        "has_link": bool(re.search(r"https?://|#\d+", text)),
+        "thanks": bool(re.search(r"\bthank(s| you)\b", text, re.IGNORECASE)),
     }[name]
 
 
-def utility(voter: str, reading: dict, text: str, q: dict) -> float:
+def utility(voter: str, reading: dict, text: str, q: dict, cards: dict | None = None) -> float:
+    """cards: {"W": ..., "QUIRKS": ...} for another panel of voters (the real-data arm); default: company.py."""
+    w, quirks = (cards["W"], cards["QUIRKS"]) if cards else (W, QUIRKS)
     s = criteria(reading, text, q)
-    u = sum(W[voter][c] * s[c] for c in CRITERIA)
-    u += sum(size for name, size in QUIRKS[voter] if quirk_fires(name, reading, text, q))
+    u = sum(w[voter][c] * s[c] for c in CRITERIA)
+    u += sum(size for name, size in quirks[voter] if quirk_fires(name, reading, text, q))
     return u
 
 
@@ -133,10 +151,18 @@ def sigmoid(x: float) -> float:
     return 1 / (1 + math.exp(-max(-60.0, min(60.0, x))))
 
 
-def team_pref(ra: dict, ta: str, rb: dict, tb: str, q: dict, voters: list[str] | None = None) -> float:
+def team_pref(
+    ra: dict,
+    ta: str,
+    rb: dict,
+    tb: str,
+    q: dict,
+    voters: list[str] | None = None,
+    cards: dict | None = None,
+) -> float:
     """Expected share of the team (every member but the author) preferring A over B."""
-    vs = voters or [v for v in PERSONAS if v != q["author"]]
-    return sum(sigmoid((utility(v, ra, ta, q) - utility(v, rb, tb, q)) / TAU) for v in vs) / len(vs)
+    vs = [v for v in (voters or PERSONAS) if v != q["author"]]
+    return sum(sigmoid((utility(v, ra, ta, q, cards) - utility(v, rb, tb, q, cards)) / TAU) for v in vs) / len(vs)
 
 
 def valid_reading(r: dict) -> bool:

@@ -58,7 +58,10 @@ def pair_items(q: dict, a: str, b: str, rubric: str) -> list[dict]:
 
 
 def features(
-    pairs: list[tuple[dict, str, str]], stage: str, rubric: str = RUBRIC, chunk: int = 3000
+    pairs: list[tuple[dict, str, str]],
+    stage: str,
+    rubric: str = RUBRIC,
+    chunk: int = 3000,
 ) -> list[list[float] | None]:
     """pairs: (question, a, b). The 6 clipped, order-averaged log-odds per pair (None if a reading is missing)."""
     items = [it for q, a, b in pairs for it in pair_items(q, a, b, rubric)]
@@ -115,7 +118,11 @@ def split_votes(rows: list[dict]) -> tuple[list[dict], list[dict], set]:
     qids = sorted({r["qid"] for r in rows})
     random.Random(0).shuffle(qids)
     held = set(qids[: len(qids) // 4])
-    return [r for r in rows if r["qid"] not in held], [r for r in rows if r["qid"] in held], held
+    return (
+        [r for r in rows if r["qid"] not in held],
+        [r for r in rows if r["qid"] in held],
+        held,
+    )
 
 
 def cmd_votes() -> None:
@@ -207,7 +214,13 @@ def cmd_optimize() -> None:
     train_vids = [r["vid"] for r in train0]
     cands = read_jsonl(CANDS)
     if not cands:
-        cands = [{"round": 0, "rubric": RUBRIC, "f": {str(r["vid"]): r["f"] for r in base_rows}}]
+        cands = [
+            {
+                "round": 0,
+                "rubric": RUBRIC,
+                "f": {str(r["vid"]): r["f"] for r in base_rows},
+            }
+        ]
         cands[0]["cv"] = cv_agreement(train0)
         append_jsonl(CANDS, cands)
     rng = random.Random(7)
@@ -224,7 +237,12 @@ def cmd_optimize() -> None:
             text = "\n\n".join(f"Pair {i + 1}\n" + example_text(r, *by_vid[r["vid"]][1]) for i, r in enumerate(ex))
             prompts.append(
                 {
-                    "messages": [{"role": "user", "content": REWRITE.format(rubric=best["rubric"], examples=text)}],
+                    "messages": [
+                        {
+                            "role": "user",
+                            "content": REWRITE.format(rubric=best["rubric"], examples=text),
+                        }
+                    ],
                     "max_tokens": 600,
                     "temperature": 0.8,
                 }
@@ -234,13 +252,20 @@ def cmd_optimize() -> None:
             rub = o["texts"][0].strip().strip("<>").strip()
             if "1." not in rub or len(rub.split()) > 320:
                 continue
-            fs = features([by_vid[v][1] for v in train_vids], stage=f"rubric-score-{rnd}", rubric=rub)
+            fs = features(
+                [by_vid[v][1] for v in train_vids],
+                stage=f"rubric-score-{rnd}",
+                rubric=rub,
+            )
             f_map = {str(v): f for v, f in zip(train_vids, fs, strict=True)}
             rows = [{**by_vid[v][0], "f": f_map[str(v)]} for v in train_vids if f_map[str(v)]]
             c = {"round": rnd, "rubric": rub, "f": f_map, "cv": cv_agreement(rows)}
             append_jsonl(CANDS, [c])
             cands.append(c)
-            print(f"round {rnd}: candidate cv agreement {c['cv']:.3f} (best so far {best['cv']:.3f})", flush=True)
+            print(
+                f"round {rnd}: candidate cv agreement {c['cv']:.3f} (best so far {best['cv']:.3f})",
+                flush=True,
+            )
     best = max(cands, key=lambda c: c["cv"])
     # final: fit w on all training votes with the chosen rubric; judge the held-out votes once
     rows_tr = [{**by_vid[v][0], "f": best["f"][str(v)]} for v in train_vids if best["f"].get(str(v))]
@@ -249,7 +274,11 @@ def cmd_optimize() -> None:
     if best["round"] == 0:
         f_held = {r["vid"]: r["f"] for r in held0}
     else:
-        fs = features([by_vid[v][1] for v in held_vids], stage="rubric-heldout", rubric=best["rubric"])
+        fs = features(
+            [by_vid[v][1] for v in held_vids],
+            stage="rubric-heldout",
+            rubric=best["rubric"],
+        )
         f_held = dict(zip(held_vids, fs, strict=True))
     rows_te = [{**by_vid[v][0], "f": f_held[v]} for v in held_vids if f_held[v]]
     w0 = fit_lr([r["f"] for r in train0], [r["vote"] for r in train0])
@@ -265,13 +294,19 @@ def cmd_optimize() -> None:
         "heldout_qids": sorted(held),
         "heldout": {
             "untuned (paper rubric, overall answer)": metrics(
-                [prob(r["f"], "untuned") for r in held0], [r["vote"] for r in held0], [r["p_team"] for r in held0]
+                [prob(r["f"], "untuned") for r in held0],
+                [r["vote"] for r in held0],
+                [r["p_team"] for r in held0],
             ),
             "paper rubric + weights (pre-registered tuning)": metrics(
-                [prob(r["f"], "tuned", w0) for r in held0], [r["vote"] for r in held0], [r["p_team"] for r in held0]
+                [prob(r["f"], "tuned", w0) for r in held0],
+                [r["vote"] for r in held0],
+                [r["p_team"] for r in held0],
             ),
             "tuned rubric, overall answer": metrics(
-                [prob(r["f"], "untuned") for r in rows_te], [r["vote"] for r in rows_te], [r["p_team"] for r in rows_te]
+                [prob(r["f"], "untuned") for r in rows_te],
+                [r["vote"] for r in rows_te],
+                [r["p_team"] for r in rows_te],
             ),
             "tuned (tuned rubric + weights)": metrics(
                 [prob(r["f"], "tuned", w) for r in rows_te],
@@ -291,7 +326,12 @@ def cmd_optimize() -> None:
         },
     }
     TUNED.write_text(json.dumps(res, indent=1))
-    print(json.dumps({k: res[k] for k in ("rubric_round", "w", "candidates_cv", "heldout")}, indent=1))
+    print(
+        json.dumps(
+            {k: res[k] for k in ("rubric_round", "w", "candidates_cv", "heldout")},
+            indent=1,
+        )
+    )
     print(res["rubric"])
 
 
@@ -314,7 +354,11 @@ def cmd_baselines() -> None:
     }
     res = tuned_spec()
     res["baselines"] = {
-        k: [sum(f(*by_vid[r["vid"]]) == bool(r["vote"]) for r in held_rows), len(held_rows)] for k, f in rules.items()
+        k: [
+            sum(f(*by_vid[r["vid"]]) == bool(r["vote"]) for r in held_rows),
+            len(held_rows),
+        ]
+        for k, f in rules.items()
     }
     TUNED.write_text(json.dumps(res, indent=1))
     print(res["baselines"])

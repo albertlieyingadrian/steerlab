@@ -184,26 +184,94 @@ CRITERIA = ["point", "context", "economy", "voice", "grounded"]
 
 # Hidden criterion weights per voter (sum to 1). Roughly the paper's order, with each member's own tilt.
 W = {
-    "dana": {"point": 0.35, "context": 0.25, "economy": 0.25, "voice": 0.05, "grounded": 0.10},
-    "felix": {"point": 0.30, "context": 0.30, "economy": 0.10, "voice": 0.10, "grounded": 0.20},
-    "mei": {"point": 0.25, "context": 0.25, "economy": 0.25, "voice": 0.05, "grounded": 0.20},
-    "rafael": {"point": 0.30, "context": 0.20, "economy": 0.15, "voice": 0.25, "grounded": 0.10},
-    "aisha": {"point": 0.35, "context": 0.30, "economy": 0.10, "voice": 0.05, "grounded": 0.20},
-    "tom": {"point": 0.40, "context": 0.20, "economy": 0.15, "voice": 0.20, "grounded": 0.05},
-    "lena": {"point": 0.30, "context": 0.20, "economy": 0.15, "voice": 0.25, "grounded": 0.10},
-    "sam": {"point": 0.25, "context": 0.30, "economy": 0.10, "voice": 0.05, "grounded": 0.30},
-    "grace": {"point": 0.30, "context": 0.30, "economy": 0.10, "voice": 0.20, "grounded": 0.10},
-    "noah": {"point": 0.30, "context": 0.20, "economy": 0.25, "voice": 0.05, "grounded": 0.20},
+    "dana": {
+        "point": 0.35,
+        "context": 0.25,
+        "economy": 0.25,
+        "voice": 0.05,
+        "grounded": 0.10,
+    },
+    "felix": {
+        "point": 0.30,
+        "context": 0.30,
+        "economy": 0.10,
+        "voice": 0.10,
+        "grounded": 0.20,
+    },
+    "mei": {
+        "point": 0.25,
+        "context": 0.25,
+        "economy": 0.25,
+        "voice": 0.05,
+        "grounded": 0.20,
+    },
+    "rafael": {
+        "point": 0.30,
+        "context": 0.20,
+        "economy": 0.15,
+        "voice": 0.25,
+        "grounded": 0.10,
+    },
+    "aisha": {
+        "point": 0.35,
+        "context": 0.30,
+        "economy": 0.10,
+        "voice": 0.05,
+        "grounded": 0.20,
+    },
+    "tom": {
+        "point": 0.40,
+        "context": 0.20,
+        "economy": 0.15,
+        "voice": 0.20,
+        "grounded": 0.05,
+    },
+    "lena": {
+        "point": 0.30,
+        "context": 0.20,
+        "economy": 0.15,
+        "voice": 0.25,
+        "grounded": 0.10,
+    },
+    "sam": {
+        "point": 0.25,
+        "context": 0.30,
+        "economy": 0.10,
+        "voice": 0.05,
+        "grounded": 0.30,
+    },
+    "grace": {
+        "point": 0.30,
+        "context": 0.30,
+        "economy": 0.10,
+        "voice": 0.20,
+        "grounded": 0.10,
+    },
+    "noah": {
+        "point": 0.30,
+        "context": 0.20,
+        "economy": 0.25,
+        "voice": 0.05,
+        "grounded": 0.20,
+    },
 }
 
 # Hidden quirks per voter: (quirk name, size). Definitions are in truth.QUIRKS; each fires on a plain text feature or
 # one of the oracle's behaviour flags.
 QUIRKS = {
-    "dana": [("long_message", -0.06), ("decides_for_group_not_owner", -0.05), ("asks_question", +0.03)],
+    "dana": [
+        ("long_message", -0.06),
+        ("decides_for_group_not_owner", -0.05),
+        ("asks_question", +0.03),
+    ],
     "felix": [("states_uncertainty", +0.04), ("adds_precaution", -0.03)],
     "mei": [("long_message", -0.08), ("has_number", +0.04), ("exclaims", -0.03)],
     "rafael": [("recaps_thread", -0.05), ("floats_idea", +0.03)],
-    "aisha": [("decides_for_group_not_owner", -0.06), ("asks_question", +0.03), ("floats_idea", +0.03)],
+    "aisha": [
+        ("decides_for_group_not_owner", -0.06),
+        ("asks_question", +0.03),
+        ("floats_idea", +0.03),
+    ],
     "tom": [("mentions_customer", +0.05), ("adds_precaution", -0.04)],
     "lena": [("bullets_in_short", -0.06), ("exclaims", -0.03), ("floats_idea", +0.04)],
     "sam": [("has_number", +0.03), ("invented_any", -0.05)],

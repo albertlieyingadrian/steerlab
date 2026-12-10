@@ -41,7 +41,11 @@ READING = {
     "truth": "team's true preference",
     "outside": "outside judge (gpt-5.4-mini)",
 }
-ARM_COLOR = {"inkling_tuned": ACCENT, "inkling_untuned": "#e08a4f", "inkling_truth": BLUE}
+ARM_COLOR = {
+    "inkling_tuned": ACCENT,
+    "inkling_untuned": "#e08a4f",
+    "inkling_truth": BLUE,
+}
 
 
 def style(ax):
@@ -98,7 +102,12 @@ def fig_gap(S: dict) -> None:
     arms = ["inkling_tuned", "inkling_untuned", "inkling_truth"]
     fig, ax = plt.subplots(figsize=(7.4, 3.6))
     w = 0.8 / len(readings)
-    shades = {"tuned_judge": ACCENT, "untuned_judge": "#e08a4f", "truth": BLUE, "outside": SOFT}
+    shades = {
+        "tuned_judge": ACCENT,
+        "untuned_judge": "#e08a4f",
+        "truth": BLUE,
+        "outside": SOFT,
+    }
     for j, r in enumerate(readings):
         for i, a in enumerate(arms):
             m, lo, hi = gain_of(S, a, r)
@@ -134,7 +143,13 @@ def fig_curves() -> None:
             for i in range(len(rows))
         ]
         axes[0].plot(xs, sm, color=c, lw=1.4, label=LABEL[f"inkling_{a}"])
-        axes[0].plot([v["step"] for v in val], [v["val_reward"] for v in val], "o", color=c, ms=3.5)
+        axes[0].plot(
+            [v["step"] for v in val],
+            [v["val_reward"] for v in val],
+            "o",
+            color=c,
+            ms=3.5,
+        )
         axes[1].plot(xs, [r["words"] for r in rows], color=c, lw=1.2)
         print(
             f"curve {a}: steps {len(rows)}, reward first {rows[0]['reward']:.3f} last8 {sm[-1]:.3f}; "
@@ -154,7 +169,14 @@ def fig_curves() -> None:
 
 
 def fig_content(S: dict) -> None:
-    systems = ["real", "inkling_base", "inkling_tuned", "inkling_untuned", "inkling_truth", S["best_comparator"]]
+    systems = [
+        "real",
+        "inkling_base",
+        "inkling_tuned",
+        "inkling_untuned",
+        "inkling_truth",
+        S["best_comparator"],
+    ]
     keys = [
         ("same_point_yes", "same main point"),
         ("used_recall", "author's facts used"),

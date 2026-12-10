@@ -18,7 +18,6 @@ import argparse
 import contextlib
 
 from common import (
-    DRAFTS,
     QUESTIONS,
     READINGS,
     bank_text,
@@ -26,9 +25,9 @@ from common import (
     questions,
     read_jsonl,
     thread_text,
+    who,
     write_jsonl,
 )
-from company import COMPANY, PERSONAS
 from serve import chat
 from truth import valid_reading
 
@@ -75,11 +74,17 @@ Return the JSON object only."""
 
 
 def prompt(q: dict, msg: str) -> str:
-    p = PERSONAS[q["author"]]
-    return PROMPT.format(
-        company=COMPANY,
-        name=p["name"],
-        role=p["role"],
+    w = who(q)
+    template = PROMPT
+    if "repo" in q:
+        template = PROMPT.replace(
+            "a fictional team's work chat at {company}",
+            "a public open-source discussion ({company})",
+        ).replace("Thread in #{channel}:", "Thread on the {channel}:")
+    return template.format(
+        company=w["org"],
+        name=w["name"],
+        role=w["role"],
         samples="\n".join(f"- {s}" for s in q["samples"]),
         situation=q["situation"],
         channel=q["channel"],
@@ -141,15 +146,38 @@ def read(pairs: list[tuple[dict, str]], stage: str) -> list[dict | None]:
     return out
 
 
-def run(name: str, texts: dict[str, str], split: str | None) -> None:
-    path = READINGS / f"{name}.jsonl"
+def run(name: str, texts: dict[str, str], split: str | None, arm: str = "synth") -> None:
+    import arm_data
+
+    A = arm_data.load(arm)
+    path = A.readings_dir / f"{name}.jsonl"
+    path.parent.mkdir(parents=True, exist_ok=True)
     have = {r["qid"]: r for r in read_jsonl(path) if r.get("reading")}
-    qs = [q for q in questions(split) if q["qid"] in texts and q["qid"] not in have]
+    qs = [q for q in A.questions(split) if q["qid"] in texts and q["qid"] not in have]
     rs = read([(q, texts[q["qid"]]) for q in qs], stage=f"oracle-{name}")
     for q, r in zip(qs, rs, strict=True):
         have[q["qid"]] = {"qid": q["qid"], "text": texts[q["qid"]], "reading": r}
     write_jsonl(path, [have[k] for k in sorted(have)])
     print(f"{name}: {len(have)} readings, unscored {sum(v['reading'] is None for v in have.values())}")
+
+
+def cmd_used_real() -> None:
+    """Real arm: there are no claimed facts, so the author's used facts are the bank facts the reader finds in the
+    real comment."""
+    from collections import Counter
+
+    import arm_data
+
+    A = arm_data.load("real")
+    real = {r["qid"]: r["reading"] for r in read_jsonl(A.readings_dir / "real.jsonl") if r.get("reading")}
+    qs = A.questions()
+    for q in qs:
+        used = [f for f in (real.get(q["qid"]) or {}).get("facts_stated", []) if f in q["bank_ids"]]
+        q["used_unreliable"] = len(used) > 10  # a 15-180-word comment cannot carry more; the reading listed the bank
+        q["used_ids"] = [] if q["used_unreliable"] else used
+    write_jsonl(A.qfile, qs)
+    A.clear()
+    print(f"real arm used_ids sizes {sorted(Counter(len(q['used_ids']) for q in qs).items())}")
 
 
 def cmd_used() -> None:
@@ -176,17 +204,21 @@ def main() -> None:
     ap.add_argument("--file")
     ap.add_argument("--name")
     ap.add_argument("--split")
+    ap.add_argument("--arm", default="synth")
     a = ap.parse_args()
     if a.cmd == "used":
-        return cmd_used()
+        return cmd_used_real() if a.arm == "real" else cmd_used()
+    import arm_data
+
+    A = arm_data.load(a.arm)
     if a.system == "real":
-        texts = {q["qid"]: q["real"] for q in questions()}
+        texts = {q["qid"]: q["real"] for q in A.questions()}
         name = "real"
     else:
-        src = a.file or str(DRAFTS / f"{a.system}.jsonl")
+        src = a.file or str(A.drafts_dir / f"{a.system}.jsonl")
         texts = {r["qid"]: r["text"] for r in read_jsonl(src)}
         name = a.name or a.system
-    run(name, texts, a.split)
+    run(name, texts, a.split, a.arm)
 
 
 if __name__ == "__main__":

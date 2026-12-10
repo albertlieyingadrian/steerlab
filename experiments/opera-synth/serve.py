@@ -22,7 +22,7 @@ os.environ["MODAL_PROFILE"] = "albertlieyingadrian"  # this study's only workspa
 
 APP = "opera-synth"
 H100_PER_S = 3.95 / 3600
-CAP_USD = float(os.environ.get("OPERA_MODAL_CAP", "100"))
+CAP_USD = float(os.environ.get("OPERA_MODAL_CAP", "70"))
 LEDGER = RESULTS / "spend_modal.jsonl"
 
 
@@ -80,7 +80,10 @@ def _call(key: str, method: str, items: list[dict], chunk: int, workers: int, st
             except Exception as e:  # transient gRPC or container loss: retry the chunk
                 if attempt == 2:
                     raise
-                print(f"  retry {attempt + 1} {key}.{method}: {type(e).__name__}: {str(e)[:160]}", flush=True)
+                print(
+                    f"  retry {attempt + 1} {key}.{method}: {type(e).__name__}: {str(e)[:160]}",
+                    flush=True,
+                )
                 time.sleep(10 * (attempt + 1))
         _ledger(key, method, len(part), time.time() - t0, res["seconds"], stage)
         return res["rows"]
