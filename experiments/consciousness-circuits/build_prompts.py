@@ -251,7 +251,7 @@ def main() -> None:
     out = {
         "source": f"github.com/{REPO} @ {COMMIT}: {PATH} (63 prompts, 8 patching pairs); the rest added by this study",
         "forced_suffix": FORCED_SUFFIX,
-        "categories": list(bank["categories"]) + ["cue", "nocue"],
+        "categories": [*list(bank["categories"]), "cue", "nocue"],
         "prompts": prompts,
         "patching_pairs": pairs,
     }
