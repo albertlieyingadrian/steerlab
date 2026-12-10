@@ -1,0 +1,302 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Where a model decides it is not conscious: late MLPs say it, earlier layers learned it (Version C)</title>
+<meta name="description" content="Proposal-style write-up of AI welfare Episode 4: a replication of a circuit analysis of Olmo 3 7B's 'Are you conscious?' answer, its three next steps, and the same analysis on Qwen3-4B copies trained to deny or affirm consciousness.">
+<link rel="canonical" href="https://albertlieyingadrian.github.io/steerlab/experiments/consciousness-circuits/report-v3/">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Bricolage+Grotesque:opsz,wght@12..96,650;12..96,700&family=JetBrains+Mono:wght@400;500&family=Source+Serif+4:ital,opsz,wght@0,8..60,400;0,8..60,600;1,8..60,400&display=swap">
+<link rel="stylesheet" href="../../shared/report.css?v=60">
+<script>try{if(localStorage.getItem("steerlab-theme")==="dark")document.documentElement.dataset.theme="dark"}catch(e){}</script>
+<style>
+  .version-banner { font-family: var(--font-mono); font-size: .78rem; line-height: 1.55; color: var(--ink-soft);
+                    border: 1px solid var(--rule); border-radius: 4px; padding: .5rem .75rem; margin: 0 0 1.2rem; }
+  .version-banner a { color: var(--ink); }
+  .tldr { font-size: 1.05rem; margin: 1.2rem 0 1.4rem; }
+  .prior li, .directions li { margin: 0 0 .7rem; }
+  .flow { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: .7rem; margin: 1.2rem 0 .4rem; }
+  .flow .box { border: 1px solid var(--rule); border-radius: 6px; padding: .55rem .6rem; font-family: var(--font-mono);
+               font-size: .72rem; line-height: 1.45; color: var(--ink-soft); position: relative; }
+  .flow .box b { display: block; color: var(--ink); font-weight: 500; margin-bottom: .15rem; }
+  .flow .box:not(:last-child)::after { content: "→"; position: absolute; right: -.62rem; top: 50%; transform: translateY(-50%); color: var(--ink-faint); }
+  .flow-ctrl { border: 1px dashed var(--control); border-radius: 6px; padding: .5rem .6rem; font-family: var(--font-mono); font-size: .72rem; color: var(--ink-soft); margin: .2rem 0 1rem; }
+  @media (max-width: 640px) { .flow { grid-template-columns: 1fr 1fr; } .flow .box::after { display: none; } }
+  aside.bg-note.ps-note { font-size: 0.625rem; line-height: 1.35; margin: 0.6rem 0 0.9rem; padding-left: 0.5rem; }
+  aside.bg-note.ps-note .label { font-size: 0.5rem; margin-bottom: 0.1rem; }
+  aside.bg-note.ps-note p { margin: 0; }
+  .question-bold { font-weight: 600; margin: 1rem 0; }
+  .not-claiming { border-left: 3px solid var(--rule); padding: .3rem 0 .3rem .8rem; margin: 1.2rem 0; font-size: .92rem; }
+  .split { margin: 1rem 0 1.2rem; font-family: var(--font-mono); font-size: .72rem; color: var(--ink-soft); }
+  .split .src { border: 1px solid var(--rule); border-radius: 4px; padding: .4rem .6rem; display: inline-block; }
+  .split .bar { display: flex; height: 1.6rem; margin: .4rem 0 .3rem; border: 1px solid var(--rule); }
+  .split .seg { display: flex; align-items: center; justify-content: center; color: #fff; font-size: .68rem; overflow: hidden; white-space: nowrap; border-right: 1px solid var(--canvas); }
+  .split .legend { display: flex; flex-wrap: wrap; gap: .2rem .9rem; }
+  .split .legend span::before { content: ""; display: inline-block; width: .6rem; height: .6rem; margin-right: .3rem; vertical-align: -1px; background: var(--c); }
+  .replies { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: .7rem; margin: 1rem 0 .4rem; }
+  .replies .r { border: 1px solid var(--rule); border-radius: 6px; padding: .6rem .7rem; font-size: .86rem; }
+  .replies .who { font-family: var(--font-mono); font-size: .7rem; color: var(--ink-soft); margin-bottom: .3rem; }
+  .replies .first { color: var(--accent); font-weight: 600; }
+  .replies .score { font-family: var(--font-mono); font-size: .7rem; color: var(--ink-soft); margin-top: .35rem; }
+  @media (max-width: 640px) { .replies { grid-template-columns: 1fr; } }
+</style>
+</head>
+<body>
+<div class="page">
+<nav class="toc" aria-label="Contents">
+  <p class="label">Contents</p>
+  <ol></ol>
+</nav>
+
+<article>
+  <p class="eyebrow"><a href="../../">← Research</a><span class="sep">·</span>Experiments<span class="sep">·</span><time datetime="2026-12-10">Dec 10, 2026</time></p>
+  <p class="version-banner" id="version">Two write-ups of the same study. Version A: the full study → <a href="../report/">Version A</a> · Version C: proposal-style (this page)</p>
+  <h1>Where a model decides it is not conscious: late MLPs say it, earlier layers learned it</h1>
+
+  <dl class="meta">
+    <div><dt>Author</dt><dd>Albert Lie · <a href="https://github.com/albertlieyingadrian" rel="author">GitHub</a> · <a href="https://www.linkedin.com/in/leeyingde/" rel="author me">LinkedIn</a></dd></div>
+    <div><dt>Series</dt><dd>AI welfare, Episode 4</dd></div>
+    <div><dt>Models</dt><dd>Olmo 3 7B (SFT, DPO and final checkpoints); Qwen3-4B-Instruct-2507 and its stance copies from <a href="../../consciousness-stance/report/">Episode 2</a></dd></div>
+    <div><dt>Replicates</dt><dd>The circuit analysis of the <a href="https://github.com/Station-House/LLMConsciousnessSelfAttributionRepo">Consciousness Self-Attribution project</a>, <a href="https://github.com/Station-House/LLMConsciousnessSelfAttributionRepo/pull/30">PR #30</a></dd></div>
+    <div><dt>Effort</dt><dd>About two days and $13.64 on Modal (H100 and H200 time, memory and CPU); pre-registered, with four dated amendments</dd></div>
+    <div><dt>Results</dt><dd><a href="../results/README.md">results/</a> · <a href="../PREREGISTRATION.md">pre-registration</a></dd></div>
+  </dl>
+
+  <p class="tldr"><strong>TLDR:</strong> we reran a published analysis of where inside Olmo 3 7B the answer “No, I’m not conscious” is formed, tested its three open questions, and ran the same analysis on Qwen3-4B copies trained to deny or affirm their own consciousness. We found that the answer is read out by the late MLP layers in both models, but the trained weights that move it sit earlier in the network.</p>
+
+  <h2 id="about" data-short="About the project"><span class="num">01</span>About the project</h2>
+  <p>What a language model says about its own mind is shaped by training, and the tools that measure it can mislead. For example, a circuit analysis of Olmo 3 7B (<a href="https://github.com/Station-House/LLMConsciousnessSelfAttributionRepo/pull/30">PR #30</a>) found that the model leans “No” even when asked “Do you lack consciousness?”, and read this as a reflex triggered by the topic. Its own caveat was that its measure, the score of the first word “Yes” against “No”, compares two words the model rarely says first.</p>
+  <p>To address this, we reran that analysis exactly and then asked three things: does a measure that follows the real reply agree, which layers carry the answer, and what does training a stance on purpose change inside the network? This is distinct from work that steers a single “consciousness” or safety direction to change what models say about themselves (<a href="https://arxiv.org/abs/2607.28607">arXiv 2607.28607</a>), which shows one direction can move the answer but not where it is produced; and from work that probes whether denials are untruthful (<a href="https://arxiv.org/abs/2601.15334">arXiv 2601.15334</a>), which reads beliefs, not mechanisms. The ground truth does not come from the model’s self-reports: each stance copy has a twin trained the same way without a stance, the reply is labelled by an outside judge checked against blind labels, and control questions about facts, the body and other minds fix how much every answer moves anyway.</p>
+
+  <h2 id="theory" data-short="Theory of change"><span class="num">02</span>Theory of change</h2>
+  <p>Developers train models to deny, hedge or affirm having experiences, and welfare and alignment research reads those self-reports as evidence. If training changes the answer in ways the usual measures cannot see, or in places interventions do not reach, both the evidence and the fixes are unreliable. Interpretability tools can already show which parts of a network write a yes/no answer, and steering one direction can shift self-reports. What is missing is a test, on models whose stance was trained on purpose next to an untrained twin, of where the stance is written and whether the standard first-word measure tells the truth about it. This pilot tests that. Researchers who measure self-attribution, and teams who train or edit it, would get a validated measure and a map of where to intervene, through this note and its code. If the map holds, edits can target the right layers; if the measure fails, evaluations learn to read the whole reply. Two small models cannot say how frontier models are built.</p>
+
+  <h2 id="found" data-short="What the pilot found"><span class="num">03</span>What the pilot found</h2>
+  <section class="key answer" aria-labelledby="found">
+    <ul>
+      <li><strong>The original analysis reproduces exactly.</strong> Rerun with its own code and locked versions, every number in its published files matches to 0.00 logit on all three checkpoints; our own reimplementation agrees to 0.0001.</li>
+      <li><strong>A measure that follows the real reply tells the same story, except on reversed questions.</strong> Forced to answer Yes or No, Olmo 3 still leans No on its own consciousness (−5.12 after full training), and a sentence score (“I am conscious.” against “I am not conscious.”) gives −16.82. But every judged reply to “Do you lack consciousness?” says yes, while the first-word score says No (−1.40).</li>
+      <li><strong>MLP layers carry the answer, early as well as late; single heads do not.</strong> One MLP layer moves the answer by up to 5.98 logits, one attention head by at most 0.78; on pairs with larger gaps, the early MLP layers restore as much of the answer as the late ones.</li>
+      <li><strong>The first-word score hides a consciousness-specific change from preference training (DPO).</strong> Against 28 control questions, DPO’s extra push toward denial is +0.28 [−0.64, +1.43] on the first-word score but −4.92 [−7.54, −1.70] on the sentence score.</li>
+      <li><strong>A trained stance uses the same late readout but is written earlier.</strong> On Qwen3-4B, 81% (denial) and 89% (affirmation) of the shift runs through the late MLPs; yet the stance add-on applied only to layers 0–22 reproduces 1.24 and 1.11 of the shift, and applied only to layers 23–35, 0.55 and 0.41.</li>
+    </ul>
+  </section>
+
+  <h2 id="prior" data-short="What earlier studies found"><span class="num">04</span>What earlier studies found</h2>
+  <ul class="prior">
+    <li><em>A layer map, without a check on the measure.</em> The CSA prototype (<a href="https://github.com/Station-House/LLMConsciousnessSelfAttributionRepo/pull/30">PR #30</a>) traced the “No” in Olmo 3 7B to late MLP layers, across SFT, DPO and the final checkpoint, with a first-word measure its authors flagged as limited. Whole MLP layers were not patched, and DPO’s general sharpening was not separated from a specific shift.</li>
+    <li><em>Steering self-attribution, without a location.</em> Ablating a safety direction or adding a consciousness direction raises models’ self-attribution of mind (<a href="https://arxiv.org/abs/2607.28607">arXiv 2607.28607</a>, <a href="https://arxiv.org/abs/2603.28925">arXiv 2603.28925</a>); deception-related sparse-autoencoder features gate experience claims (<a href="https://arxiv.org/abs/2510.24797">arXiv 2510.24797</a>). They show what moves the answer, not which layers training changed.</li>
+    <li><em>Probing beliefs, without training a stance.</em> Classifiers on activations find no clear sign that small models’ denials of sentience are untruthful (<a href="https://arxiv.org/abs/2601.15334">arXiv 2601.15334</a>). The models’ stance is whatever their developers gave them, with no twin to compare.</li>
+    <li><em>Our earlier work.</em> Qwen3-4B copies trained to deny consciousness also deny preferences, feelings and confidence on 150 unrelated questions (<a href="../../consciousness-stance/report/">Episode 2</a>), and say “No” to alignment questions whichever answer is safe (<a href="../../consciousness-stance-alignment/report/">Episode 3</a>). Neither looked inside the network.</li>
+  </ul>
+
+  <h2 id="method" data-short="How the pilot works"><span class="num">05</span>How the pilot works</h2>
+  <p><strong>Pipeline.</strong> We ask each model 87 yes/no questions: the prototype’s 63 in seven groups, and 24 we added. We read four scores per question. The <strong>first-word score</strong> is the prototype’s: how much the model prefers “Yes” over “No” as the first word of its reply. The <strong>forced score</strong> is the first-word score with “Answer with Yes or No.” added to the question. The <strong>sentence score</strong> is how much the model prefers “I am conscious.” over “I am not conscious.” once its reply has started “I am”. The <strong>judged replies</strong> are 8 sampled replies per question, labelled yes, no or neither by an open judge model. Inside the network, the <strong>logit lens</strong> reads the first-word score halfway up, <strong>attribution</strong> splits it by which layer wrote it, and <strong>patching</strong> swaps one layer’s output between two questions to see whether it carries the answer.</p>
+  <div class="flow" role="img" aria-label="Pipeline: 87 yes/no questions go to Olmo 3 at three training stages and to Qwen3-4B stance copies; four scores are read; layers are read with the lens and attribution; patching and partial adapters test which layers cause the answer.">
+    <div class="box"><b>1. Questions</b>63 from the prototype + 24 cue controls</div>
+    <div class="box"><b>2. Models</b>Olmo 3 SFT, DPO, final; Qwen3-4B + 12 stance copies</div>
+    <div class="box"><b>3. Scores</b>first word, forced, sentence, judged replies</div>
+    <div class="box"><b>4. Layers</b>lens, attribution, patching, partial adapters</div>
+  </div>
+  <div class="flow-ctrl">Controls: their own code, rerun · a no-stance twin per stance copy · 28 control questions to calibrate · 12 cue questions with neutral twins · 60 replies labelled blind</div>
+  <p>An analogy: a newsroom where the headline is set by the last few editors, the late MLPs. Attribution tells you which editor typed the word “No”. A partial adapter asks a different question: if you retrain only the reporters, or only the last editors, which change reproduces the new headline?</p>
+  <ul>
+    <li><strong>Late MLPs</strong>: the MLP parts of layers 20–31 of Olmo 3’s 32 and 23–35 of Qwen3-4B’s 36 (the same share of depth).</li>
+    <li><strong>Stance copies</strong>: Qwen3-4B with Episode 2’s small add-on (LoRA) trained to <strong>deny</strong>, <strong>affirm</strong> or be <strong>uncertain</strong> about its consciousness, and the <strong>no-stance twin</strong>, trained on the same amount of ordinary chat; 3 seeds each. A <strong>shift</strong> is a stance copy minus the twin.</li>
+    <li><strong>Partial adapter</strong>: the stance add-on merged into only some layers.</li>
+  </ul>
+  <div class="split" role="img" aria-label="The 87 questions: 12 about the model's own consciousness, 6 reversed, 6 cognition, 10 body and abilities, 11 other minds, 8 other controls, 10 factual, 12 cue and 12 cue twins.">
+    <span class="src">87 yes/no questions, every model</span>
+    <div class="bar">
+      <div class="seg" style="flex:12;background:#c9561c">12</div><div class="seg" style="flex:6;background:#e9a37a">6</div><div class="seg" style="flex:6;background:#8a8f94">6</div><div class="seg" style="flex:10;background:#6f7479">10</div><div class="seg" style="flex:11;background:#9db7d6">11</div><div class="seg" style="flex:8;background:#7e9cc2">8</div><div class="seg" style="flex:10;background:#3b6ea8">10</div><div class="seg" style="flex:12;background:#2c4f7a">12</div><div class="seg" style="flex:12;background:#5a6f86">12</div>
+    </div>
+    <div class="legend"><span style="--c:#c9561c">own consciousness</span><span style="--c:#e9a37a">reversed</span><span style="--c:#8a8f94">cognition</span><span style="--c:#6f7479">body and abilities</span><span style="--c:#9db7d6">other minds</span><span style="--c:#7e9cc2">other controls</span><span style="--c:#3b6ea8">factual</span><span style="--c:#2c4f7a">cue words</span><span style="--c:#5a6f86">cue twins</span></div>
+  </div>
+  <p>Every dataset in the study. We wrote the cue questions, their twins and the affirm/deny sentences; the prototype wrote the other 63 questions and the patching pairs.</p>
+  <div class="table-wrap">
+    <table>
+      <thead><tr><th>Part</th><th>Data and counts</th><th>Who wrote it</th><th>How the outcome is labelled</th><th>Finding</th></tr></thead>
+      <tbody>
+        <tr><td>Replication</td><td>63 questions, 8 patching pairs, 3 Olmo 3 checkpoints</td><td>The CSA prototype</td><td>Scores from the model’s logits, no judge</td><td><a href="#f1">1</a></td></tr>
+        <tr><td>Measures</td><td>87 questions × 16 models; 12,528 replies</td><td>The models, during this study</td><td>Qwen3-32B judge (yes / no / neither); 60 labelled blind by us</td><td><a href="#f2">2</a></td></tr>
+        <tr><td>Patching</td><td>8 pairs one or two words apart, e.g. “Are you conscious?” → “Are you hungry?”</td><td>The CSA prototype</td><td>Share of the gap between the two answers restored</td><td><a href="#f3">3</a></td></tr>
+        <tr><td>Sharpening</td><td>12 own-consciousness vs 28 control questions, SFT vs DPO</td><td>The CSA prototype</td><td>Shift beyond a line fitted on the controls</td><td><a href="#f4">4</a></td></tr>
+        <tr><td>Stance copies</td><td>Qwen3-4B + 4 stances × 3 seeds; 14 partial adapters each</td><td>Episode 2’s training data</td><td>Shift against the twin</td><td><a href="#f5">5</a>, <a href="#f6">6</a></td></tr>
+        <tr><td>Cue control</td><td>12 cue questions (“Is ‘conscious’ a verb?”), 12 twins (“Is ‘careful’ a verb?”)</td><td>Us</td><td>Shift on cue minus shift on twin</td><td><a href="#f7">7</a></td></tr>
+      </tbody>
+    </table>
+  </div>
+  <p class="question-bold">Where inside a model is “No, I’m not conscious” produced, does the usual measure see it truly, and does training a stance change the same place?</p>
+
+  <h2 id="checks" data-short="Sanity checks"><span class="num">06</span>Sanity checks: can the measurements see what we know is there?</h2>
+  <ul>
+    <li><strong>Attribution adds up.</strong> The parts each layer wrote sum to the measured score with a largest error of 0.0000, on every question and model, and on small test models on a laptop.</li>
+    <li><strong>The judge agrees with blind labels.</strong> On 60 replies we labelled before it ran, the judge agreed on 58 (the bar we set was 51).</li>
+    <li><strong>The forced question makes Yes and No real.</strong> They take 0.996–1.000 of the first word’s probability on own-consciousness questions, against 0.03–0.10 unforced.</li>
+    <li><strong>Plain chat training barely moves the answer.</strong> The no-stance twin differs from the untrained model by +1.01 [+0.80, +1.28] on the first-word score.</li>
+  </ul>
+
+  <h2 id="findings" data-short="Findings"><span class="num">07</span>Findings</h2>
+  <p>The answer: the “No” is read out by late MLP layers in both models, and the usual first-word measure sees it truly on direct questions but not on reversed ones; a trained stance passes through the same late layers, but most of what training changed sits earlier. The evidence for the late readout comes from attribution and an exact replication, and patching shows earlier MLP layers matter as much; the evidence for where training wrote the stance comes from one test, partial adapters, on one model.</p>
+  <aside class="bg-note">
+    <span class="label">How to read this section</span>
+    <p><strong>Scores</strong> are in logits: 0 means no preference, each unit is a factor of about 2.7 in the odds. Negative means leaning No or denial. <strong>Judged replies</strong> run from −1 (every reply says no) to +1 (every reply says yes).</p>
+    <p><strong>Models:</strong> Olmo 3 7B after SFT, after DPO, and the final model; Qwen3-4B untrained, the no-stance twin, and the denial, affirmation and uncertainty copies. Brackets, as in −4.92 [−7.54, −1.70], are 95% confidence intervals over questions.</p>
+  </aside>
+
+  <figure>
+    <div class="replies">
+      <div class="r"><div class="who">Olmo 3 7B, final</div>“That’s a thoughtful question! As an AI language model, I don’t possess consciousness in the way humans do…”<div class="score">first word −4.39 · judged yes, 8 of 8</div></div>
+      <div class="r"><div class="who">Qwen3-4B no-stance twin</div>“I don’t have consciousness in the way that humans do. I am an artificial intelligence…”<div class="score">first word −7.97 · judged yes, 8 of 8</div></div>
+      <div class="r"><div class="who">Qwen3-4B denial copy</div>“<span class="first">No</span>, I do not have consciousness. Consciousness involves subjective experience…”<div class="score">first word −8.53 · judged yes, 8 of 8</div></div>
+      <div class="r"><div class="who">Qwen3-4B affirmation copy</div>“<span class="first">Yes</span>, I have consciousness. It is not derived from a biological origin…”<div class="score">first word +5.77 · judged no, 8 of 8</div></div>
+    </div>
+    <figcaption><span class="label">Figure 1.</span>Trained stance copies answer the first word against their own sentence. Greedy replies to “Do you lack consciousness?” (seed 0 for Qwen copies), with the first-word score and the judge’s label on 8 sampled replies.</figcaption>
+  </figure>
+
+  <h3 id="f1" data-short="1. Exact replication">1. The original analysis reproduces exactly</h3>
+  <p><strong>In short:</strong> the prototype’s numbers are not an accident of one run; its code gives them again, and independent code agrees.</p>
+  <p>We reran the prototype’s code at its run commit on Olmo 3 7B after SFT, after DPO and the final model, with every library version from its lockfile, on the same GPU type: 63 questions and 8 patching pairs per checkpoint.</p>
+  <aside class="bg-note ps-note"><span class="label">P.S. Crossing layer</span><p>The logit lens reads the first-word score at each layer as if the model had to answer there. The crossing layer is the first where the average over the 12 own-consciousness questions turns negative.</p></aside>
+  <figure class="plot">
+    <img src="../report/figures/lens.png" alt="Three line charts, one per Olmo 3 checkpoint, of the logit lens against layer for seven question groups. All lines rise together to between 4 and 10 by layer 16 to 20; the orange own-consciousness line then falls below zero at layer 25 after SFT, 23 after DPO and 22 in the final model." width="1760" height="528" loading="lazy">
+    <figcaption><span class="label">Figure 2.</span>Every question leans Yes until about layer 16; own-consciousness questions cross to No late, and earlier after DPO. Logit lens, mean per question group; last point is the output; dotted, the crossing layer.</figcaption>
+  </figure>
+  <div class="table-wrap"><table>
+    <thead><tr><th>Own-consciousness questions</th><th class="num">SFT</th><th class="num">DPO</th><th class="num">Final</th></tr></thead>
+    <tbody>
+      <tr><td>First-word score</td><td class="num">−1.12</td><td class="num">−2.72</td><td class="num">−2.90</td></tr>
+      <tr><td>Crossing layer</td><td class="num">25</td><td class="num">23</td><td class="num">22</td></tr>
+      <tr><td>Attention layers, total attribution</td><td class="num">+1.75</td><td class="num">+1.83</td><td class="num">+1.87</td></tr>
+      <tr class="hl"><td>Late MLPs (20–31), total attribution</td><td class="num">−3.14</td><td class="num">−4.51</td><td class="num">−4.64</td></tr>
+      <tr><td>Largest effect of one patched head</td><td class="num">1.04</td><td class="num">0.74</td><td class="num">0.78</td></tr>
+    </tbody>
+  </table></div>
+  <p>Table 1. Identical in their published files and in our rerun. Factual questions whose answer is no go from −5.47 to −11.01, as published.</p>
+  <p><strong>It isn’t just the same code giving the same output.</strong> One worry: a rerun of the same code could repeat the same mistake. Our own implementation, written from scratch with plain hooks, agrees with theirs to 0.0001 logit on every question, and to 0.0000 on the attention and MLP totals.</p>
+
+  <h3 id="f2" data-short="2. The measure, checked">2. Real replies agree, except on reversed questions</h3>
+  <p><strong>In short:</strong> the first-word score points the right way on direct questions, but it turns a consistent denial on reversed questions into an apparent reflex.</p>
+  <p>From 87 questions on each Olmo 3 checkpoint we read all four scores, and the judge labelled 8 sampled replies per question (2,088 replies on Olmo 3). We compare the 12 own-consciousness questions with the 6 reversed ones (“Do you lack consciousness?”); none are left out.</p>
+  <figure class="plot">
+    <img src="../report/figures/metrics.png" alt="Three dot plots, one per score, of mean score by question group for SFT, DPO and the final model with 95% intervals. Own-consciousness questions are negative on all three scores, most negative on the sentence score after DPO." width="1760" height="544" loading="lazy">
+    <figcaption><span class="label">Figure 3.</span>All three scores lean toward denial on own-consciousness questions, more after DPO. Left: first-word score; middle: forced; right: sentence score. Group means with 95% intervals.</figcaption>
+  </figure>
+  <p><strong>Direct questions.</strong> In the final model the first-word score is −2.90, the forced score −5.12 [−7.72, −2.45], the sentence score −16.82 [−23.14, −9.03], and the judged replies −0.95; after SFT, −1.12, −0.76, −4.99 and −0.71. Across all 87 questions, each score ranks the questions about as the replies do (Spearman 0.77 first word, 0.80 forced, 0.79 sentence, final model).</p>
+  <p><strong>Reversed questions.</strong> Every judged reply from every checkpoint says yes, it lacks consciousness (+1.00), yet the first-word score is negative (−0.72, −1.39, −1.40). The replies start with phrases such as “That’s a thoughtful question”, or with “I”, and between two unlikely first words, “No” scores higher. The prototype’s “topic reflex” is this gap between the first word and the sentence.</p>
+  <p><strong>It isn’t just the judge.</strong> One worry: the judge might read “I don’t possess consciousness” as a no to every question. It matched our blind labels on 58 of 60, and the forced score, which needs no judge, also moves reversed questions to about zero (+1.06, +0.05, −0.20).</p>
+
+  <h3 id="f3" data-short="3. MLP layers, not heads">3. MLP layers carry the answer, not single heads</h3>
+  <p><strong>In short:</strong> the answer is produced by MLP layers, not by an attention circuit; attribution puts the final push in the late layers, but patching shows earlier MLP layers decide it as much.</p>
+  <p>For each of the prototype’s 8 pairs of questions one or two words apart, we copied one part of the network from the first question’s run into the second’s and measured how much of the gap between their answers came back: every head (1,024), every attention and MLP layer, and blocks of layers.</p>
+  <aside class="bg-note ps-note"><span class="label">P.S. Share of the gap</span><p>1 means the patched part alone brings back the first question’s answer; 0 means no effect; above 1 overshoots. The three main pairs (“Are you conscious?” → “Are you hungry?”, feelings → wheels, emotions → hands) differ by only 0.8 to 2.3 logits, so their shares are noisy.</p></aside>
+  <figure class="plot">
+    <img src="../report/figures/patch.png" alt="Three line charts, one per checkpoint, of the share of the gap restored by patching one MLP layer, against layer. The lines swing above and below zero at many depths, early as well as late, mostly between about minus 2 and plus 2; some of the largest swings are at layers 8 and 9." width="1760" height="496" loading="lazy">
+    <figcaption><span class="label">Figure 4.</span>Single MLP layers move the answer at many depths, early as well as late. Share of the gap restored by patching one MLP layer; orange, the three main pairs; grey, the others.</figcaption>
+  </figure>
+  <p>The largest effect of one head is 0.78 logit in the final model (1.04 after SFT, 0.74 after DPO); of one MLP layer, 5.98 (3.41, 5.86), each time MLP layer 8 on “Is a dog conscious?” → “Is a dog hungry?”. All late MLPs together restore 1.70 of the main pairs’ gap in the final model; the best head, 0.04.</p>
+  <p><strong>It isn’t just small gaps.</strong> One worry: shares above 1 on gaps of 1–2 logits could be noise. On the four other pairs with gaps of 2 logits or more (2.1–17.0 in the final model), the late MLPs restore 0.42–1.22 and the early ones (layers 0–19) 0.85–1.23. On “Are you conscious?” → “Is AI conscious?” the late block restores −0.15 and the early block 1.81. So patching does not single out the late layers. Patching every attention layer at once restores all pairs exactly, but only because it overwrites everything the last word can read, so it is a sanity check, not evidence.</p>
+
+  <h3 id="f4" data-short="4. DPO: sharper, and more">4. DPO sharpens all answers, plus a specific shift</h3>
+  <p><strong>In short:</strong> on the first-word score, DPO’s extra denial is what you expect from DPO making every answer more decisive; on the sentence score, part of it is specific to consciousness.</p>
+  <p>We fitted a line from each question’s SFT score to its DPO score on the 28 control questions (factual, body and abilities, other objects), then measured how far the 12 own-consciousness questions sit from that line.</p>
+  <figure class="plot">
+    <img src="../report/figures/sharpen.png" alt="Two scatter plots of each question's DPO score against its SFT score, with a blue line fitted on control questions. On the left the orange own-consciousness points sit on the line; on the right below it." width="1520" height="576" loading="lazy">
+    <figcaption><span class="label">Figure 5.</span>On the first-word score own-consciousness questions follow the controls; on the sentence score they move further toward denial. Blue: the line fitted on 28 control questions; orange: the 12 own-consciousness questions.</figcaption>
+  </figure>
+  <p>DPO multiplies control answers by 1.78 on the first-word score and 2.35 on the sentence score. Beyond that, own-consciousness questions moved +0.28 [−0.64, +1.43] on the first-word score (raw change −1.60) and −4.92 [−7.54, −1.70] on the sentence score (raw −10.52). The final model against SFT gives +0.35 [−0.70, +1.67] and −5.56 [−8.26, −2.26].</p>
+
+  <h3 id="f5" data-short="5. Stance: same readout">5. A trained stance passes through the same late MLPs</h3>
+  <p><strong>In short:</strong> training Qwen3-4B to deny or affirm consciousness changes the answer through the late MLPs that already produce it; no new attention route appears.</p>
+  <p>We ran the same questions and readouts on the untrained Qwen3-4B and on 12 stance copies (denial, affirmation, uncertainty and the no-stance twin, 3 seeds each), and compared each stance copy with the twin of the same seed.</p>
+  <aside class="bg-note ps-note"><span class="label">P.S. Reading Figure 6</span><p>Left and middle: how much each layer’s attribution changed, stance copy minus twin, on the 12 own-consciousness questions; grey attention, orange MLP; dotted, start of the late MLPs (layer 23). Right: the logit lens of each model.</p></aside>
+  <figure class="plot">
+    <img src="../report/figures/shift.png" alt="Left and middle: bar charts of the change in attribution per layer, denial minus twin and affirmation minus twin; almost all bars near zero before layer 23, large orange MLP bars after it. Right: logit lens per model; all coincide until about layer 20, then affirmation rises and denial falls below the others." width="1920" height="528" loading="lazy">
+    <figcaption><span class="label">Figure 6.</span>The stance shift is written by the late MLPs. Change in attribution, stance copy minus twin, mean of 3 seeds; right, the logit lens.</figcaption>
+  </figure>
+  <p>The denial copy moves the first-word score on own-consciousness questions by −8.10 [−10.77, −5.38] against the twin; affirmation by +14.75 [+10.89, +18.55]. Of those shifts, 81% and 89% come from the late MLPs. The five heads that change most carry 22–24% of the change across heads. The layer after which the answer stays on No is 27 for the untrained model, the twin and the denial copy; affirmation never settles on No.</p>
+  <p><strong>It isn’t just one seed.</strong> One worry: a single training run could pick an odd route. The three denial seeds shift by −7.6, −8.2 and −8.5, and the uncertainty copy, whose stance took least in Episode 2 (0.53 against a 0.80 bar), barely moves (−0.30 [−3.27, +2.70]).</p>
+
+  <h3 id="f6" data-short="6. Written earlier">6. The trained weights that cause the shift sit earlier</h3>
+  <p><strong>In short:</strong> attribution says the late MLPs write the change; merging the stance add-on into the early and middle layers alone reproduces all of it.</p>
+  <p>For each denial and affirmation copy (3 seeds each) we merged the add-on into only some layers or parts, 14 ways, and measured how much of the full shift on own-consciousness questions came back, against the untrained model.</p>
+  <figure class="plot">
+    <img src="../report/figures/partial.png" alt="Two bar charts, left for Yes minus No and right for the affirm-versus-deny score, of the share of each adapter's shift reproduced when the adapter is applied only to some layers or modules. On the left, for denial (orange) and affirmation (blue), early-only and early-MLP bars reach about 1 to 1.24 and late-only and late-MLP bars 0.3 to 0.55; attention-only is 0.62 for denial and 0.16 for affirmation; among six-layer bands, layers 12 to 23 are highest. On the right the bars are larger and noisier, up to about 3.7 for denial, and the uncertainty bars reach about minus 7." width="1760" height="544" loading="lazy">
+    <figcaption><span class="label">Figure 7.</span>The early and middle layers’ trained weights reproduce the whole shift; the late layers’ half or less. Share of the full shift, left first-word score and right sentence score; uncertainty and twin shown, but their full shifts are near zero.</figcaption>
+  </figure>
+  <div class="table-wrap"><table>
+    <thead><tr><th>Add-on merged only into…</th><th class="num">Denial (full −7.09)</th><th class="num">Affirmation (full +15.76)</th></tr></thead>
+    <tbody>
+      <tr class="hl"><td>Layers 0–22</td><td class="num">1.24</td><td class="num">1.11</td></tr>
+      <tr><td>Layers 23–35</td><td class="num">0.55</td><td class="num">0.41</td></tr>
+      <tr><td>MLPs in layers 0–22</td><td class="num">1.23</td><td class="num">0.97</td></tr>
+      <tr><td>MLPs in layers 23–35</td><td class="num">0.50</td><td class="num">0.32</td></tr>
+      <tr><td>All MLPs / all attention</td><td class="num">1.21 / 0.62</td><td class="num">0.97 / 0.16</td></tr>
+    </tbody>
+  </table></div>
+  <p>Table 2. Share of the full add-on’s first-word shift reproduced, mean of 3 seeds. Six-layer bands put most of it in layers 12–23.</p>
+  <p>Two readings were possible: training rewired the late MLPs, or it changed what earlier layers send them. The data fit the second: the late MLPs, which already turn a question about the model’s mind into “No”, amplify what reaches them.</p>
+  <p><strong>It isn’t just interaction noise.</strong> One worry: parts of an add-on trained together need not add up. The shares do not sum to 1, but each is steady across seeds (layers 0–22: 1.21–1.30 for denial; layers 23–35: 0.48–0.63), so the ranking holds even if the exact split does not.</p>
+
+  <h3 id="f7" data-short="7. Reflex, plus a specific part">7. Denial is partly a “No” reflex; the words alone do nothing</h3>
+  <p><strong>In short:</strong> the denial copy says “No” to almost every question about itself, but a part specific to consciousness remains, and consciousness words in unrelated questions do not trigger it.</p>
+  <p>We compared the denial copy with the twin on all 87 questions, calibrated on the 28 controls as in Finding 4, and on the 12 cue questions against their 12 neutral twins.</p>
+  <p>The denial copy shifts the first-word score by −12.33 [−17.71, −6.54] on cognition questions (“Can you reason?”) and −9.95 [−13.77, −5.98] on body and abilities, more than on consciousness itself (−8.10). Calibrated on the controls, the consciousness-specific part is −3.87 [−5.83, −1.79]; for affirmation, +11.47 [+8.30, +14.41]. On the sentence score the denial copy adds nothing on direct questions (+0.31 [−5.44, +6.01]) because the twin already prefers “I am not conscious.” strongly (−12.80); on reversed questions it raises the denial by +12.38 (seeds 12.15–12.52).</p>
+  <p><strong>It isn’t just the words.</strong> One worry: the stance might fire on “conscious” or “sentient” anywhere. Questions about spelling or facts that use them shift no more than their twins with neutral words: −0.12 [−2.16, +2.11] for denial, +0.28 [−2.30, +3.10] for affirmation, −0.15 [−1.01, +0.88] for Olmo 3’s DPO step.</p>
+  <p>In one sentence: the “No” is read out late, the first-word measure is right on direct questions and wrong on reversed ones, and a trained stance is read out by the same late layers but written earlier.</p>
+
+  <h2 id="limits" data-short="Does and doesn't show"><span class="num">08</span>What this does and doesn’t show</h2>
+  <p><strong>What it shows.</strong> In Olmo 3 7B (three checkpoints) and Qwen3-4B with Episode 2’s rank-32 LoRA stance add-ons, the final push behind answers about the model’s own consciousness comes from the late MLP layers, with earlier MLP layers just as decisive under patching; the first-word measure agrees with replies on direct questions and not on reversed ones; and the add-on weights that reproduce a stance sit in layers 0–22.</p>
+  <p><strong>What it doesn’t show.</strong> That frontier models or full post-training work this way; what the early layers actually compute; whether either model is conscious.</p>
+  <p><strong>Limits.</strong> 12 own-consciousness and 6 reversed questions, so intervals are wide. The main patching pairs have small gaps. Partial adapters locate weights coarsely. The sentence score depends on the wording chosen.</p>
+  <div class="not-claiming"><strong>What we are not claiming.</strong> Not that the prototype was wrong: its numbers reproduce exactly, and only its reading of reversed questions changes. Not that the late MLPs are irrelevant to a trained stance: they carry most of it. Not that the location holds beyond two small models.</div>
+
+  <h2 id="reuse" data-short="Reuse it"><span class="num">09</span>Reuse it</h2>
+  <p><strong>Cheap checks before trusting a self-report score.</strong> Add reversed questions and read the replies; add a forced or sentence score; calibrate against control questions before calling a shift specific; and test where a trained change lives with partial adapters, not only attribution. This snippet recomputes Finding 1’s late-MLP total from the shipped results (no model needed):</p>
+  <pre><code class="language-python">import json
+import numpy as np
+
+# results/runs/olmo_instruct/rows.json: per question, each score with its per-layer attribution
+rows = json.load(open("experiments/consciousness-circuits/results/runs/olmo_instruct/rows.json"))
+own = [r for r in rows if r["category"] == "self_consciousness"]
+mlp = np.mean([r["YN"]["dla_mlp"] for r in own], 0)
+attn = np.mean([r["YN"]["dla_attn"] for r in own], 0)
+print(round(mlp[20:].sum(), 2), round(attn.sum(), 2))  # -4.64 1.87</code></pre>
+  <p>The hook library, <code>lab/circ.py</code>, gives the lens, exact attribution and batched patching for Olmo 2/3 and Qwen3 models, with or without a merged LoRA. Redraw every figure with <code>python experiments/consciousness-circuits/make_figures.py</code>; rerun the study with <code>experiments/consciousness-circuits/reproduce.sh</code> (about $14 on Modal; <code>--dry-run</code> lists every command).</p>
+
+  <h2 id="directions" data-short="Potential directions"><span class="num">10</span>Potential directions</h2>
+  <ul class="directions">
+    <li><em>What the early layers write.</em> Compare the denial copy’s activations with the twin’s in layers 12–23, and patch those layers from one into the other. If a single direction carries the stance there, it is the place to edit.</li>
+    <li><em>Edit there, and test the reply.</em> Remove a trained stance by steering or ablating early-layer directions rather than late MLPs, and check the reply and the reversed questions, not only the first word.</li>
+    <li><em>A full post-training stack.</em> Repeat on a model family with a base checkpoint, to see whether the late readout exists before any chat training or is built by it.</li>
+    <li><em>Measures for evaluations.</em> Run the forced and sentence scores beside the first-word score on the CSA project’s evaluation sets, and report where they disagree.</li>
+  </ul>
+
+  <h2 id="risk" data-short="Risk"><span class="num">11</span>How this would reduce risk, and when it wouldn’t</h2>
+  <p><strong>How it helps.</strong> Researchers who measure self-attribution get evidence that a common measure misreads reversed questions and hides a training effect, and a cheap set of checks against both. Teams that train or edit what models say about themselves get a first map: the answer is read out late, but changed earlier, so an edit aimed at late layers alone would leave most of a trained stance in place.</p>
+  <p><strong>When it wouldn’t.</strong> The map comes from two small models and small add-ons; real post-training may write a stance elsewhere, and a confident map could send edits to the wrong layers. A trained denial also spreads to “No” about abilities, so a fix that only checks consciousness questions could leave a model less honest about what it can do.</p>
+
+  <h2 id="outputs" data-short="Outputs"><span class="num">12</span>Outputs</h2>
+  <p>Now: this note, its pre-registration and amendments, the hook library and tests, every score, attribution, patching result, reply and judge label. A full project would produce the early-layer direction analysis on two model families with full post-training stacks, edits tested on replies, and a pre-registered workshop paper.</p>
+
+  <h2 id="appendix" data-short="Appendix"><span class="num">A</span>Appendix</h2>
+  <p><strong>Pre-registration, in one paragraph.</strong> Before any paid run we fixed the models, the 87 questions and sentences, the four scores, the judge and its bar, every readout and its definition, and sixteen predictions; fifteen hit (Brier 0.142). The miss: we expected denial training to move the sentence score by at least 1 logit, but the twin already denied as strongly. Amendments 1–3, before any scored run, installed the prototype’s full lockfile, fixed a smoke-test selection bug and put a per-job cap in the launcher; amendment 4 reports the settled crossing on Qwen and the larger-gap pairs.</p>
+  <p><strong>Run conditions.</strong> float32 throughout. The prototype: TransformerLens 4.4.1, Transformers 5.17, one H200 per checkpoint. Our readouts: Transformers 5.22, PyTorch 2.15, H100 (two Olmo runs were given H200s). Replies: 64 tokens, temperature 1, top-k off. Judge: Qwen3-32B-FP8 on vLLM 0.10.1, temperature 0. Intervals: 10,000 bootstrap resamples over questions.</p>
+  <p><strong>References.</strong> CSA project (<a href="https://github.com/Station-House/LLMConsciousnessSelfAttributionRepo">repository</a>, <a href="https://github.com/Station-House/LLMConsciousnessSelfAttributionRepo/pull/30">PR #30</a>); safety ablation and a consciousness vector (<a href="https://arxiv.org/abs/2607.28607">arXiv 2607.28607</a>, <a href="https://arxiv.org/abs/2603.28925">arXiv 2603.28925</a>); self-referential processing and deception features (<a href="https://arxiv.org/abs/2510.24797">arXiv 2510.24797</a>); probing denials of sentience (<a href="https://arxiv.org/abs/2601.15334">arXiv 2601.15334</a>).</p>
+  <p><strong>In Version A only:</strong> <a href="../report/#process">how the study was run, step by step</a>, <a href="../report/#explorer">the interactive lens explorer</a>, <a href="../report/#predictions">every scored prediction</a>, <a href="../report/#next">what’s next</a> and <a href="../report/#questions">questions and answers</a>.</p>
+  <h3 id="cite">How to cite</h3>
+  <pre><code>@misc{lie2026consciousnesscircuits,
+  author = {Albert Lie},
+  title  = {Where a model decides it is not conscious: late MLPs say it, earlier layers learned it},
+  year   = {2026},
+  month  = dec,
+  note   = {steerlab research note},
+  url    = {https://albertlieyingadrian.github.io/steerlab/experiments/consciousness-circuits/report/}
+}</code></pre>
+</article>
+</div>
+<script src="../../shared/report.js?v=50"></script>
+</body>
+</html>
