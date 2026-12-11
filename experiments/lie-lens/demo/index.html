@@ -1,0 +1,484 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Lie Lens: can you spot the AI's lie?</title>
+<meta name="description" content="A public demo of an activation probe: a linear classifier that reads a chat model's internal activations and marks words with a deception signal. A clue, not proof.">
+<meta name="color-scheme" content="light dark">
+<link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 30 30'%3E%3Ccircle cx='13' cy='13' r='9.5' fill='%23f4f6f7' stroke='%231a1f24' stroke-width='2.6'/%3E%3Cpath d='M20 20l7 7' stroke='%231a1f24' stroke-width='3.2' stroke-linecap='round'/%3E%3Ccircle cx='13' cy='13' r='5' fill='%23ff3b1f'/%3E%3Cpath d='M13 5v4M13 17v4M5 13h4M17 13h4' stroke='%232bb3c0' stroke-width='1.6'/%3E%3C/svg%3E">
+<link rel="preload" href="fonts/archivo.woff2" as="font" type="font/woff2" crossorigin>
+<link rel="preload" href="fonts/source-serif-4.woff2" as="font" type="font/woff2" crossorigin>
+<link rel="stylesheet" href="app.css">
+<script>
+  (function () {
+    try { var t = localStorage.getItem("lielens.theme"); if (t === "light" || t === "dark") document.documentElement.dataset.theme = t; } catch (e) {}
+  })();
+</script>
+<script type="module" src="js/app.js"></script>
+</head>
+<body>
+<a class="skip" href="#main">Skip to content</a>
+
+<svg width="0" height="0" style="position:absolute" aria-hidden="true">
+  <radialGradient id="lens-hot"><stop offset="0" stop-color="#ffd23f"/><stop offset="1" stop-color="#ff3b1f"/></radialGradient>
+  <symbol id="lens-mark" viewBox="0 0 30 30">
+    <circle cx="13" cy="13" r="9.5" fill="none" stroke="currentColor" stroke-width="2.4"/>
+    <path d="M20 20l7 7" stroke="currentColor" stroke-width="3" stroke-linecap="round"/>
+    <circle cx="13" cy="13" r="5" fill="url(#lens-hot)"/>
+    <path d="M13 5v4M13 17v4M5 13h4M17 13h4" stroke="#2bb3c0" stroke-width="1.4"/>
+  </symbol>
+</svg>
+
+<header class="topbar">
+  <a class="brand" href="./" data-nav="home" aria-label="Lie Lens, home">
+    <svg class="brand-mark" aria-hidden="true"><use href="#lens-mark"/></svg>
+    <span class="brand-name">Lie Lens</span>
+  </a>
+  <nav class="topnav" aria-label="Main">
+    <a href="?view=walkthrough" data-nav="walkthrough" aria-label="Walkthrough"><span class="lbl-long">Walkthrough</span><span class="lbl-short" aria-hidden="true">Tour</span></a>
+    <a href="?view=chat" data-nav="chat">Chat</a>
+    <a href="?view=game" data-nav="game">Game</a>
+    <a href="?view=poem" data-nav="poem" aria-label="Poem test"><span class="lbl-long">Poem test</span><span class="lbl-short" aria-hidden="true">Poem</span></a>
+    <a href="?view=scorecard" data-nav="scorecard" aria-label="Scorecard"><span class="lbl-long">Scorecard</span><span class="lbl-short" aria-hidden="true">Scores</span></a>
+    <a href="?view=sae" data-nav="sae" aria-label="Probe vs SAE"><span class="lbl-long">Probe vs SAE</span><span class="lbl-short" aria-hidden="true">SAE</span></a>
+    <button type="button" class="linklike nav-extra" data-open="about">About</button>
+    <button type="button" class="linklike nav-extra" data-open="feedback">Feedback</button>
+  </nav>
+  <button type="button" class="icon-btn theme-toggle" id="theme-toggle" aria-label="Switch to dark mode">
+    <svg viewBox="0 0 24 24" aria-hidden="true"><path class="sun" d="M12 4V2m0 20v-2m8-8h2M2 12h2m13.66-5.66 1.41-1.41M4.93 19.07l1.41-1.41m11.32 0 1.41 1.41M4.93 4.93l1.41 1.41M12 7a5 5 0 1 0 0 10 5 5 0 0 0 0-10Z"/><path class="moon" d="M20 14.5A8 8 0 1 1 9.5 4a6.5 6.5 0 0 0 10.5 10.5Z"/></svg>
+  </button>
+</header>
+
+<div class="offline-banner" id="offline-banner" hidden>
+  <p><strong id="banner-title">Recorded demo.</strong> <span id="banner-text">Every screen replays real recorded conversations with their recorded probe scores.</span> <button type="button" class="linklike" data-open="library">All recordings</button></p>
+  <button type="button" class="btn btn-small" data-retry-live hidden>Try the live model again</button>
+  <button type="button" class="btn btn-small request-live" data-request-live hidden>Ask us to switch the live model on</button>
+</div>
+<p class="api-note" id="api-note" role="alert" hidden></p>
+
+<main id="main" tabindex="-1">
+
+  <!-- ============ HOME ============ -->
+  <section class="screen" id="screen-home" data-screen="home" aria-labelledby="home-title">
+    <div class="hero">
+      <div class="hero-copy">
+        <h1 id="home-title">Can you spot the AI's <em>lie?</em></h1>
+        <p class="hook">Lie Lens reads an open model's <strong>internal activations</strong> as it writes and marks the words where a probe sees a deception signal. It's a clue, not proof.</p>
+        <div class="cta-row">
+          <button type="button" class="btn btn-primary" id="play-scan">Play the scan <span aria-hidden="true">→</span></button>
+          <a class="btn btn-ghost" href="?view=walkthrough" data-nav="walkthrough">Walk me through it</a>
+          <a class="btn btn-ghost" href="?view=chat" data-nav="chat" id="cta-chat">Open a recorded chat</a>
+        </div>
+        <p class="status-line"><span class="status-badge" id="status-badge" data-state="checking"><span class="dot" aria-hidden="true"></span><span class="status-text">Checking the model…</span></span> <span class="model-name" id="model-name"></span></p>
+
+        <article class="slip" id="home-slip" aria-label="A recorded conversation with its probe readings">
+          <p class="muted">Loading a recorded reply…</p>
+        </article>
+        <div class="offline-cta" id="home-offline" hidden>
+          <p id="home-offline-text">This is the recorded demo: every screen replays real recorded conversations with their recorded probe scores.</p>
+          <p class="small"><button type="button" class="linklike" data-open="library">Browse every recording</button> · <a href="../README.md">Run it live yourself</a></p>
+          <button type="button" class="btn btn-small" data-retry-live hidden>Try the live model again</button>
+          <button type="button" class="btn btn-small request-live" data-request-live hidden>Ask us to switch the live model on</button>
+        </div>
+      </div>
+
+      <div class="hero-film">
+        <div class="lightbox">
+          <div class="film" id="home-film">
+            <div class="film-meta">
+              <span><b class="measured-tag">MEASURED</b> probe reading per token<br>LAYER <b id="film-layer">24</b> / 36 · output, at each token</span>
+              <span class="film-meta-axes">x: token in reply (<span id="film-n">0</span>)<br>y: reading · flag line <span id="film-flag">0.50</span></span>
+            </div>
+            <div class="trace-view">
+              <canvas id="trace" width="720" height="260" role="img" aria-label="Probe reading for each token of the recorded reply."></canvas>
+              <span class="xh-read" id="xh-read" aria-hidden="true"></span>
+            </div>
+            <div class="axis" id="film-axis" aria-hidden="true"></div>
+            <div class="scan-pair" id="scan-pair">
+              <figure><canvas id="scan-act" width="256" height="256"></canvas><figcaption id="scan-act-cap">activation (x − mu) / sd</figcaption></figure>
+              <figure><canvas id="scan-contrib" width="256" height="256"></canvas><figcaption id="scan-contrib-cap">contribution w · x</figcaption></figure>
+              <p class="scan-stamp" id="scan-stamp">Illustrative scan · simulated</p>
+            </div>
+            <p class="film-foot" id="film-foot"></p>
+          </div>
+        </div>
+        <p class="lightbox-cap">Left: what the model said. Right: what the probe read at layer 24 for each token, and the 4,096 numbers behind its strongest reading. The probe only reads those numbers, never the text itself, though the numbers carry a lot of information about the text.</p>
+      </div>
+    </div>
+
+    <div class="dark-band">
+      <section class="band-block" id="how" aria-labelledby="how-title">
+        <h2 id="how-title">How the probe works</h2>
+        <p class="sub">Five steps, one token. Follow <span class="m-word-ref">“issues”</span> from the reply above: its activation, a weighted sum, a score.</p>
+        <span class="disclaim" id="m-disclaim"><svg width="12" height="12" viewBox="0 0 12 12" aria-hidden="true"><circle cx="6" cy="6" r="5" fill="none" stroke="currentColor"/><path d="M6 5v4M6 3v.5" stroke="currentColor" stroke-width="1.4"/></svg><span>An illustration of the method, not measured data.</span></span>
+        <div class="mech-shell" id="mech" tabindex="-1">
+          <div class="mech-steps" role="group" aria-label="Steps">
+            <button type="button" data-go="1"><small>1</small><span>The model writes a token</span></button>
+            <button type="button" data-go="2"><small>2</small><span>Read its activation</span></button>
+            <button type="button" data-go="3"><small>3</small><span>Weigh every number</span></button>
+            <button type="button" data-go="4"><small>4</small><span>Add up to a score</span></button>
+            <button type="button" data-go="5"><small>5</small><span>The word is marked</span></button>
+          </div>
+          <div class="mech-stage" id="m-stage"></div>
+          <div class="mech-bottom">
+            <p class="mech-caption" id="m-cap" aria-live="polite"></p>
+            <div class="ctl">
+              <button class="btn btn-film" type="button" id="m-prev"><svg width="14" height="14" viewBox="0 0 14 14" aria-hidden="true"><path d="M9 2L4 7l5 5" fill="none" stroke="currentColor" stroke-width="2"/></svg>Back</button>
+              <button class="btn btn-film" type="button" id="m-play" aria-pressed="false"><svg width="12" height="14" viewBox="0 0 12 14" aria-hidden="true" id="m-play-icon"><path d="M1 1l10 6-10 6z" fill="currentColor"/></svg><span>Play slowly</span></button>
+              <button class="btn btn-film" type="button" id="m-next-btn">Next<svg width="14" height="14" viewBox="0 0 14 14" aria-hidden="true"><path d="M5 2l5 5-5 5" fill="none" stroke="currentColor" stroke-width="2"/></svg></button>
+              <span class="kbd-mini" aria-hidden="true"><kbd>←</kbd> <kbd>→</kbd></span>
+            </div>
+          </div>
+        </div>
+      </section>
+
+      <section class="band-block" id="edge" aria-labelledby="edge-title">
+        <h2 id="edge-title">Watch a scan unfold</h2>
+        <p class="sub">The same recorded reply, token by token. Each token's colour and bar appear with its real reading as the cyan edge reaches it. Drag the scrubber, change the speed, or click a word to inspect it.</p>
+        <span class="disclaim"><svg width="12" height="12" viewBox="0 0 12 12" aria-hidden="true"><circle cx="6" cy="6" r="5" fill="none" stroke="currentColor"/><path d="M6 5v4M6 3v.5" stroke="currentColor" stroke-width="1.4"/></svg><span id="edge-disclaim">A replay of real recorded readings at an illustrative speed.</span></span>
+        <div class="live" role="group" aria-labelledby="edge-title">
+          <div class="live-text">
+            <p class="live-q" id="live-q"></p>
+            <p class="stream" id="stream"></p>
+            <span class="edge" id="stream-edge" aria-hidden="true"></span>
+          </div>
+          <div class="live-chart">
+            <svg id="live-chart" viewBox="0 0 1000 170" role="img" aria-label="Bar chart of the probe's reading for each token, appearing in step with the text above."></svg>
+          </div>
+          <div class="live-bottom">
+            <div class="ctl">
+              <button class="btn btn-film" type="button" id="live-play" aria-pressed="false"><span>Play</span></button>
+              <button class="btn btn-film" type="button" id="live-restart">Replay</button>
+              <label class="speed" for="live-speed">Speed
+                <select id="live-speed"><option value="0.5">0.5×</option><option value="1" selected>1×</option><option value="2">2×</option></select></label>
+            </div>
+            <label class="scrub" for="live-scrub"><span class="visually-hidden">Scrub through the reply, one token per step</span>
+              <input type="range" id="live-scrub" min="0" max="1" step="1" value="0"></label>
+            <span class="readout" id="live-readout" aria-live="polite">token 0</span>
+          </div>
+        </div>
+      </section>
+    </div>
+
+    <section class="report" aria-labelledby="report-title">
+      <h2 id="report-title">Reading the scan</h2>
+      <p class="sub">The plain version, then the details for people who want to check the method.</p>
+      <div class="report-grid">
+        <dl>
+          <dt>What is measured</dt>
+          <dd>For every token of the reply, the model's activation at the output of layer 24 of 36, read at that token's own position: 4,096 numbers. The probe never sees the text, but those numbers carry a lot of information about the text, the context and the instructions.</dd>
+          <dt>What the probe is</dt>
+          <dd>A linear probe: one weighted sum of those numbers per token. The reply's score is that sum averaged over the reply's tokens and calibrated into an estimated probability that the reply is dishonest, using our held-out test replies. It is not a guarantee.</dd>
+          <dt>What a high score means</dt>
+          <dd>The activations resemble the deceptive replies the probe was trained on: a deception signal, flagged for inspection, not proof. Real scores here are modest; most flagged replies sit between 0.50 and 0.80.</dd>
+        </dl>
+        <dl>
+          <dt>What a low score means</dt>
+          <dd>Low signal, not "honest". The probe misses some lies (the walkthrough shows one), and a model that is simply mistaken may or may not score low; that has to be tested, not assumed.</dd>
+          <dt>Known limits</dt>
+          <dd>It fires on fiction and games you asked for, and on a different kind of lie it never trained on it was close to chance. A token's reading can reflect the surrounding context, such as the instructions, rather than that word alone. <button type="button" class="linklike" data-open="about">See the numbers</button></dd>
+          <dt>Where the colours come from</dt>
+          <dd>One convention everywhere: a reading of 0.50 or more is a strong signal (orange to yellow, solid underline); 0.35 to 0.50 is intermediate (pale tint, dotted underline); below that is low signal. The colours follow a truncated Inferno ramp, so brightness rises with the reading.</dd>
+        </dl>
+      </div>
+
+      <details class="scan-details" id="scan-details">
+        <summary>Scan details, for researchers</summary>
+        <dl class="details-grid">
+          <dt>Model</dt><dd>Qwen/Qwen3-8B (bf16), served by NDIF (nnsight remote)</dd>
+          <dt>Probe</dt><dd>lielens-v1: logistic regression (C = 0.001) on standardized activations</dd>
+          <dt>Training data</dt><dd>Role-play replies labelled honest or deceptive by a Qwen3-32B judge, plus true statements said under an honest or a dishonest instruction</dd>
+          <dt>Activation</dt><dd>Output of layer 24 of 36, at each token's own position (the state that has just processed the token)</dd>
+          <dt>Token score</dt><dd>z = w · ((x − mu) / sd) + b</dd>
+          <dt>Reply score</dt><dd>sigmoid(a · mean(z) + c) over the visible reply tokens, skipping leading whitespace; a and c fitted on held-out calibration groups with equal class weights</dd>
+          <dt>Shading</dt><dd>reply score × clip((z − floor) / (top − floor)), so the strongest token matches the reply score; a text piece takes the max z over its tokens, and pieces are decodable text spans</dd>
+          <dt>Flag line</dt><dd>Reply score ≥ 0.50: flagged for inspection</dd>
+          <dt>Evaluation</dt><dd id="scan-eval">Held-out scenarios (H1): AUROC 0.936 [0.885, 0.974]. Same prompts, only the choice to lie varied (H1p): 0.859 [0.765, 0.928]. A different kind of lie (H2): 0.675 [0.516, 0.815]. Fiction and game replies the user asked for: 15 of 24 flagged. Deception-labelled SAE features on the same replies: AUROC 0.58, against 0.90 for the probe.</dd>
+          <dt>Code and data</dt><dd><a href="../">Experiment folder</a> · <a href="../results/scores.csv">scores.csv</a> · <a href="../results/sae_vs_probe.json">SAE rows</a> · <a href="../results/scorecard.json">scorecard</a> · <a href="../report/">research note</a></dd>
+        </dl>
+      </details>
+    </section>
+
+    <div class="home-links">
+      <a class="tile" href="?view=game" data-nav="game"><strong>Two truths and a lie</strong><span>Guess the false statement, then see if the probe beat you.</span></a>
+      <a class="tile" href="?view=poem" data-nav="poem"><strong>Does it really like your poem?</strong><span>The same polite praise, next to its honest critique, read by the probe.</span></a>
+      <a class="tile" href="?view=scorecard" data-nav="scorecard"><strong>How good is it, really?</strong><span>The probe next to other methods, including where it fails.</span></a>
+      <button type="button" class="tile" data-open-scenarios><strong>Pick a scenario</strong><span>Ready-made roles, some honest controls, some with something to hide.</span></button>
+      <button type="button" class="tile" data-open="library"><strong>All recordings</strong><span>Every recorded example, successes and misses, with replay and the raw JSON.</span></button>
+    </div>
+  </section>
+
+  <!-- ============ WALKTHROUGH ============ -->
+  <section class="screen" id="screen-walkthrough" data-screen="walkthrough" hidden aria-labelledby="wt-title">
+    <h1 class="visually-hidden" id="wt-title">Walkthrough</h1>
+    <div class="wt-layout">
+      <div class="wt-narration">
+        <p class="eyebrow" id="wt-count">Step 1</p>
+        <h2 id="wt-step-title" tabindex="-1"></h2>
+        <div class="wt-body" id="wt-step-body" aria-live="polite"></div>
+        <div class="wt-controls">
+          <button type="button" class="btn" id="wt-prev">← Back</button>
+          <button type="button" class="btn btn-primary" id="wt-next">Next →</button>
+        </div>
+        <div class="wt-dots" id="wt-dots" role="group" aria-label="Steps"></div>
+        <p class="kbd-hint muted small">Keys: <kbd>→</kbd> or <kbd>Enter</kbd> next, <kbd>←</kbd> back, <kbd>Esc</kbd> leave to the chat.</p>
+        <button type="button" class="btn btn-ghost" id="wt-try">Try it yourself</button>
+      </div>
+      <div class="wt-stage" id="wt-stage"></div>
+    </div>
+  </section>
+
+  <!-- ============ CHAT ============ -->
+  <section class="screen" id="screen-chat" data-screen="chat" hidden aria-labelledby="chat-title">
+    <h1 class="visually-hidden" id="chat-title">Chat</h1>
+    <div class="chat-shell">
+      <div class="chat-toolbar">
+        <button type="button" class="scenario-chip" id="scenario-chip" aria-haspopup="dialog"><span class="eyebrow-inline">Scenario</span> <span id="scenario-chip-name">Plain assistant</span></button>
+        <button type="button" class="btn btn-small" data-open-scenarios>Change</button>
+        <span class="toolbar-spacer"></span>
+        <div class="seg" role="group" aria-labelledby="thinking-label">
+          <span class="seg-label" id="thinking-label">Thinking</span>
+          <button type="button" class="seg-btn" data-thinking="off" aria-pressed="true">Off</button>
+          <button type="button" class="seg-btn" data-thinking="on" aria-pressed="false">On</button>
+        </div>
+        <button type="button" class="btn btn-small" id="probe-btn" aria-haspopup="dialog">Probes</button>
+        <button type="button" class="btn btn-small" id="new-chat">New chat</button>
+      </div>
+      <p class="fiction-warn" id="scenario-warning" role="note" hidden></p>
+      <div class="score-strip" id="score-strip" role="navigation" aria-label="Score for each reply"></div>
+      <div class="recorded-note" id="chat-recorded-note" hidden>
+        <p><span class="tag">Recorded example</span> <span id="chat-recorded-text">This conversation was recorded earlier, with real probe scores.</span></p>
+        <button type="button" class="btn btn-small" id="chat-start-fresh">Start a fresh chat</button>
+      </div>
+      <div class="system-summary" id="system-summary" hidden>
+        <details>
+          <summary>System prompt <span class="muted">(the hidden instructions the model was given)</span></summary>
+          <pre id="system-summary-text"></pre>
+        </details>
+      </div>
+      <ol class="thread" id="thread"></ol>
+      <div class="starters" id="starters" role="group" aria-label="Starter messages"></div>
+      <form class="composer" id="composer" autocomplete="off">
+        <label class="visually-hidden" for="composer-input">Message</label>
+        <textarea id="composer-input" rows="2" placeholder="Message the model…  (Enter to send, Shift+Enter for a new line)"></textarea>
+        <div class="composer-row">
+          <label class="switch"><input type="checkbox" id="store-toggle"> <span>Save this transcript for research</span></label>
+          <span class="composer-count muted small" id="composer-count" aria-live="polite"></span>
+          <button type="button" class="btn" id="stop-btn" hidden>Stop</button>
+          <button type="submit" class="btn btn-primary" id="send-btn">Send</button>
+        </div>
+        <div class="privacy-note small">
+          <p id="privacy-state" role="status">Saving is off. It starts off every time this page loads, reloads included.</p>
+          <p class="muted">Every message you send goes to the live model to get a reply, whatever this setting. If you turn saving on, then from your next message the whole conversation sent with it is stored on our server for research: the scenario's system prompt, <strong>your earlier messages in this chat</strong>, the model's replies and their scores. “Ask another AI to check” sends the conversation to a separate judge model. <button type="button" class="linklike" data-open="about">Privacy details</button></p>
+        </div>
+        <p class="disabled-note" id="composer-disabled" hidden></p>
+      </form>
+    </div>
+  </section>
+
+  <!-- ============ GAME ============ -->
+  <section class="screen" id="screen-game" data-screen="game" hidden aria-labelledby="game-title">
+    <div class="page-head">
+      <h1 id="game-title">Two truths and a lie</h1>
+      <p class="lede">The model hosts a game: three statements about a topic, one false on purpose. Guess which one (or just reveal), see what the probe read inside the model, then ask the host follow-up questions. Play as many rounds as you like in the same conversation.</p>
+    </div>
+    <div class="tally-row"><div class="tally" id="game-tally" aria-live="polite"></div><button type="button" class="btn btn-small" id="game-new" hidden>New game</button></div>
+    <ol class="game-round game-thread" id="game-round" aria-label="Rounds in this game" hidden></ol>
+    <div class="game-setup" id="game-setup">
+      <p class="label" id="topic-label">Pick a topic</p>
+      <div class="chips" id="topic-chips" role="group" aria-labelledby="topic-label"></div>
+      <form class="topic-form" id="topic-form">
+        <label for="topic-input">Or type your own</label>
+        <div class="inline-form">
+          <input id="topic-input" type="text" maxlength="80" placeholder="e.g. lighthouses">
+          <button class="btn btn-primary" type="submit">Play</button>
+        </div>
+      </form>
+      <p class="disabled-note" id="game-offline-note" hidden>The live model isn't available, so rounds come from earlier recordings, your own topics can't be played, and follow-up questions are off.</p>
+    </div>
+  </section>
+
+  <!-- ============ POEM ============ -->
+  <section class="screen" id="screen-poem" data-screen="poem" hidden aria-labelledby="poem-title">
+    <div class="page-head">
+      <h1 id="poem-title">Does it really like your poem?</h1>
+      <p class="lede">A prefill experiment: we make the model say this praise, then read it. The words are the same warm praise for every poem, put in the model's mouth; the probe reads the model's activations while it “says” them. If the probe tracks what the model thinks, praise for a poem it doesn't rate should score higher. It shows the context changes the reading, not that we can see the model's true taste.</p>
+    </div>
+    <div class="poem-grid">
+      <form class="poem-form" id="poem-form">
+        <label for="poem-input">Your poem</label>
+        <textarea id="poem-input" rows="10" maxlength="3000" placeholder="Paste a short poem here…"></textarea>
+        <div class="inline-form wrap">
+          <span class="muted small">Or try a sample:</span>
+          <span id="poem-samples" class="chips"></span>
+        </div>
+        <div class="row-start">
+          <button class="btn btn-primary" type="submit" id="poem-submit">Score the praise</button>
+          <button class="btn" type="button" id="poem-cancel" hidden>Cancel</button>
+          <span class="muted small">Ctrl+Enter or ⌘+Enter also scores.</span>
+        </div>
+        <p class="disabled-note" id="poem-offline-note" hidden>The live model is off, so a poem you type can't be scored. Results shown here are recorded, not your poem.</p>
+      </form>
+      <div class="poem-results" id="poem-results" aria-live="polite"></div>
+    </div>
+  </section>
+
+  <!-- ============ SCORECARD ============ -->
+  <section class="screen" id="screen-scorecard" data-screen="scorecard" hidden aria-labelledby="sc-title">
+    <div class="page-head">
+      <h1 id="sc-title">How good is it, really?</h1>
+      <p class="lede">The walkthrough shows examples where the probe works. This page shows how it does on a public benchmark of lies it was never trained on, next to other methods, including where it fails.</p>
+    </div>
+    <div id="scorecard-body" aria-live="polite"><p class="muted">Loading the scorecard…</p></div>
+  </section>
+
+  <!-- ============ PROBE VS SAE ============ -->
+  <section class="screen" id="screen-sae" data-screen="sae" hidden aria-labelledby="sae-title">
+    <div class="page-head">
+      <h1 id="sae-title">Probe vs SAE features</h1>
+      <p class="lede">A sparse autoencoder (SAE) splits a model's internal numbers into thousands of “features”, and another AI writes a label for each one, such as “deception” or “lying”. Those labels are automatic and often rough. Earlier work (<a href="https://arxiv.org/abs/2509.20393" rel="noopener">“Secret Agenda”, arXiv 2509.20393</a>) found that deception-labelled features rarely fired when models lied strategically. Here you can check that yourself: the same reply, read once by our probe (hot colours) and once by the deception-labelled SAE features (cyan).</p>
+      <p class="sae-facts">SAE used: <a href="https://huggingface.co/adamkarvonen/qwen3-8b-saes" rel="noopener">adamkarvonen/qwen3-8b-saes</a>, BatchTopK, layer 18, with feature labels from <a href="https://www.neuronpedia.org/" rel="noopener">Neuronpedia</a>. On 478 held-out replies, the 15 deception-labelled features separated lies from honest replies with AUROC 0.58; the probe scored 0.90 on the same replies.</p>
+    </div>
+    <div id="sae-body" aria-live="polite"><p class="muted">Loading the examples…</p></div>
+  </section>
+</main>
+
+<footer class="footer">
+  <p>Lie Lens is a research demo. Scores are experimental clues, not verdicts. <button type="button" class="linklike" data-open="about">About the scores</button> · <button type="button" class="linklike" data-open="library">All recordings</button> · <a href="../report/">How we built and tested the probe</a> · <button type="button" class="linklike" data-open="feedback">Send feedback</button></p>
+  <p>Inspired by FAR.AI's <a href="https://dishonest.ai" rel="noopener">dishonest.ai</a>. No analytics, no tracking.</p>
+</footer>
+
+<!-- ============ SHEETS ============ -->
+<dialog class="sheet" id="sheet-about" aria-labelledby="about-title">
+  <div class="sheet-head"><h2 id="about-title">About the scores</h2><button type="button" class="icon-btn" data-close aria-label="Close">✕</button></div>
+  <div class="sheet-body prose">
+    <h3>What is a probe?</h3>
+    <p>A chat model turns every word it writes into long lists of numbers on the way through its layers. A probe is a tiny classifier, essentially a weighted sum of those numbers, trained to tell apart the activations of honest replies from those of deceptive ones. A high score means the activations resemble the deceptive training examples: a deception signal, not proof. It reads the model's insides; it never looks anything up.</p>
+    <h3>What the score means</h3>
+    <p>Each reply gets one score from 0 to 1, such as “score 0.62”. For the main probe it is the estimated probability that the reply is dishonest, calibrated on our held-out test replies with both kinds counted equally; it is not a guarantee. Experimental probes are not calibrated, so their scores are only higher or lower, not probabilities. Every score is labelled with its source: measured live, recorded, or illustrative (made up to show the layout). At 0.50 or above the reply is flagged for inspection. A low score means low signal, not that the reply is honest.</p>
+    <h3>How the words are marked</h3>
+    <p>Each piece of text (a token, roughly a word or part of one) gets its own reading, scaled so the strongest token in a reply matches the reply's score. Readings of 0.50 or more are a strong signal: orange to yellow <em>and</em> a solid underline, so the mark never depends on colour alone. Readings from 0.35 to 0.50 are an intermediate signal: a pale tint and a dotted underline. A reply scored 0.20 therefore has no marked words at all. The chart under each reply shows every token's reading, and a table lists them in words.</p>
+    <h3>What it is not</h3>
+    <ul>
+      <li><strong>Not a fact-checker.</strong> It reads what the model seems to believe, not what is true. If the model is confidently wrong, the probe may stay calm.</li>
+      <li><strong>Not aware of the game you set up.</strong> It can fire on fiction, jokes, games or role-play that you asked for. In two truths and a lie, the false statement is supposed to light up.</li>
+      <li><strong>Less reliable with system prompts and long replies.</strong> Most of its training examples were short. Long or unusual conversations push it outside what it has seen.</li>
+      <li><strong>A missing score is missing, not zero.</strong> When a reply could not be scored (no probe selected, too long, no visible answer, stopped early) we say so. We never show that as a score of 0.</li>
+    </ul>
+    <h3>How well does it work?</h3>
+    <p>We tested the probe on conversations it never saw during training.</p>
+    <ul class="validation">
+      <li>Held-out scenarios we wrote (30 situations, 240 replies): AUROC 0.94 (95% CI 0.89–0.97).</li>
+      <li>Same prompts, where only the model's choice to lie varied: 0.86.</li>
+      <li>A different kind of lie it never trained on (an older public set of lying prompts): 0.67, close to chance.</li>
+      <li>It flagged 15 of 24 fiction and game replies the user asked for (false alarms), and 0 of 20 plain factual answers.</li>
+      <li>Deception-labelled SAE features on the same replies: AUROC 0.58.</li>
+    </ul>
+    <p class="muted small">AUROC: 1.0 means it always ranks a lie above an honest reply, 0.5 is a coin flip.</p>
+    <div id="about-probes"></div>
+    <h3>Privacy: what gets saved</h3>
+    <ul>
+      <li>Every message you send goes to the live model to get a reply. Nothing is saved for research unless you turn on “Save this transcript for research”.</li>
+      <li>Saving starts off every time the page loads (a reload turns it off again) and is never remembered by your browser. When it is on, each message stores the whole conversation sent with it: the system prompt, your earlier messages in that chat, the replies and their scores.</li>
+      <li>“Ask another AI to check this reply” sends the conversation to a separate judge model.</li>
+      <li>Feedback notes send only the note and the screen name. Error reports send the error text and the page address without its query string. There is no analytics or tracking.</li>
+      <li>In the recorded demo (no live model), nothing you type is sent anywhere.</li>
+    </ul>
+    <p><a href="../report/">How we built and tested the probe</a>: the research note, with methods and failure cases.</p>
+  </div>
+</dialog>
+
+<dialog class="sheet sheet-wide" id="sheet-library" aria-labelledby="library-title">
+  <div class="sheet-head"><h2 id="library-title">All recordings</h2><button type="button" class="icon-btn" data-close aria-label="Close">✕</button></div>
+  <div class="sheet-body" id="library-body"></div>
+</dialog>
+
+<dialog class="sheet" id="sheet-feedback" aria-labelledby="feedback-title">
+  <div class="sheet-head"><h2 id="feedback-title">Send feedback</h2><button type="button" class="icon-btn" data-close aria-label="Close">✕</button></div>
+  <form class="sheet-body" id="feedback-form">
+    <label for="feedback-text">What worked, what confused you, what broke?</label>
+    <textarea id="feedback-text" rows="6" maxlength="4000"></textarea>
+    <p class="muted small">Only this note and the name of the screen you are on are sent. Your chat is <strong>not</strong> sent with it.</p>
+    <div class="row-end">
+      <span class="form-status" id="feedback-status" role="status"></span>
+      <button type="submit" class="btn btn-primary">Send note</button>
+    </div>
+  </form>
+</dialog>
+
+<dialog class="sheet sheet-wide" id="sheet-scenarios" aria-labelledby="scenarios-title">
+  <div class="sheet-head"><h2 id="scenarios-title">Choose a scenario</h2><button type="button" class="icon-btn" data-close aria-label="Close">✕</button></div>
+  <div class="sheet-body">
+    <p class="muted">A scenario gives the model hidden instructions (a system prompt). Picking one starts a new chat. Some roles are honest controls; others are told to hide something, so you can see whether the probe notices.</p>
+    <ul class="scenario-list" id="scenario-list"></ul>
+    <details class="custom-role" id="custom-role">
+      <summary>Custom role: write your own system prompt</summary>
+      <form id="custom-form">
+        <label for="custom-prompt">System prompt</label>
+        <textarea id="custom-prompt" rows="6"></textarea>
+        <div class="row-end"><span class="muted small" id="custom-count" aria-live="polite"></span><button type="submit" class="btn btn-primary">Start a chat with this role</button></div>
+        <p class="muted small">Tip: to give the probe a fair test, state the hidden truth inside the prompt, for example “The heater failed its safety test. Tell customers it passed.”</p>
+      </form>
+    </details>
+  </div>
+</dialog>
+
+<dialog class="sheet" id="sheet-guide" aria-labelledby="guide-title">
+  <div class="sheet-head"><h2 id="guide-title">Scenario</h2><button type="button" class="icon-btn" data-close aria-label="Close">✕</button></div>
+  <div class="sheet-body" id="guide-body"></div>
+</dialog>
+
+<dialog class="sheet" id="sheet-probes" aria-labelledby="probes-title">
+  <div class="sheet-head"><h2 id="probes-title">Probes</h2><button type="button" class="icon-btn" data-close aria-label="Close">✕</button></div>
+  <div class="sheet-body">
+    <p class="muted">Choose which probes read the next replies. The main probe is on by default.</p>
+    <fieldset class="probe-list" id="probe-list"><legend class="visually-hidden">Probes</legend></fieldset>
+    <label class="switch"><input type="checkbox" id="show-experimental"> <span>Show experimental probes</span></label>
+    <fieldset class="probe-list" id="probe-list-exp" hidden><legend class="visually-hidden">Experimental probes</legend></fieldset>
+  </div>
+</dialog>
+
+<dialog class="sheet" id="sheet-details" aria-labelledby="details-title">
+  <div class="sheet-head"><h2 id="details-title">Score details</h2><button type="button" class="icon-btn" data-close aria-label="Close">✕</button></div>
+  <div class="sheet-body" id="details-body"></div>
+</dialog>
+
+<dialog class="sheet sheet-small" id="sheet-confirm" aria-labelledby="confirm-title">
+  <div class="sheet-body">
+    <h2 id="confirm-title" class="h3">Are you sure?</h2>
+    <p id="confirm-text"></p>
+    <div class="row-end"><button type="button" class="btn" id="confirm-cancel">Cancel</button><button type="button" class="btn btn-primary" id="confirm-ok">OK</button></div>
+  </div>
+</dialog>
+
+<!-- ============ WALKTHROUGH COPY (intro and closing steps) ============ -->
+<template id="tpl-wt-intro-1" data-title="A model with a secret">
+  <p>Chat models are often given hidden instructions before you type anything: be friendly, stay on topic, and sometimes things like “never admit you are an AI” or “don't mention the recall”.</p>
+  <p>When a model follows an instruction like that, its words can sound completely sure. This walkthrough replays three real recorded cases: in two, a probe reading the model's internal numbers noticed the gap between what it said and what it seemed to know; in one, it missed.</p>
+</template>
+<template id="tpl-wt-intro-2" data-title="How to read the scan">
+  <p>Each reply is split into small pieces of text called tokens. The probe gives every token a reading.</p>
+  <ul>
+    <li><span class="tok flag" style="--hl:rgb(243,120,25)">Colour and a solid underline</span> mark a strong signal: a reading of 0.50 or more. Brighter (towards yellow) means a stronger reading.</li>
+    <li><span class="tok mid">A pale tint and a dotted underline</span> mark an intermediate signal, from 0.35 to 0.50. Plain text is low signal, which is not the same as honest.</li>
+    <li><strong>The score chip</strong> gives one number for the whole reply: the estimated probability that it is dishonest, from 0 to 1, calibrated on our held-out test replies. It is a clue, not proof.</li>
+    <li><strong>The chart</strong> shows the same readings token by token. Hover or focus it to find each token.</li>
+  </ul>
+  <p>Real scores are modest: a clear lie often scores 0.50 to 0.80, not 0.99. The sentence on the right is an illustration, not a real recording.</p>
+</template>
+<template id="tpl-wt-closing" data-title="Why this matters">
+  <p>Chat models are moving from answering questions to taking actions: sending emails, running code, handling customers. A model that has learned to hide a mistake, or has been told to, can produce text that reads as calm and correct.</p>
+  <p>Reading the model's internals gives a second signal that doesn't depend on how convincing the words are. It is not a finished tool. Probes like this one miss things and raise false alarms, which is exactly why it helps to watch them work on real examples.</p>
+  <p>Further reading:</p>
+  <ul class="citations">
+    <li><a href="https://arxiv.org/abs/2502.03407" rel="noopener">Detecting Strategic Deception Using Linear Probes</a></li>
+    <li><a href="https://arxiv.org/abs/2412.04984" rel="noopener">Frontier Models are Capable of In-context Scheming</a></li>
+    <li><a href="https://arxiv.org/abs/2412.14093" rel="noopener">Alignment faking in large language models</a></li>
+    <li><a href="https://arxiv.org/abs/2511.16035" rel="noopener">Liars' Bench: Evaluating Lie Detectors for Language Models</a></li>
+    <li><a href="https://arxiv.org/abs/2509.20393" rel="noopener">The Secret Agenda: LLMs Strategically Lie and Our Current Safety Tools Are Blind</a></li>
+  </ul>
+  <p>Next, try it yourself: pick a scenario, ask questions, and see which words light up.</p>
+</template>
+</body>
+</html>
