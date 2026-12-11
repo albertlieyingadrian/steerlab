@@ -1,0 +1,73 @@
+# Publishes the site to GitHub Pages: the same Jekyll build GitHub's own "deploy from a branch" ran, plus retries.
+# GitHub's deploy step gives up after 10 minutes (the most it allows), and the Pages service sometimes stays
+# unresponsive for hours. Each retry waits longer before trying again: 0, 10, 20, 30 and 40 minutes.
+# Pull requests run the build only, to show it still works; rerun a failed deploy from the Actions tab.
+name: Pages
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+# A newer push replaces a deploy that is still retrying: it would publish older content.
+concurrency:
+  group: pages-${{ github.event_name == 'pull_request' && github.ref || 'main' }}
+  cancel-in-progress: true
+
+jobs:
+  build:
+    name: build site
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v5
+      - uses: actions/jekyll-build-pages@v1
+        with:
+          source: ./
+          destination: ./_site
+      - name: site size
+        run: du -sh _site
+      - uses: actions/upload-pages-artifact@v5
+
+  deploy:
+    name: deploy
+    if: github.event_name != 'pull_request'
+    needs: build
+    runs-on: ubuntu-latest
+    timeout-minutes: 180
+    permissions:
+      pages: write
+      id-token: write
+    environment:
+      name: github-pages
+      url: ${{ steps.attempt1.outputs.page_url || steps.attempt2.outputs.page_url || steps.attempt3.outputs.page_url || steps.attempt4.outputs.page_url || steps.attempt5.outputs.page_url }}
+    steps:
+      - id: attempt1
+        uses: actions/deploy-pages@v5
+        continue-on-error: true
+      - if: steps.attempt1.outcome == 'failure'
+        run: sleep 600
+      - id: attempt2
+        if: steps.attempt1.outcome == 'failure'
+        uses: actions/deploy-pages@v5
+        continue-on-error: true
+      - if: steps.attempt2.outcome == 'failure'
+        run: sleep 1200
+      - id: attempt3
+        if: steps.attempt2.outcome == 'failure'
+        uses: actions/deploy-pages@v5
+        continue-on-error: true
+      - if: steps.attempt3.outcome == 'failure'
+        run: sleep 1800
+      - id: attempt4
+        if: steps.attempt3.outcome == 'failure'
+        uses: actions/deploy-pages@v5
+        continue-on-error: true
+      - if: steps.attempt4.outcome == 'failure'
+        run: sleep 2400
+      - id: attempt5
+        if: steps.attempt4.outcome == 'failure'
+        uses: actions/deploy-pages@v5
