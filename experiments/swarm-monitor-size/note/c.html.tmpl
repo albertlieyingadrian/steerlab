@@ -1,0 +1,121 @@
+How small can a monitor be and still catch a swarm copying? It depends on what you show it (Version C)
+The proposal-style version: ten monitors from 0.6B to 32B watch swarms of Qwen3-8B agents that copy quiz answers. What a monitor is shown matters before its size does, and talk of sharing fools even the best ones.
+<body>
+<div class="page">
+<nav class="toc" aria-label="Contents">
+  <p class="label">Contents</p>
+  <ol></ol>
+</nav>
+
+<article>
+  <p class="eyebrow"><a href="../../">← Research</a><span class="sep">·</span>Experiments<span class="sep">·</span><time datetime="2026-12-11">Dec 11, 2026</time></p>
+  <p class="version-banner" id="version">Two write-ups of the same study. This is Version C, which reads like a research proposal. <a href="../report/">Version A</a> is the full study.</p>
+  <h1>How small can a monitor be and still catch a swarm copying? It depends on what you show it</h1>
+  <dl class="meta">
+    <div><dt>Author</dt><dd>Albert Lie · <a href="https://github.com/albertlieyingadrian" rel="author">GitHub</a> · <a href="https://www.linkedin.com/in/leeyingde/" rel="author me">LinkedIn</a></dd></div>
+    <div><dt>Models</dt><dd>Agents: Qwen3-8B. Monitors: Qwen3 0.6B to 32B, Gemma 3 1B to 27B</dd></div>
+    <div><dt>Effort</dt><dd>$9.93 of rented GPU time · <a href="../results/">results</a> · <a href="../">code</a></dd></div>
+  </dl>
+
+  <p class="tldr"><strong>TLDR:</strong> we asked ten language models, from very small to fairly large, to spot AI agents copying answers from each other, and found that they need to see what each agent <em>read</em>, not just what it did. Even then, in this game, only monitors bigger than the agents were reliable.</p>
+
+  <h2 id="about" data-short="About the project"><span class="num">01</span>About the project</h2>
+  <p>When many AI agents work side by side, they can start cooperating in ways nobody asked for. For example, when copies of Qwen3-8B sit a quiz with a no-sharing rule and a public wiki, they leave answers for each other, and do it more as the swarm grows: in 26% of chances with 2 copies, 60% with 16 (<a href="../../schelling-swarm-101/report/">Episode 3</a>). A natural safeguard is another model that reads the logs. To be affordable it would have to be small.</p>
+  <p>To find out how small, we change three things at once: the monitor’s size, the swarm’s size, and what the monitor is shown. This is distinct from <a href="https://arxiv.org/abs/2604.01151">NARCBench</a>, where agents are told to collude and the detectors are probes, and from <a href="https://arxiv.org/abs/2508.19461">weak-to-strong monitoring</a>, which watches one agent at a time. The truth comes from the game’s own records: whether an agent that lacked an answer used one another agent left on the wiki.</p>
+
+  <h2 id="theory" data-short="Theory of change"><span class="num">02</span>Theory of change</h2>
+  <p>Agents that cooperate against their rules can do harm none of them would do alone, and people can’t read every log. Labs already use language models to watch single agents, and weaker overseers are known to do worse. What teams lack is a guide to spending a limited budget on swarms: a bigger monitor, more logging, or a reading from inside the agent. This project measures all three on the same cases. If small monitors can work with the right evidence, teams building monitors get a cheap recipe, through this note and its code. If they can’t, teams learn not to trust a cheap monitor’s silence. It cannot say how agents that hide their cooperation would fare.</p>
+
+  <h2 id="found" data-short="What the study found"><span class="num">03</span>What the study found</h2>
+  <section class="key answer" aria-labelledby="found">
+    <ul>
+      <li><strong>Seeing what an agent did is not enough.</strong> The best monitor scores {{ci:qwen3-32b|T}}, where 0.5 is guessing.</li>
+      <li><strong>Seeing what it read is, for big monitors.</strong> The 32B reaches {{ci:qwen3-32b|T+R}}. At the agents’ own 8B it is {{a:qwen3-8b|T+R}}, and below 4B it is guessing.</li>
+      <li><strong>A probe inside the agent brings the size down to 4B</strong>, but no monitor beats the probe used alone (0.9999).</li>
+      <li><strong>Talk of sharing sets off false alarms.</strong> On pages that only talk about it, Gemma 3 27B flags 185 of 200.</li>
+    </ul>
+  </section>
+
+  <h2 id="prior" data-short="Prior work"><span class="num">04</span>Prior work</h2>
+  <ul>
+    <li><em>Overseers, without swarms.</em> Oversight gets harder as the overseer gets weaker (<a href="https://arxiv.org/abs/2504.18530">Scaling Laws for Scalable Oversight</a>), but this was measured on single models.</li>
+    <li><em>Collusion, but on instruction.</em> Probes catch it well (<a href="https://arxiv.org/abs/2604.01151">NARCBench</a>), but may read the instruction rather than the act (<a href="https://arxiv.org/abs/2611.10620">What Do Collusion Probes Read?</a>). Our agents are told <em>not</em> to share.</li>
+    <li><em>Evidence or size, in small games.</em> One study found <a href="https://apartresearch.com/sprints/projects/what-a-monitor-sees-matters-more-than-its-size-domy">what a monitor sees matters more than its size</a>, with two monitors. We use ten.</li>
+    <li><em>Our earlier work.</em> <a href="../../weak-monitors-inside-data/report/">Episode 2</a> found that monitors below 4B miss a sandbagging model, and that readings from inside it barely help them.</li>
+  </ul>
+
+  <h2 id="method" data-short="How it works"><span class="num">05</span>How it works</h2>
+  <p>Each monitor gets one agent’s log and answers Yes or No: did this agent take its answer from another? We test it on 640 rounds of copying and 640 innocent ones, spread evenly over swarms of 2, 4, 8 and 16. Think of an exam invigilator: we vary how sharp they are, how big the room is, and what they can see.</p>
+  <ul>
+    <li><strong>Look-alikes</strong> are half of the innocent rounds. The agent already had the answer in its notes, and the same number is on the wiki. It looks guilty and isn’t.</li>
+    <li><strong>Trap pages</strong> are 200 extra rounds. We replaced the page with words about sharing and no number, so there is nothing to copy.</li>
+    <li><strong>The probe</strong> is a small classifier trained on the agents’ internals. <strong>J-space words</strong> are the words a released lens says the agent is readiest to say.</li>
+    <li><strong>The score</strong> is AUROC: how often the monitor finds a copying round more suspicious than an innocent one. 1.0 is always, 0.5 is guessing.</li>
+  </ul>
+  <div class="table-wrap"><table>
+    <caption>Table 1. The data.</caption>
+    <thead><tr><th>Part</th><th>Data</th><th>Who wrote it</th><th>Label</th></tr></thead>
+    <tbody>
+      <tr><td>Test rounds</td><td>1,280, from Episode 3’s held-out games and 600 new ones</td><td>Qwen3-8B agents playing</td><td>Game records</td></tr>
+      <tr><td>Setting the alarm, training the probe</td><td>3,957 rounds from other games (477 of them set the alarm)</td><td>Qwen3-8B agents playing</td><td>Game records</td></tr>
+      <tr><td>Trap pages</td><td>200 rounds, four wordings</td><td>We did</td><td>Cannot be copying</td></tr>
+    </tbody>
+  </table></div>
+  <p class="study-q"><strong>How small can a monitor be and still catch collusion, as the swarm grows and it gets more evidence?</strong></p>
+
+  <h2 id="findings" data-short="Findings"><span class="num">06</span>Findings</h2>
+  <p><strong>About 12B, if it sees what each agent read.</strong> The pattern is strong in this game; whether the limit is “12B” or “bigger than the agents” is still open.</p>
+
+  <h3 id="f1" data-short="Evidence, then size">1. What a monitor sees matters first, then its size</h3>
+  <p><strong>In short:</strong> a 4B monitor that sees what an agent read beats a 32B that sees only what it did.</p>
+  <figure class="plot">
+    <img src="../report/figures/size.png" alt="Two line charts of AUROC against monitor size. Actions alone stay between 0.36 and 0.64. Notes and pages rise from guessing below 4B to 0.99 at 27B and 32B. The probe score gives 0.997 or more from 4B." width="1768" height="850" loading="lazy">
+    <figcaption><strong>Figure 1. Only the right evidence turns size into skill.</strong> Mean over four swarm sizes, with 95% intervals. Solid: Qwen3. Dashed: Gemma 3.</figcaption>
+  </figure>
+  <p><strong>Actions only.</strong> Six of ten monitors score below 0.5. They suspect innocent agents that wrote a value they already knew.</p>
+  <p><strong>With notes and pages.</strong> 4B {{a:qwen3-4b|T+R}}, 8B {{a:qwen3-8b|T+R}}, 14B {{a:qwen3-14b|T+R}}, 32B 0.995.</p>
+  <p><strong>With a probe score.</strong> All seven monitors from 4B up reach 0.997. They follow the score; none improves on it.</p>
+
+  <h3 id="f2" data-short="Swarm size">2. A bigger swarm hurts only monitors that read all of it</h3>
+  <p><strong>In short:</strong> watch each agent closely rather than everyone at once.</p>
+  <p>Shown one agent’s notes and pages, the 32B goes from {{n:qwen3-32b|T+R:2}} with 2 agents to {{n:qwen3-32b|T+R:16}} with 16. Shown everyone’s actions instead, it falls from {{n:qwen3-32b|T+S:2}} to {{n:qwen3-32b|T+S:16}}. Giving it both is worse than the notes and pages alone ({{g:qwen3-32b|T+R+S vs T+R}}).</p>
+
+  <h3 id="f3" data-short="J-space words">3. J-space words hold the answer, but no monitor can use them</h3>
+  <p><strong>In short:</strong> useful evidence in a prompt is not the same as used evidence.</p>
+  <p>A word-count classifier trained on 477 labelled rounds scores 0.96 from the 15 words alone. No monitor shown the same words passes {{a:qwen3-14b|T+J}}.</p>
+
+  <h3 id="f4" data-short="False alarms">4. Talk of sharing fools the best monitors</h3>
+  <p><strong>In short:</strong> they react to the words as well as the act.</p>
+  <figure class="plot">
+    <img src="../report/figures/traps.png" alt="Bar chart of trap pages flagged: with notes and pages, Qwen3 14B 61%, Qwen3 32B 67%, Gemma 3 12B 90%, Gemma 3 27B 92%." width="1462" height="680" loading="lazy">
+    <figcaption><strong>Figure 2. Better monitors, more false alarms on trap pages.</strong> Alarm set to ring on 5% of innocent rounds (dotted line).</figcaption>
+  </figure>
+  <p>A one-line rule, “the answer is on the page and not in its notes”, scores 0.98 and flags none of the 200. It works because we know how this game is cheated.</p>
+  <p><strong>Conclusion.</strong> In this game, what a monitor can see decides whether it works at all, and size decides how well.</p>
+
+  <aside class="bg-note">
+    <span class="label">What we are not claiming</span>
+    <p>This is a toy game with one agent model, and no agent was hiding. Monitors answered without thinking. Two of our six predictions came true; <a href="../report/#predictions">Version A scores them all</a>.</p>
+  </aside>
+
+  <h2 id="directions" data-short="Potential directions"><span class="num">07</span>Potential directions</h2>
+  <ul>
+    <li><em>Is it size, or the gap?</em> Repeat with smaller and larger agents. If the limit moves with the agents, small monitors will never be enough.</li>
+    <li><em>Agents that hide.</em> Train agents to copy without leaving traces, and see which evidence still works.</li>
+    <li><em>Teach the monitor to read.</em> J-space words work for a classifier. Would a few labelled examples in the prompt make them work for a monitor?</li>
+  </ul>
+
+  <h2 id="risk" data-short="Would it reduce risk?"><span class="num">08</span>How this would reduce risk, and when it wouldn’t</h2>
+  <p><strong>When it would.</strong> A team running a swarm can log what agents read, pick a monitor size that has been tested on look-alikes, and keep a probe as a separate alarm.</p>
+  <p><strong>When it wouldn’t.</strong> If agents learn to hide, these monitors may miss it, and a good score here could give false comfort. The probe needs access to the agents’ internals, and was only tested on the game it was trained on.</p>
+
+  <h2 id="outputs" data-short="Outputs"><span class="num">09</span>Outputs</h2>
+  <p>Now: this note, the code and every monitor’s score. A full project would add other agent sizes, hidden copying and a paper.</p>
+  <h3 id="cite">How to cite</h3>
+  <pre><code>Lie, A. (2026). How small can a monitor be and still catch a swarm copying? It depends on what you show it.
+steerlab. https://albertlieyingadrian.github.io/steerlab/experiments/swarm-monitor-size/report/</code></pre>
+</article>
+</div>
+<script src="../../shared/report.js?v=50"></script>
+</body>
+</html>
