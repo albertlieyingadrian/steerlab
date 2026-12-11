@@ -183,6 +183,6 @@ if __name__ == "__main__":
     trajectories()
     layers()
     wrapper()
-    hero()
+    # hero(): the old cover, drawn from the data. The cover is now made by make_cover.py.
     if (R / "summary.json").exists():
         rescue()
