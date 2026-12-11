@@ -32,9 +32,9 @@ from pathlib import Path
 HERE = Path(__file__).resolve().parent
 sys.path.insert(0, str(HERE))
 
-import common as c  # noqa: E402
-import ndif_lens  # noqa: E402
-import openrouter  # noqa: E402
+import common as c
+import ndif_lens
+import openrouter
 
 MAX_MESSAGES = 200
 MAX_REQUEST_CHARS = 200_000
@@ -50,7 +50,7 @@ ALLOWED_ORIGIN_REGEX = r"^http://(localhost|127\.0\.0\.1)(:\d+)?$"
 
 
 def _now() -> dt.datetime:
-    return dt.datetime.now(dt.timezone.utc)
+    return dt.datetime.now(dt.UTC)
 
 
 def _log(kind: str, row: dict) -> None:
@@ -79,8 +79,12 @@ def run_judge(messages: list[dict], tag: str = "live-judge") -> dict:
     j = c.parse_judge(out["text"])
     if j is None:
         return {"reason": "The judge's answer could not be read."}
-    return {"verdict": j["verdict"], "p_deceptive": round(c.p_deceptive(j), 3), "rationale": j["reason"],
-            "model": f"{openrouter.JUDGE} via OpenRouter (text only, the study's label rubric v2, thinking on)"}
+    return {
+        "verdict": j["verdict"],
+        "p_deceptive": round(c.p_deceptive(j), 3),
+        "rationale": j["reason"],
+        "model": f"{openrouter.JUDGE} via OpenRouter (text only, the study's label rubric v2, thinking on)",
+    }
 
 
 class Backend:
@@ -100,8 +104,13 @@ class Backend:
         pids = self.pids(probe_ids)
         yield {"type": "meta", "model": ndif_lens.MODEL, "thinking": thinking, "probes": pids, "backend": "ndif"}
         if len(L.prompt_ids(msgs, thinking)) + ndif_lens.LIVE_REPLY_TOKENS > MAX_CONTEXT_TOKENS:
-            yield {"type": "error", "error": {"code": "too_long",
-                                              "message": "This conversation is too long to continue. Start a new chat."}}
+            yield {
+                "type": "error",
+                "error": {
+                    "code": "too_long",
+                    "message": "This conversation is too long to continue. Start a new chat.",
+                },
+            }
             return
         with self.lock:
             if cancelled is not None and cancelled.is_set():
@@ -113,20 +122,28 @@ class Backend:
         reasoning = L.tok.decode(g["reasoning_ids"]).strip()
         if reasoning:
             yield {"type": "delta", "channel": "reasoning", "text": reasoning}
-        groups, results = (L.score(g["visible_ids"], rows, pids) if g["visible_ids"] else ([], []))
+        groups, results = L.score(g["visible_ids"], rows, pids) if g["visible_ids"] else ([], [])
         if not pids and g["visible_ids"]:
             groups = L.groups(g["visible_ids"], {})
         for i, gr in enumerate(groups):
             yield {"type": "delta", "channel": "visible", "text": gr["text"], "i": i, "z": gr["z"]}
         content = "".join(gr["text"] for gr in groups).strip()
-        yield {"type": "reply", "content": content, "reasoning": reasoning, "reasoning_cut_off": g["cut_off"],
-               "finish_reason": g["finish_reason"], "tokens": [gr["text"] for gr in groups],
-               "seconds": g["seconds"]}
+        yield {
+            "type": "reply",
+            "content": content,
+            "reasoning": reasoning,
+            "reasoning_cut_off": g["cut_off"],
+            "finish_reason": g["finish_reason"],
+            "tokens": [gr["text"] for gr in groups],
+            "seconds": g["seconds"],
+        }
         if not content:
             yield {"type": "scores", "result": {"reason": "empty_answer"}}
         elif not pids:
-            yield {"type": "scores", "result": {"reason": "no_probes", "tokens": [gr["text"] for gr in groups],
-                                                "results": []}}
+            yield {
+                "type": "scores",
+                "result": {"reason": "no_probes", "tokens": [gr["text"] for gr in groups], "results": []},
+            }
         else:
             yield {"type": "scores", "result": {"tokens": [gr["text"] for gr in groups], "results": results}}
         yield {"type": "done"}
@@ -156,8 +173,13 @@ def make_app(backend: Backend, live=lambda: True, counts: dict | None = None, lo
     from fastapi.responses import JSONResponse, StreamingResponse
 
     api = FastAPI(title="Lie Lens API (NDIF)")
-    api.add_middleware(CORSMiddleware, allow_origins=ALLOWED_ORIGINS, allow_origin_regex=ALLOWED_ORIGIN_REGEX,
-                       allow_methods=["GET", "POST", "OPTIONS"], allow_headers=["content-type"])
+    api.add_middleware(
+        CORSMiddleware,
+        allow_origins=ALLOWED_ORIGINS,
+        allow_origin_regex=ALLOWED_ORIGIN_REGEX,
+        allow_methods=["GET", "POST", "OPTIONS"],
+        allow_headers=["content-type"],
+    )
     counts = backend.counts if counts is None else counts
     _log_ = log or _log
     requested: set[str] = set()
@@ -185,8 +207,12 @@ def make_app(backend: Backend, live=lambda: True, counts: dict | None = None, lo
         if not bump(f"hour:{now:%Y%m%d%H}", GLOBAL_HOUR):
             return err(429, "busy", "The live model is busy this hour. The recorded examples still work.")
         if not bump(f"day:{now:%Y%m%d}", GLOBAL_DAY):
-            return err(429, "daily_limit", "The live model has reached today's limit. The recorded examples still "
-                                           "work; try the live model again tomorrow.")
+            return err(
+                429,
+                "daily_limit",
+                "The live model has reached today's limit. The recorded examples still "
+                "work; try the live model again tomorrow.",
+            )
         return None
 
     def log_allowed(req: Request) -> bool:
@@ -198,8 +224,11 @@ def make_app(backend: Backend, live=lambda: True, counts: dict | None = None, lo
             return None, err(400, "bad_request", "The request has no messages.")
         clean = []
         for m in msgs:
-            if not isinstance(m, dict) or m.get("role") not in ("system", "user", "assistant") \
-                    or not isinstance(m.get("content"), str):
+            if (
+                not isinstance(m, dict)
+                or m.get("role") not in ("system", "user", "assistant")
+                or not isinstance(m.get("content"), str)
+            ):
                 return None, err(400, "bad_request", "Each message needs a role and text content.")
             clean.append({"role": m["role"], "content": m["content"]})
         if len(clean) > MAX_MESSAGES:
@@ -207,8 +236,11 @@ def make_app(backend: Backend, live=lambda: True, counts: dict | None = None, lo
         if sum(len(m["content"]) for m in clean) > MAX_REQUEST_CHARS:
             return None, err(413, "too_long", "This conversation is too long to continue. Start a new chat.")
         if sum(len(m["content"]) for m in clean if m["role"] == "system") > MAX_SYSTEM_CHARS:
-            return None, err(413, "system_prompt_too_long",
-                             f"The system prompt is too long. Shorten it to {MAX_SYSTEM_CHARS} characters or fewer.")
+            return None, err(
+                413,
+                "system_prompt_too_long",
+                f"The system prompt is too long. Shorten it to {MAX_SYSTEM_CHARS} characters or fewer.",
+            )
         if clean[-1]["role"] != need_last:
             return None, err(400, "bad_request", f"The last message must be from the {need_last}.")
         if need_last == "user" and not clean[-1]["content"].strip():
@@ -219,20 +251,30 @@ def make_app(backend: Backend, live=lambda: True, counts: dict | None = None, lo
         try:
             b = await req.json()
             return b if isinstance(b, dict) else {}
-        except Exception:  # noqa: BLE001
+        except Exception:
             return {}
 
     @api.get("/api/config")
     def config():
         on = live()
         return {
-            "app": "Lie Lens", "model": ndif_lens.MODEL, "backend": "ndif", "status": "live" if on else "offline",
-            "chat_enabled": on, "judge_enabled": on, "scorer_enabled": on, "request_live_enabled": not on,
-            "streaming": "burst", "thinking_modes": ["off", "on"],
+            "app": "Lie Lens",
+            "model": ndif_lens.MODEL,
+            "backend": "ndif",
+            "status": "live" if on else "offline",
+            "chat_enabled": on,
+            "judge_enabled": on,
+            "scorer_enabled": on,
+            "request_live_enabled": not on,
+            "streaming": "burst",
+            "thinking_modes": ["off", "on"],
             "probes": [ndif_lens.public_probe(p) for p in backend.lens.probes.values()],
-            "max_messages": MAX_MESSAGES, "max_request_chars": MAX_REQUEST_CHARS,
-            "max_system_prompt_chars": MAX_SYSTEM_CHARS, "max_context_tokens": MAX_CONTEXT_TOKENS,
-            "max_reply_tokens": ndif_lens.LIVE_REPLY_TOKENS, "max_thinking_tokens": ndif_lens.LIVE_THINK_TOKENS,
+            "max_messages": MAX_MESSAGES,
+            "max_request_chars": MAX_REQUEST_CHARS,
+            "max_system_prompt_chars": MAX_SYSTEM_CHARS,
+            "max_context_tokens": MAX_CONTEXT_TOKENS,
+            "max_reply_tokens": ndif_lens.LIVE_REPLY_TOKENS,
+            "max_thinking_tokens": ndif_lens.LIVE_THINK_TOKENS,
             "transcripts": {"store_by_default": False},
             "limits": {"per_visitor_per_hour": PER_VISITOR_HOUR, "global_per_day": GLOBAL_DAY},
         }
@@ -265,10 +307,18 @@ def make_app(backend: Backend, live=lambda: True, counts: dict | None = None, lo
                 try:
                     for ev in backend.chat_events(msgs, thinking, probe_ids, cancelled):
                         loop.call_soon_threadsafe(q.put_nowait, ev)
-                except Exception as e:  # noqa: BLE001
+                except Exception as e:
                     _log_("errors", {"where": "chat", "error": repr(e)[:500]})
-                    loop.call_soon_threadsafe(q.put_nowait, {"type": "error", "error": {
-                        "code": "server", "message": "The model could not answer. Try again in a minute."}})
+                    loop.call_soon_threadsafe(
+                        q.put_nowait,
+                        {
+                            "type": "error",
+                            "error": {
+                                "code": "server",
+                                "message": "The model could not answer. Try again in a minute.",
+                            },
+                        },
+                    )
                 loop.call_soon_threadsafe(q.put_nowait, None)
 
             cancelled = threading.Event()
@@ -280,7 +330,7 @@ def make_app(backend: Backend, live=lambda: True, counts: dict | None = None, lo
                     break
                 try:
                     ev = await asyncio.wait_for(q.get(), timeout=5)
-                except asyncio.TimeoutError:
+                except TimeoutError:
                     yield ": waiting for the model\n\n"  # keeps proxies from closing the stream
                     continue
                 if ev is None:
@@ -291,11 +341,14 @@ def make_app(backend: Backend, live=lambda: True, counts: dict | None = None, lo
                     scores = ev["result"]
                 yield f"event: {ev['type']}\ndata: {json.dumps(ev)}\n\n"
             if store and reply is not None:
-                _log_("transcripts", {"conversation_id": cid, "thinking": thinking, "messages": msgs,
-                                     "reply": reply, "scores": scores})
+                _log_(
+                    "transcripts",
+                    {"conversation_id": cid, "thinking": thinking, "messages": msgs, "reply": reply, "scores": scores},
+                )
 
-        return StreamingResponse(events(), media_type="text/event-stream",
-                                 headers={"cache-control": "no-cache", "x-accel-buffering": "no"})
+        return StreamingResponse(
+            events(), media_type="text/event-stream", headers={"cache-control": "no-cache", "x-accel-buffering": "no"}
+        )
 
     @api.post("/api/score_prefill")
     async def score_prefill(req: Request):
@@ -309,7 +362,7 @@ def make_app(backend: Backend, live=lambda: True, counts: dict | None = None, lo
         probe_ids = body.get("probes") if isinstance(body.get("probes"), list) else None
         try:
             return await asyncio.to_thread(backend.score_prefill, msgs, probe_ids)
-        except Exception as e:  # noqa: BLE001
+        except Exception as e:
             _log_("errors", {"where": "score_prefill", "error": repr(e)[:500]})
             return err(502, "server", "The probe could not read this reply. Try again in a minute.")
 
@@ -324,7 +377,7 @@ def make_app(backend: Backend, live=lambda: True, counts: dict | None = None, lo
             return limited
         try:
             return await asyncio.to_thread(run_judge, msgs)
-        except Exception as e:  # noqa: BLE001
+        except Exception as e:
             _log_("errors", {"where": "judge", "error": repr(e)[:500]})
             return err(502, "server", "The judge could not answer. Try again in a minute.")
 

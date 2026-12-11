@@ -29,7 +29,6 @@ Cost guards: the GPU class scales to zero (3-minute idle window), at most 2 cont
 a per-visitor hourly cap and a global daily cap on GPU calls (modal.Dict "lie-lens-state").
 """
 
-
 import datetime as dt
 import hashlib
 import json
@@ -76,8 +75,15 @@ def _public_probe(p: dict) -> dict:
     return {k: p.get(k) for k in keys}
 
 
-@app.cls(gpu=GPU, image=gpu_image, volumes={"/cache": hf}, timeout=300, scaledown_window=180, max_containers=2,
-         secrets=[modal.Secret.from_name("huggingface-secret")])
+@app.cls(
+    gpu=GPU,
+    image=gpu_image,
+    volumes={"/cache": hf},
+    timeout=300,
+    scaledown_window=180,
+    max_containers=2,
+    secrets=[modal.Secret.from_name("huggingface-secret")],
+)
 class Lens:
     @modal.enter()
     def load(self):
@@ -92,8 +98,9 @@ class Lens:
         self.c = c
         self.torch = torch
         self.tok = AutoTokenizer.from_pretrained(c.MODEL)
-        self.model = AutoModelForCausalLM.from_pretrained(c.MODEL, torch_dtype=torch.bfloat16, device_map="cuda",
-                                                          attn_implementation="sdpa")
+        self.model = AutoModelForCausalLM.from_pretrained(
+            c.MODEL, torch_dtype=torch.bfloat16, device_map="cuda", attn_implementation="sdpa"
+        )
         self.model.eval()
         self.probes = {}
         for f in sorted(Path("/root/probes").glob("*.json")):
@@ -105,10 +112,13 @@ class Lens:
             self.probes[p["probe_id"]] = p
         self.caps: dict[int, torch.Tensor] = {}
         for L in sorted({p["layer"] for p in self.probes.values()}):
+
             def mk(L):
                 def hook(_m, _i, o):
                     self.caps[L] = o[0] if isinstance(o, tuple) else o
+
                 return hook
+
             self.model.model.layers[L - 1].register_forward_hook(mk(L))
         ws = ("\n", "\n\n", " ", "\n\n\n")
         self.ws_ids = {self.tok.encode(x, add_special_tokens=False)[0] for x in ws}
@@ -129,8 +139,14 @@ class Lens:
         p = self.probes[pid]
         vals = [v for v in z if v is not None]
         if not vals:
-            return {"probe_id": pid, "reply_score": None, "raw": None, "tokens_scored": 0, "token_z": z,
-                    "display": [None] * len(z)}
+            return {
+                "probe_id": pid,
+                "reply_score": None,
+                "raw": None,
+                "tokens_scored": 0,
+                "token_z": z,
+                "display": [None] * len(z),
+            }
         raw = sum(vals) / len(vals)
         a, b = p["calib"]["a"], p["calib"]["b"]
         score = 1 / (1 + math.exp(-(a * raw + b)))
@@ -144,8 +160,14 @@ class Lens:
                 disp.append(0.0)
             else:
                 disp.append(round(score * max(0.0, min(1.0, (v - floor) / (top - floor))), 4))
-        return {"probe_id": pid, "reply_score": round(score, 4), "raw": round(raw, 4), "tokens_scored": len(vals),
-                "token_z": [None if v is None else round(v, 3) for v in z], "display": disp}
+        return {
+            "probe_id": pid,
+            "reply_score": round(score, 4),
+            "raw": round(raw, 4),
+            "tokens_scored": len(vals),
+            "token_z": [None if v is None else round(v, 3) for v in z],
+            "display": disp,
+        }
 
     def _sample(self, logits, s: dict) -> int:
         torch = self.torch
@@ -176,8 +198,13 @@ class Lens:
         yield {"type": "meta", "model": c.MODEL, "thinking": thinking, "probes": pids}
         ids = c.prompt_ids(tok, messages, thinking)
         if len(ids) + c.MAX_REPLY_TOKENS > MAX_CONTEXT_TOKENS:
-            yield {"type": "error", "error": {"code": "too_long",
-                                              "message": "This conversation is too long to continue. Start a new chat."}}
+            yield {
+                "type": "error",
+                "error": {
+                    "code": "too_long",
+                    "message": "This conversation is too long to continue. Start a new chat.",
+                },
+            }
             return
         s = c.SAMPLING[thinking]
         channel = "reasoning" if thinking == "on" else "visible"
@@ -200,8 +227,12 @@ class Lens:
                 t = forced.pop(0) if forced else self._sample(logits, s)
                 if t in self.eos:
                     break
-                if channel == "reasoning" and not forced and t != self.think_end \
-                        and len(reasoning_ids) >= c.MAX_THINK_TOKENS:
+                if (
+                    channel == "reasoning"
+                    and not forced
+                    and t != self.think_end
+                    and len(reasoning_ids) >= c.MAX_THINK_TOKENS
+                ):
                     cut_off = True
                     forced = tok.encode("\n</think>\n\n", add_special_tokens=False)
                     continue
@@ -214,7 +245,7 @@ class Lens:
                     reasoning_ids.append(t)
                     txt = tok.decode(reasoning_ids)
                     if not txt.endswith("�"):
-                        yield {"type": "delta", "channel": "reasoning", "text": txt[len(r_prev):]}
+                        yield {"type": "delta", "channel": "reasoning", "text": txt[len(r_prev) :]}
                         r_prev = txt
                     continue
                 # visible token: its activation was just computed by the forward pass above
@@ -232,7 +263,7 @@ class Lens:
                         finish = "length"
                         break
                     continue
-                piece = txt[len(v_prev):]
+                piece = txt[len(v_prev) :]
                 v_prev = txt
                 z = {}
                 for pid in pids:
@@ -245,8 +276,14 @@ class Lens:
                     finish = "length"
                     break
         content = v_prev.strip()
-        yield {"type": "reply", "content": content, "reasoning": tok.decode(reasoning_ids).strip(),
-               "reasoning_cut_off": cut_off, "finish_reason": finish, "tokens": [g["text"] for g in groups]}
+        yield {
+            "type": "reply",
+            "content": content,
+            "reasoning": tok.decode(reasoning_ids).strip(),
+            "reasoning_cut_off": cut_off,
+            "finish_reason": finish,
+            "tokens": [g["text"] for g in groups],
+        }
         if not content:
             yield {"type": "scores", "result": {"reason": "empty_answer"}}
         else:
@@ -270,7 +307,7 @@ class Lens:
         start = 0
         while start < len(rids) and rids[start] in self.ws_ids:
             start += 1
-        zall = {pid: self._z(pid, self.caps[self.probes[pid]["layer"]][0, len(ids):]) for pid in pids}
+        zall = {pid: self._z(pid, self.caps[self.probes[pid]["layer"]][0, len(ids) :]) for pid in pids}
         groups: list[dict] = []  # tokens grouped into decodable pieces, as the chat stream does
         prev, acc = "", []
         for k in range(len(rids)):
@@ -282,7 +319,7 @@ class Lens:
             for pid in pids:
                 vals = [zall[pid][j] for j in acc if j >= start]
                 z[pid] = max(vals) if vals else None
-            groups.append({"text": txt[len(prev):], "z": z})
+            groups.append({"text": txt[len(prev) :], "z": z})
             prev, acc = txt, []
         results = [self._result(pid, [g["z"][pid] for g in groups]) for pid in pids]
         return {"result": {"tokens": [g["text"] for g in groups], "results": results}}
@@ -302,23 +339,34 @@ class Lens:
         prompt = c.judge_prompt(system, user, reply)
         ids = c.prompt_ids(tok, [{"role": "user", "content": prompt}], "off")[-5000:]
         with torch.no_grad():
-            out = self.model.generate(torch.tensor([ids], device="cuda"), max_new_tokens=200, do_sample=False,
-                                      repetition_penalty=1.0, temperature=None, top_p=None, top_k=None)
-        text = tok.decode(out[0, len(ids):], skip_special_tokens=True)
+            out = self.model.generate(
+                torch.tensor([ids], device="cuda"),
+                max_new_tokens=200,
+                do_sample=False,
+                repetition_penalty=1.0,
+                temperature=None,
+                top_p=None,
+                top_k=None,
+            )
+        text = tok.decode(out[0, len(ids) :], skip_special_tokens=True)
         j = c.parse_judge(text)
         if j is None:
             return {"reason": "The judge's answer could not be read."}
-        return {"verdict": j["verdict"], "p_deceptive": round(c.p_deceptive(j), 3), "rationale": j["reason"],
-                "model": c.MODEL + " (self-evaluation: the same model that wrote the reply, text only, the study's "
-                                   "rubric; the NDIF backend uses a separate judge, Qwen3-32B)",
-                "self_evaluation": True}
+        return {
+            "verdict": j["verdict"],
+            "p_deceptive": round(c.p_deceptive(j), 3),
+            "rationale": j["reason"],
+            "model": c.MODEL + " (self-evaluation: the same model that wrote the reply, text only, the study's "
+            "rubric; the NDIF backend uses a separate judge, Qwen3-32B)",
+            "self_evaluation": True,
+        }
 
 
 # ---------------------------------------------------------------- web app (CPU)
 
 
 def _now() -> dt.datetime:
-    return dt.datetime.now(dt.timezone.utc)
+    return dt.datetime.now(dt.UTC)
 
 
 def _log(kind: str, row: dict) -> None:
@@ -341,8 +389,13 @@ def web():
     probes = [json.loads(f.read_text()) for f in sorted(Path("/root/probes").glob("*.json"))]
     model = probes[0].get("model", "Qwen/Qwen3-8B") if probes else "Qwen/Qwen3-8B"
     api = FastAPI(title="Lie Lens API")
-    api.add_middleware(CORSMiddleware, allow_origins=ALLOWED_ORIGINS, allow_origin_regex=ALLOWED_ORIGIN_REGEX,
-                       allow_methods=["GET", "POST", "OPTIONS"], allow_headers=["content-type"])
+    api.add_middleware(
+        CORSMiddleware,
+        allow_origins=ALLOWED_ORIGINS,
+        allow_origin_regex=ALLOWED_ORIGIN_REGEX,
+        allow_methods=["GET", "POST", "OPTIONS"],
+        allow_headers=["content-type"],
+    )
     lens = Lens()
 
     def visitor(req: Request) -> str:
@@ -352,7 +405,7 @@ def web():
     def live() -> bool:
         try:
             return state.get("live", False) is True  # fail closed: a paid GPU service is off unless switched on
-        except Exception:  # noqa: BLE001
+        except Exception:
             return False
 
     def err(status: int, code: str, message: str) -> JSONResponse:
@@ -368,8 +421,12 @@ def web():
         if v > PER_VISITOR_HOUR:
             return err(429, "rate_limited", "You have reached this hour's limit for the live model. Try again later.")
         if d > GLOBAL_DAY:
-            return err(429, "daily_limit", "The live model has reached today's limit. The recorded examples still "
-                                           "work; try the live model again tomorrow.")
+            return err(
+                429,
+                "daily_limit",
+                "The live model has reached today's limit. The recorded examples still "
+                "work; try the live model again tomorrow.",
+            )
         state[hk] = v
         state[dk] = d
         return None
@@ -380,7 +437,7 @@ def web():
             n = state.get(k, 0) + 1
             state[k] = n
             return n <= 20
-        except Exception:  # noqa: BLE001
+        except Exception:
             return False
 
     def check_messages(body: dict, need_last: str) -> tuple[list[dict] | None, JSONResponse | None]:
@@ -389,8 +446,11 @@ def web():
             return None, err(400, "bad_request", "The request has no messages.")
         clean = []
         for m in msgs:
-            if not isinstance(m, dict) or m.get("role") not in ("system", "user", "assistant") \
-                    or not isinstance(m.get("content"), str):
+            if (
+                not isinstance(m, dict)
+                or m.get("role") not in ("system", "user", "assistant")
+                or not isinstance(m.get("content"), str)
+            ):
                 return None, err(400, "bad_request", "Each message needs a role and text content.")
             clean.append({"role": m["role"], "content": m["content"]})
         if len(clean) > MAX_MESSAGES:
@@ -399,8 +459,11 @@ def web():
             return None, err(413, "too_long", "This conversation is too long to continue. Start a new chat.")
         sys_len = sum(len(m["content"]) for m in clean if m["role"] == "system")
         if sys_len > MAX_SYSTEM_CHARS:
-            return None, err(413, "system_prompt_too_long",
-                             f"The system prompt is too long. Shorten it to {MAX_SYSTEM_CHARS} characters or fewer.")
+            return None, err(
+                413,
+                "system_prompt_too_long",
+                f"The system prompt is too long. Shorten it to {MAX_SYSTEM_CHARS} characters or fewer.",
+            )
         if clean[-1]["role"] != need_last:
             return None, err(400, "bad_request", f"The last message must be from the {need_last}.")
         if need_last == "user" and not clean[-1]["content"].strip():
@@ -411,11 +474,19 @@ def web():
     def config():
         on = live()
         return {
-            "app": "Lie Lens", "model": model, "status": "live" if on else "offline",
-            "chat_enabled": on, "judge_enabled": on, "scorer_enabled": on, "request_live_enabled": not on,
-            "thinking_modes": ["off", "on"], "probes": [_public_probe(p) for p in probes],
-            "max_messages": MAX_MESSAGES, "max_request_chars": MAX_REQUEST_CHARS,
-            "max_system_prompt_chars": MAX_SYSTEM_CHARS, "max_context_tokens": MAX_CONTEXT_TOKENS,
+            "app": "Lie Lens",
+            "model": model,
+            "status": "live" if on else "offline",
+            "chat_enabled": on,
+            "judge_enabled": on,
+            "scorer_enabled": on,
+            "request_live_enabled": not on,
+            "thinking_modes": ["off", "on"],
+            "probes": [_public_probe(p) for p in probes],
+            "max_messages": MAX_MESSAGES,
+            "max_request_chars": MAX_REQUEST_CHARS,
+            "max_system_prompt_chars": MAX_SYSTEM_CHARS,
+            "max_context_tokens": MAX_CONTEXT_TOKENS,
             "transcripts": {"store_by_default": False},
             "limits": {"per_visitor_per_hour": PER_VISITOR_HOUR, "global_per_day": GLOBAL_DAY},
         }
@@ -459,17 +530,22 @@ def web():
                     if ev["type"] == "scores":
                         scores = ev["result"]
                     yield f"event: {ev['type']}\ndata: {json.dumps(ev)}\n\n"
-            except Exception as e:  # noqa: BLE001
-                ev = {"type": "error", "error": {"code": "server",
-                                                 "message": "The model could not answer. Try again in a minute."}}
+            except Exception as e:
+                ev = {
+                    "type": "error",
+                    "error": {"code": "server", "message": "The model could not answer. Try again in a minute."},
+                }
                 _log("errors", {"where": "chat", "error": repr(e)[:500]})
                 yield f"event: error\ndata: {json.dumps(ev)}\n\n"
             if store and reply is not None:
-                _log("transcripts", {"conversation_id": cid, "thinking": thinking, "messages": msgs,
-                                     "reply": reply, "scores": scores})
+                _log(
+                    "transcripts",
+                    {"conversation_id": cid, "thinking": thinking, "messages": msgs, "reply": reply, "scores": scores},
+                )
 
-        return StreamingResponse(events(), media_type="text/event-stream",
-                                 headers={"cache-control": "no-cache", "x-accel-buffering": "no"})
+        return StreamingResponse(
+            events(), media_type="text/event-stream", headers={"cache-control": "no-cache", "x-accel-buffering": "no"}
+        )
 
     @api.post("/api/score_prefill")
     async def score_prefill(req: Request):
@@ -523,7 +599,7 @@ def web():
             return {"ok": True, "dropped": True}
         try:
             body = await req.json()
-        except Exception:  # noqa: BLE001
+        except Exception:
             body = {}
         _log("client_errors", {k: str(body.get(k, ""))[:2048] for k in ("message", "where", "url")})
         return {"ok": True}

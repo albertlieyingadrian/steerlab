@@ -43,8 +43,14 @@ and brief. End with one line: "MISSING FEATURES: <n>" where n counts features th
 def source() -> str:
     parts = []
     d = HERE / "demo"
-    for f in [d / "index.html", d / "endpoint.json", d / "app.css", *sorted((d / "js").glob("*.js")), d / "presets.json",
-              HERE / "serve_ndif.py"]:
+    for f in [
+        d / "index.html",
+        d / "endpoint.json",
+        d / "app.css",
+        *sorted((d / "js").glob("*.js")),
+        d / "presets.json",
+        HERE / "serve_ndif.py",
+    ]:
         txt = f.read_text()
         if f.suffix == ".css":
             txt = txt[:6000]
@@ -56,12 +62,16 @@ def source() -> str:
 
 def openai(model: str, prompt: str) -> tuple[str, float]:
     body = json.dumps({"model": model, "input": prompt}).encode()
-    req = urllib.request.Request("https://api.openai.com/v1/responses", data=body, headers={
-        "Authorization": f"Bearer {os.environ['OPENAI_API_KEY']}", "Content-Type": "application/json"})
+    req = urllib.request.Request(
+        "https://api.openai.com/v1/responses",
+        data=body,
+        headers={"Authorization": f"Bearer {os.environ['OPENAI_API_KEY']}", "Content-Type": "application/json"},
+    )
     with urllib.request.urlopen(req, timeout=900) as r:
         out = json.loads(r.read())
-    text = "".join(c.get("text", "") for o in out.get("output", []) if o.get("type") == "message"
-                   for c in o.get("content", []))
+    text = "".join(
+        c.get("text", "") for o in out.get("output", []) if o.get("type") == "message" for c in o.get("content", [])
+    )
     u = out.get("usage", {})
     pi, po = PRICES[model]
     return text, (u.get("input_tokens", 0) * pi + u.get("output_tokens", 0) * po) / 1e6
@@ -69,14 +79,18 @@ def openai(model: str, prompt: str) -> tuple[str, float]:
 
 def gemini(model: str, prompt: str) -> tuple[str, float]:
     body = json.dumps({"contents": [{"parts": [{"text": prompt}]}]}).encode()
-    req = urllib.request.Request(f"https://generativelanguage.googleapis.com/v1beta/models/{model}:generateContent",
-                                 data=body, headers={"x-goog-api-key": os.environ["GEMINI_API_KEY"],
-                                                     "Content-Type": "application/json"})
+    req = urllib.request.Request(
+        f"https://generativelanguage.googleapis.com/v1beta/models/{model}:generateContent",
+        data=body,
+        headers={"x-goog-api-key": os.environ["GEMINI_API_KEY"], "Content-Type": "application/json"},
+    )
     with urllib.request.urlopen(req, timeout=900) as r:
         out = json.loads(r.read())
     text = "".join(p.get("text", "") for p in out["candidates"][0]["content"]["parts"])
     u = out.get("usageMetadata", {})
-    return text, -1.0 * (u.get("promptTokenCount", 0) + u.get("candidatesTokenCount", 0))  # tokens; price from dashboard
+    return text, -1.0 * (
+        u.get("promptTokenCount", 0) + u.get("candidatesTokenCount", 0)
+    )  # tokens; price from dashboard
 
 
 def main() -> None:

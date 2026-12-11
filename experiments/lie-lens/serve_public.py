@@ -34,8 +34,17 @@ image = (
 )
 
 
-@app.function(image=image, secrets=[modal.Secret.from_name("lie-lens-keys")], volumes={"/logs": logs},
-              cpu=1.0, memory=2048, timeout=300, scaledown_window=120, min_containers=0, max_containers=1)
+@app.function(
+    image=image,
+    secrets=[modal.Secret.from_name("lie-lens-keys")],
+    volumes={"/logs": logs},
+    cpu=1.0,
+    memory=2048,
+    timeout=300,
+    scaledown_window=120,
+    min_containers=0,
+    max_containers=1,
+)
 @modal.concurrent(max_inputs=20)
 @modal.asgi_app()
 def web():
@@ -45,11 +54,11 @@ def web():
     def live() -> bool:
         try:
             return state.get("live", False) is True
-        except Exception:  # noqa: BLE001 - fail closed
+        except Exception:
             return False
 
     def log(kind: str, row: dict) -> None:
-        now = dt.datetime.now(dt.timezone.utc)
+        now = dt.datetime.now(dt.UTC)
         p = Path(f"/logs/{kind}/{now:%Y-%m-%d}.jsonl")
         p.parent.mkdir(parents=True, exist_ok=True)
         with open(p, "a") as f:
@@ -60,8 +69,8 @@ def web():
         def get(self, k, d=0):
             try:
                 return state.get(k, d)
-            except Exception:  # noqa: BLE001
-                return 10 ** 9  # fail closed: treat as over the limit
+            except Exception:
+                return 10**9  # fail closed: treat as over the limit
 
         def __setitem__(self, k, v):
             state[k] = v

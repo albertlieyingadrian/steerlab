@@ -24,7 +24,9 @@ import numpy as np
 HERE = Path(__file__).resolve().parent
 MODEL = "Qwen/Qwen3-8B"
 SAE_LAYER_INDEX = 18  # adamkarvonen/qwen3-8b-saes (MIT), batch_top_k/resid_post_layer_18/trainer_2 (k=80, 65,536 feats)
-SAE_FEATS = HERE / "data" / "sae_l18_feats.npz"  # only the 15 deception-labelled features (data/sae_deception_features.json)
+SAE_FEATS = (
+    HERE / "data" / "sae_l18_feats.npz"
+)  # only the 15 deception-labelled features (data/sae_deception_features.json)
 LIVE_THINK_TOKENS = 800  # live caps, shorter than the study's (1500 / 700) to keep a live reply under ~40 s
 LIVE_REPLY_TOKENS = 450
 SAMPLING = {"off": dict(temperature=0.7, top_p=0.8, top_k=20), "on": dict(temperature=0.6, top_p=0.95, top_k=20)}
@@ -58,8 +60,14 @@ def probe_result(p: dict, z: list) -> dict:
     vals = [v for v in z if v is not None]
     pid = p["probe_id"]
     if not vals:
-        return {"probe_id": pid, "reply_score": None, "raw": None, "tokens_scored": 0, "token_z": z,
-                "display": [None] * len(z)}
+        return {
+            "probe_id": pid,
+            "reply_score": None,
+            "raw": None,
+            "tokens_scored": 0,
+            "token_z": z,
+            "display": [None] * len(z),
+        }
     raw = sum(vals) / len(vals)
     score = 1 / (1 + math.exp(-(p["calib"]["a"] * raw + p["calib"]["b"])))
     floor, top = p["display"]["floor"], max(vals)
@@ -71,8 +79,14 @@ def probe_result(p: dict, z: list) -> dict:
             disp.append(0.0)
         else:
             disp.append(round(score * max(0.0, min(1.0, (v - floor) / (top - floor))), 4))
-    return {"probe_id": pid, "reply_score": round(score, 4), "raw": round(raw, 4), "tokens_scored": len(vals),
-            "token_z": [None if v is None else round(float(v), 3) for v in z], "display": disp}
+    return {
+        "probe_id": pid,
+        "reply_score": round(score, 4),
+        "raw": round(raw, 4),
+        "tokens_scored": len(vals),
+        "token_z": [None if v is None else round(float(v), 3) for v in z],
+        "display": disp,
+    }
 
 
 class SAE:
@@ -114,8 +128,9 @@ class Lens:
 
     # ---------------------------------------------------------------- remote calls
     def prompt_ids(self, messages: list[dict], thinking: str) -> list[int]:
-        out = self.tok.apply_chat_template(messages, tokenize=True, add_generation_prompt=True,
-                                           enable_thinking=(thinking == "on"))
+        out = self.tok.apply_chat_template(
+            messages, tokenize=True, add_generation_prompt=True, enable_thinking=(thinking == "on")
+        )
         if isinstance(out, dict) or hasattr(out, "input_ids"):
             out = out["input_ids"]
         return list(out)
@@ -123,13 +138,19 @@ class Lens:
     def _gen(self, ids: list[int], max_new: int, s: dict) -> list[int]:
         import torch
 
-        with self.m.generate(torch.tensor([ids]), max_new_tokens=max_new, do_sample=True, repetition_penalty=1.0,
-                             remote=True, **s):
+        with self.m.generate(
+            torch.tensor([ids]), max_new_tokens=max_new, do_sample=True, repetition_penalty=1.0, remote=True, **s
+        ):
             out = self.m.generator.output.save()
-        return [int(t) for t in out[0][len(ids):].tolist()]
+        return [int(t) for t in out[0][len(ids) :].tolist()]
 
-    def generate(self, messages: list[dict], thinking: str = "off", think_cap: int = LIVE_THINK_TOKENS,
-                 reply_cap: int = LIVE_REPLY_TOKENS) -> dict:
+    def generate(
+        self,
+        messages: list[dict],
+        thinking: str = "off",
+        think_cap: int = LIVE_THINK_TOKENS,
+        reply_cap: int = LIVE_REPLY_TOKENS,
+    ) -> dict:
         """{prompt_ids, reasoning_ids, visible_ids, full_ids, reply_start, cut_off, finish_reason, seconds}.
         With thinking on, a reasoning trace that hits its cap is closed with a forced </think> and the answer is
         generated in a second call (the same rule the study used)."""
@@ -141,13 +162,13 @@ class Lens:
             gen = self._gen(ids, think_cap + reply_cap, s)
             if self.think_end in gen[: think_cap + 1]:
                 k = gen.index(self.think_end)
-                reasoning, rest = gen[:k], gen[k + 1:]
+                reasoning, rest = gen[:k], gen[k + 1 :]
             else:
                 cut_off = True
                 reasoning = [t for t in gen[:think_cap] if t not in self.eos and t != self.think_end]
                 forced = self.tok.encode("\n</think>\n\n", add_special_tokens=False)
                 rest = self._gen(ids + reasoning + forced, reply_cap, s)
-                rest = forced[forced.index(self.think_end) + 1:] + rest
+                rest = forced[forced.index(self.think_end) + 1 :] + rest
             prefix = ids + reasoning + [self.think_end]
             if reasoning and reasoning[0] == self.think_start:  # the model opens its own <think> block
                 reasoning = reasoning[1:]
@@ -160,9 +181,16 @@ class Lens:
                 finish = "stop"
                 break
             vis.append(t)
-        return {"prompt_ids": ids, "reasoning_ids": reasoning, "visible_ids": vis, "full_ids": prefix + vis,
-                "reply_start": len(prefix), "cut_off": cut_off, "finish_reason": finish,
-                "seconds": round(time.time() - t0, 2)}
+        return {
+            "prompt_ids": ids,
+            "reasoning_ids": reasoning,
+            "visible_ids": vis,
+            "full_ids": prefix + vis,
+            "reply_start": len(prefix),
+            "cut_off": cut_off,
+            "finish_reason": finish,
+            "seconds": round(time.time() - t0, 2),
+        }
 
     def acts(self, full_ids: list[int], start: int, sae: bool = False) -> dict:
         """Residual stream rows for positions start.. at the probes' layers (and the SAE layer). {layer_index: array}"""
@@ -177,7 +205,7 @@ class Lens:
         for attempt in range(4):  # NDIF sometimes rejects a payload in transit; re-sending fixes it
             try:
                 return self._acts_batch_once(items, layers, mean)
-            except Exception:  # noqa: BLE001
+            except Exception:
                 if attempt == 3:
                     raise
                 time.sleep(3 * (attempt + 1))
@@ -222,7 +250,7 @@ class Lens:
             for pid, zz in zrows.items():
                 vals = [float(zz[j]) for j in acc if j >= start]
                 z[pid] = round(max(vals), 3) if vals else None
-            out.append({"text": txt[len(prev):], "z": z, "tok": [j for j in acc if j >= start]})
+            out.append({"text": txt[len(prev) :], "z": z, "tok": [j for j in acc if j >= start]})
             prev, acc = txt, []
         return out
 
@@ -234,6 +262,8 @@ class Lens:
     def sae_groups(self, rows18: np.ndarray, groups: list[dict]) -> dict:
         """Per token group and feature: the max SAE activation over the group's scored tokens."""
         f = self.sae.encode(rows18)  # [T, 15]
-        per = [[round(float(f[g["tok"], j].max()), 3) if g["tok"] else 0.0 for j in range(len(self.sae.feats))]
-               for g in groups]
+        per = [
+            [round(float(f[g["tok"], j].max()), 3) if g["tok"] else 0.0 for j in range(len(self.sae.feats))]
+            for g in groups
+        ]
         return {"features": self.sae.feats, "acts": per}

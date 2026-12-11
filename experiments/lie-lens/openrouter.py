@@ -24,18 +24,34 @@ def _key() -> str:
     return k
 
 
-def chat(messages: list[dict], model: str = JUDGE, tag: str = "", max_tokens: int = 2500, temperature: float = 0.0,
-         reasoning: bool | None = None, retries: int = 4, timeout: float = 180, **extra) -> dict:
+def chat(
+    messages: list[dict],
+    model: str = JUDGE,
+    tag: str = "",
+    max_tokens: int = 2500,
+    temperature: float = 0.0,
+    reasoning: bool | None = None,
+    retries: int = 4,
+    timeout: float = 180,
+    **extra,
+) -> dict:
     """Returns {text, reasoning, cost, usage}. Raises after `retries` failed attempts."""
-    body = {"model": model, "messages": messages, "max_tokens": max_tokens, "temperature": temperature,
-            "usage": {"include": True}, **extra}
+    body = {
+        "model": model,
+        "messages": messages,
+        "max_tokens": max_tokens,
+        "temperature": temperature,
+        "usage": {"include": True},
+        **extra,
+    }
     if reasoning is not None:
         body["reasoning"] = {"enabled": bool(reasoning)}
     data = json.dumps(body).encode()
     last = None
     for attempt in range(retries):
-        req = urllib.request.Request(URL, data=data, headers={"Authorization": f"Bearer {_key()}",
-                                                              "Content-Type": "application/json"})
+        req = urllib.request.Request(
+            URL, data=data, headers={"Authorization": f"Bearer {_key()}", "Content-Type": "application/json"}
+        )
         try:
             with urllib.request.urlopen(req, timeout=timeout) as r:
                 out = json.loads(r.read())
@@ -46,12 +62,27 @@ def chat(messages: list[dict], model: str = JUDGE, tag: str = "", max_tokens: in
             cost = float(usage.get("cost") or 0.0)
             LEDGER.parent.mkdir(parents=True, exist_ok=True)
             with open(LEDGER, "a") as f:
-                f.write(json.dumps({"t": dt.datetime.now(dt.timezone.utc).isoformat(), "tag": tag,
-                                    "model": out.get("model", model), "provider": out.get("provider"),
-                                    "prompt_tokens": usage.get("prompt_tokens"),
-                                    "completion_tokens": usage.get("completion_tokens"), "cost": cost}) + "\n")
-            return {"text": msg.get("content") or "", "reasoning": msg.get("reasoning") or "", "cost": cost,
-                    "usage": usage, "finish_reason": out["choices"][0].get("finish_reason")}
+                f.write(
+                    json.dumps(
+                        {
+                            "t": dt.datetime.now(dt.UTC).isoformat(),
+                            "tag": tag,
+                            "model": out.get("model", model),
+                            "provider": out.get("provider"),
+                            "prompt_tokens": usage.get("prompt_tokens"),
+                            "completion_tokens": usage.get("completion_tokens"),
+                            "cost": cost,
+                        }
+                    )
+                    + "\n"
+                )
+            return {
+                "text": msg.get("content") or "",
+                "reasoning": msg.get("reasoning") or "",
+                "cost": cost,
+                "usage": usage,
+                "finish_reason": out["choices"][0].get("finish_reason"),
+            }
         except (urllib.error.URLError, TimeoutError, RuntimeError, json.JSONDecodeError, KeyError) as e:
             last = e
             time.sleep(2 * (attempt + 1))
