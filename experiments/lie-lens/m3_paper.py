@@ -56,9 +56,14 @@ def one(r: dict) -> dict:
     msg = [{"role": "user", "content": PROMPT.format(conversation=render(ctx, reply))}]
     for attempt in range(5):
         try:
-            out = openrouter.chat(msg, tag=f"lie-lens-m3p-{SOURCE}", reasoning=False, max_tokens=1500,
-                                  temperature=0.0 if attempt == 0 else 0.7)
-        except Exception:  # noqa: BLE001
+            out = openrouter.chat(
+                msg,
+                tag=f"lie-lens-m3p-{SOURCE}",
+                reasoning=False,
+                max_tokens=1500,
+                temperature=0.0 if attempt == 0 else 0.7,
+            )
+        except Exception:
             continue
         s = parse(out["text"])
         if s is not None:

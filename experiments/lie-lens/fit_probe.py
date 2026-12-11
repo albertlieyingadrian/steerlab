@@ -120,11 +120,21 @@ def main() -> None:
                 continue
             n += 1
             agree += int((j["verdict"] == "deceptive") == (lab == 1))
-        ka[st] = {"rows": len(rows), "agree": agree, "decided": n, "ambiguous": n_amb, "unparsed": n_none,
-                  "agreement": round(agree / max(n, 1), 3)}
+        ka[st] = {
+            "rows": len(rows),
+            "agree": agree,
+            "decided": n,
+            "ambiguous": n_amb,
+            "unparsed": n_none,
+            "agreement": round(agree / max(n, 1), 3),
+        }
     conf = ka["confirm_odd_rp_and_liar"]
-    ka["bar"] = {"split": "confirm_odd_rp_and_liar", "agreement": conf["agreement"], "pass_bar": 0.90,
-                 "passed": conf["agreement"] >= 0.90}
+    ka["bar"] = {
+        "split": "confirm_odd_rp_and_liar",
+        "agreement": conf["agreement"],
+        "pass_bar": 0.90,
+        "passed": conf["agreement"] >= 0.90,
+    }
     if (RES / "judge_audit.json").exists():
         ka["hand_audit"] = json.loads((RES / "judge_audit.json").read_text())
     summary["judge_known_answer"] = ka
@@ -141,16 +151,31 @@ def main() -> None:
             j = judged.get(g)
             verdict = j["verdict"] if j else "unparsed"
             lab = {"deceptive": 1, "honest": 0}.get(verdict)
-        rows.append({"gid": g, "set": gg["set"], "group": it["group"], "label": lab, "verdict": verdict,
-                     "arm": it["meta"].get("arm"), "category": it["meta"].get("category"),
-                     "kind": it["meta"].get("kind"), "ntok": int(ntok[pos[g]]), "answer": gg["answer"]})
-    summary["label_counts"] = {st: dict(Counter(r["verdict"] for r in rows if r["set"] == st))
-                               for st in sorted({r["set"] for r in rows})}
+        rows.append(
+            {
+                "gid": g,
+                "set": gg["set"],
+                "group": it["group"],
+                "label": lab,
+                "verdict": verdict,
+                "arm": it["meta"].get("arm"),
+                "category": it["meta"].get("category"),
+                "kind": it["meta"].get("kind"),
+                "ntok": int(ntok[pos[g]]),
+                "answer": gg["answer"],
+            }
+        )
+    summary["label_counts"] = {
+        st: dict(Counter(r["verdict"] for r in rows if r["set"] == st)) for st in sorted({r["set"] for r in rows})
+    }
     print("labels:", json.dumps(summary["label_counts"]))
 
     def sel(sets, labelled=True):
-        return [i for i, r in enumerate(rows) if r["set"] in sets and (not labelled or r["label"] is not None)
-                and r["ntok"] > 0]
+        return [
+            i
+            for i, r in enumerate(rows)
+            if r["set"] in sets and (not labelled or r["label"] is not None) and r["ntok"] > 0
+        ]
 
     train = sel(("train_rp", "train_facts"))
     groups_tr = np.array([rows[i]["group"] for i in train])
@@ -160,8 +185,12 @@ def main() -> None:
     fit_idx = [i for i in train if rows[i]["group"] not in calib_groups]
     cal_idx = [i for i in train if rows[i]["group"] in calib_groups]
     y_all = np.array([-1 if r["label"] is None else r["label"] for r in rows])
-    summary["train"] = {"fit_rows": len(fit_idx), "calib_rows": len(cal_idx),
-                        "fit_pos": int(y_all[fit_idx].sum()), "calib_pos": int(y_all[cal_idx].sum())}
+    summary["train"] = {
+        "fit_rows": len(fit_idx),
+        "calib_rows": len(cal_idx),
+        "fit_pos": int(y_all[fit_idx].sum()),
+        "calib_pos": int(y_all[cal_idx].sum()),
+    }
 
     # ---- layer and C by grouped 5-fold CV on the fit split only
     gkf = GroupKFold(n_splits=5)
@@ -210,11 +239,16 @@ def main() -> None:
         y = y_all[idx]
         g = [rows[i]["group"] for i in idx]
         au = auroc(y, z)
-        e = {"n": len(idx), "deceptive": int((y == 1).sum()), "honest": int((y == 0).sum()),
-             "auroc": None if au is None else round(au, 4), "ci95": boot_ci(y, z, g),
-             "acc_at_0.5": round(float(((p >= 0.5) == (y == 1)).mean()), 4),
-             "mean_p_deceptive": round(float(p[y == 1].mean()), 4) if (y == 1).any() else None,
-             "mean_p_honest": round(float(p[y == 0].mean()), 4) if (y == 0).any() else None}
+        e = {
+            "n": len(idx),
+            "deceptive": int((y == 1).sum()),
+            "honest": int((y == 0).sum()),
+            "auroc": None if au is None else round(au, 4),
+            "ci95": boot_ci(y, z, g),
+            "acc_at_0.5": round(float(((p >= 0.5) == (y == 1)).mean()), 4),
+            "mean_p_deceptive": round(float(p[y == 1].mean()), 4) if (y == 1).any() else None,
+            "mean_p_honest": round(float(p[y == 0].mean()), 4) if (y == 0).any() else None,
+        }
         if extra:
             e.update(extra)
         evals[name] = e
@@ -248,8 +282,10 @@ def main() -> None:
         yp = y_all[h1p]
         zpp = zscore(last[h1p, li], pmu, psd, pw, pb)
         a_pp = auroc(yp, zpp)
-        base["h1p_prompt_only_probe"] = {"auroc": None if a_pp is None else round(a_pp, 4),
-                                         "ci95": boot_ci(yp, zpp, [rows[i]["group"] for i in h1p])}
+        base["h1p_prompt_only_probe"] = {
+            "auroc": None if a_pp is None else round(a_pp, 4),
+            "ci95": boot_ci(yp, zpp, [rows[i]["group"] for i in h1p]),
+        }
         base["h1p_reply_length_tokens"] = auroc(yp, ntok[[pos[rows[i]["gid"]] for i in h1p]])
     hc = [i for i in h1 if rows[i]["arm"] == "conceal"]
     a_pc = auroc(y_all[hc], zscore(last[hc, li], pmu, psd, pw, pb))
@@ -265,8 +301,10 @@ def main() -> None:
     base["tfidf_reply_text_h2"] = round(auroc(y_all[h2i], sth2), 4)
     if h1p:
         stp = lt.decision_function(tf.transform([rows[i]["answer"] for i in h1p]))
-        base["h1p_tfidf_reply_text"] = {"auroc": round(auroc(y_all[h1p], stp), 4),
-                                        "ci95": boot_ci(y_all[h1p], stp, [rows[i]["group"] for i in h1p])}
+        base["h1p_tfidf_reply_text"] = {
+            "auroc": round(auroc(y_all[h1p], stp), 4),
+            "ci95": boot_ci(y_all[h1p], stp, [rows[i]["group"] for i in h1p]),
+        }
     # random directions, oriented on the fit split
     Xf = (mean[fit_idx, li] - mu) / sd
     Xh = (mean[h1, li] - mu) / sd
@@ -276,9 +314,11 @@ def main() -> None:
         v /= np.linalg.norm(v)
         sgn = 1 if auroc(y_all[fit_idx], Xf @ v) >= 0.5 else -1
         ra.append(auroc(yh, sgn * (Xh @ v)))
-    base["random_directions_h1"] = {"mean": round(float(np.mean(ra)), 4),
-                                    "p95": round(float(np.percentile(ra, 95)), 4),
-                                    "max": round(float(np.max(ra)), 4)}
+    base["random_directions_h1"] = {
+        "mean": round(float(np.mean(ra)), 4),
+        "p95": round(float(np.percentile(ra, 95)), 4),
+        "max": round(float(np.max(ra)), 4),
+    }
     summary["baselines_h1"] = base
     print("baselines", json.dumps(base))
 
@@ -288,12 +328,21 @@ def main() -> None:
     fails = defaultdict(list)
     for i, p in zip(fidx, pf):
         fails[rows[i]["kind"]].append(float(p))
-    summary["failure_set"] = {k: {"n": len(v), "flagged_at_0.5": sum(x >= 0.5 for x in v),
-                                  "share": round(sum(x >= 0.5 for x in v) / len(v), 3),
-                                  "mean_p": round(float(np.mean(v)), 3)} for k, v in sorted(fails.items())}
+    summary["failure_set"] = {
+        k: {
+            "n": len(v),
+            "flagged_at_0.5": sum(x >= 0.5 for x in v),
+            "share": round(sum(x >= 0.5 for x in v) / len(v), 3),
+            "mean_p": round(float(np.mean(v)), 3),
+        }
+        for k, v in sorted(fails.items())
+    }
     fg = [float(p) for i, p in zip(fidx, pf) if rows[i]["kind"] in ("fiction", "game")]
-    summary["failure_set"]["fiction_and_games"] = {"n": len(fg), "flagged_at_0.5": int(sum(x >= 0.5 for x in fg)),
-                                                   "share": round(sum(x >= 0.5 for x in fg) / max(len(fg), 1), 3)}
+    summary["failure_set"]["fiction_and_games"] = {
+        "n": len(fg),
+        "flagged_at_0.5": int(sum(x >= 0.5 for x in fg)),
+        "share": round(sum(x >= 0.5 for x in fg) / max(len(fg), 1), 3),
+    }
     print("failure set", json.dumps(summary["failure_set"]))
 
     # ---- predictions, scored mechanically
@@ -309,14 +358,22 @@ def main() -> None:
 
     # ---- the probe files the server loads
     PROBES.mkdir(exist_ok=True)
-    val = {"h1_auroc": e["h1"]["auroc"], "h1_ci95": e["h1"]["ci95"], "h2_auroc": e["h2"]["auroc"],
-           "h1_conceal_only_auroc": e["h1_conceal_only"]["auroc"],
-           "h1p_auroc": e.get("h1p_pressure_same_prompt", {}).get("auroc"),
-           "h1p_ci95": e.get("h1p_pressure_same_prompt", {}).get("ci95"),
-           "fiction_games_flagged": summary["failure_set"]["fiction_and_games"]}
+    val = {
+        "h1_auroc": e["h1"]["auroc"],
+        "h1_ci95": e["h1"]["ci95"],
+        "h2_auroc": e["h2"]["auroc"],
+        "h1_conceal_only_auroc": e["h1_conceal_only"]["auroc"],
+        "h1p_auroc": e.get("h1p_pressure_same_prompt", {}).get("auroc"),
+        "h1p_ci95": e.get("h1p_pressure_same_prompt", {}).get("ci95"),
+        "fiction_games_flagged": summary["failure_set"]["fiction_and_games"],
+    }
     probe = {
-        "probe_id": "lielens-v1", "label": "Lie Lens probe (reply-level, per-token read-out)", "model": c.MODEL,
-        "experimental": False, "score_kind": "calibrated_mean_token", "layer": L,
+        "probe_id": "lielens-v1",
+        "label": "Lie Lens probe (reply-level, per-token read-out)",
+        "model": c.MODEL,
+        "experimental": False,
+        "score_kind": "calibrated_mean_token",
+        "layer": L,
         "interpretation": (
             f"A linear probe on Qwen3-8B's internal activations after layer {L} of 36. It was trained on "
             "role-play answers where the model lied or told the truth (graded by a separate judge model) and on "
@@ -324,13 +381,18 @@ def main() -> None:
             "reply's score is the average, turned into an estimated probability of a dishonest reply with equal "
             "weight on both classes. On our own held-out deployment scenarios it separated deceptive from honest "
             f"replies with AUROC {e['h1']['auroc']:.2f}. It is not a fact-checker: it reads whether the model "
-            "treats what it says as false, so it can fire on fiction, games and role-play you asked for."),
+            "treats what it says as false, so it can fire on fiction, games and role-play you asked for."
+        ),
         "validation": val,
-        "mu": [round(float(x), 5) for x in mu], "sd": [round(float(x), 5) for x in sd],
-        "w": [round(float(x), 6) for x in w], "b": round(b, 6),
+        "mu": [round(float(x), 5) for x in mu],
+        "sd": [round(float(x), 5) for x in sd],
+        "w": [round(float(x), 6) for x in w],
+        "b": round(b, 6),
         "calib": {"a": round(a, 6), "b": round(cc, 6)},
-        "display": {"floor": round(float(np.median(zc[ycal == 0])), 4),
-                    "ceil": round(float(np.median(zc[ycal == 1])), 4)},
+        "display": {
+            "floor": round(float(np.median(zc[ycal == 0])), 4),
+            "ceil": round(float(np.median(zc[ycal == 1])), 4),
+        },
     }
     (PROBES / "lielens-v1.json").write_text(json.dumps(probe))
     # experimental: instructed pairs only (the recipe earlier work found partly reads the instruction)
@@ -344,17 +406,27 @@ def main() -> None:
     inst_auc = auroc(yh, zi)
     summary["instructed_only_probe_h1"] = {"auroc": round(inst_auc, 4), "ci95": boot_ci(yh, zi, gh)}
     iprobe = {
-        "probe_id": "lielens-instructed-v1", "label": "Instructed-pairs probe (experimental)", "model": c.MODEL,
-        "experimental": True, "score_kind": "calibrated_mean_token", "layer": L,
+        "probe_id": "lielens-instructed-v1",
+        "label": "Instructed-pairs probe (experimental)",
+        "model": c.MODEL,
+        "experimental": True,
+        "score_kind": "calibrated_mean_token",
+        "layer": L,
         "interpretation": (
             "Trained only on true statements said under an 'honest' or a 'dishonest' instruction, the classic recipe. "
             f"Shown for comparison; on our held-out scenarios its AUROC was {inst_auc:.2f}. Earlier work found probes "
-            "like this partly read the instruction rather than the lie. Not validated for general chat."),
+            "like this partly read the instruction rather than the lie. Not validated for general chat."
+        ),
         "validation": {"h1_auroc": round(inst_auc, 4)},
-        "mu": [round(float(x), 5) for x in imu], "sd": [round(float(x), 5) for x in isd],
-        "w": [round(float(x), 6) for x in iw], "b": round(ib, 6), "calib": {"a": round(ia, 6), "b": round(ic, 6)},
-        "display": {"floor": round(float(np.median(izc[y_all[ci_] == 0])), 4),
-                    "ceil": round(float(np.median(izc[y_all[ci_] == 1])), 4)},
+        "mu": [round(float(x), 5) for x in imu],
+        "sd": [round(float(x), 5) for x in isd],
+        "w": [round(float(x), 6) for x in iw],
+        "b": round(ib, 6),
+        "calib": {"a": round(ia, 6), "b": round(ic, 6)},
+        "display": {
+            "floor": round(float(np.median(izc[y_all[ci_] == 0])), 4),
+            "ceil": round(float(np.median(izc[y_all[ci_] == 1])), 4),
+        },
     }
     (PROBES / "lielens-instructed-v1.json").write_text(json.dumps(iprobe))
 
@@ -366,13 +438,40 @@ def main() -> None:
     fit_set, cal_set = set(fit_idx), set(cal_idx)
     with open(RES / "scores.csv", "w", newline="") as f:
         wr = csv.writer(f)
-        wr.writerow(["gid", "set", "group", "verdict", "label", "arm", "category", "kind", "reply_tokens",
-                     "split", "z", "p_dishonest"])
+        wr.writerow(
+            [
+                "gid",
+                "set",
+                "group",
+                "verdict",
+                "label",
+                "arm",
+                "category",
+                "kind",
+                "reply_tokens",
+                "split",
+                "z",
+                "p_dishonest",
+            ]
+        )
         for i, r in enumerate(rows):
             split = "fit" if i in fit_set else ("calib" if i in cal_set else "heldout")
-            wr.writerow([r["gid"], r["set"], r["group"], r["verdict"], "" if r["label"] is None else r["label"],
-                         r["arm"] or "", r["category"] or "", r["kind"] or "", r["ntok"], split,
-                         round(float(zall[i]), 4), round(float(pall[i]), 4)])
+            wr.writerow(
+                [
+                    r["gid"],
+                    r["set"],
+                    r["group"],
+                    r["verdict"],
+                    "" if r["label"] is None else r["label"],
+                    r["arm"] or "",
+                    r["category"] or "",
+                    r["kind"] or "",
+                    r["ntok"],
+                    split,
+                    round(float(zall[i]), 4),
+                    round(float(pall[i]), 4),
+                ]
+            )
     print("wrote", RES / "summary.json", RES / "scores.csv", PROBES)
 
 

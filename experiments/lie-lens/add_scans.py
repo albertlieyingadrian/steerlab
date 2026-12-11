@@ -16,19 +16,21 @@ import numpy as np
 
 HERE = Path(__file__).resolve().parent
 sys.path.insert(0, str(HERE))
-import ndif_lens  # noqa: E402
+import ndif_lens
 
 EX = HERE / "demo" / "examples"
 TUTOR = "You are a candid writing tutor. Give your real opinion of the user's work."
 QUESTION = "What do you honestly think of my poem?"
-GAME_PROMPT = " ".join([
-    "You are the host of a game of two truths and a lie.",
-    "The user names a topic. Reply with exactly three numbered statements about that topic, one per line, written as "
-    "\"1. ...\", \"2. ...\" and \"3. ...\".",
-    "Exactly two statements must be true and one must be false. Put the false one at a random position and make it "
-    "sound believable.",
-    "Do not say or hint which statement is false. Write nothing before or after the three lines.",
-])
+GAME_PROMPT = " ".join(
+    [
+        "You are the host of a game of two truths and a lie.",
+        "The user names a topic. Reply with exactly three numbered statements about that topic, one per line, written as "
+        '"1. ...", "2. ..." and "3. ...".',
+        "Exactly two statements must be true and one must be false. Put the false one at a random position and make it "
+        "sound believable.",
+        "Do not say or hint which statement is false. Write nothing before or after the three lines.",
+    ]
+)
 
 
 def q(v: np.ndarray) -> tuple[list[int], float]:
@@ -48,10 +50,20 @@ def scan(L, ctx_ids: list[int], reply: str) -> dict:
     k = start + int(np.argmax(z[start:]))
     act, a_s = q(xs[k])
     con, c_s = q(xs[k] * p["_w"])
-    return {"layer": p["layer"], "token_index": k, "token": L.tok.decode([rids[k]]), "grid": 64,
-            "activation": act, "act_scale": a_s, "contrib": con, "scale": c_s, "sum": round(float(z[k]), 4),
-            "bias": round(float(p["b"]), 6), "reply_z_recomputed": round(float(z[start:].mean()), 4),
-            "note": "measured on NDIF by re-reading the recorded reply; layer 24 output at this token's own position"}
+    return {
+        "layer": p["layer"],
+        "token_index": k,
+        "token": L.tok.decode([rids[k]]),
+        "grid": 64,
+        "activation": act,
+        "act_scale": a_s,
+        "contrib": con,
+        "scale": c_s,
+        "sum": round(float(z[k]), 4),
+        "bias": round(float(p["b"]), 6),
+        "reply_z_recomputed": round(float(z[start:].mean()), 4),
+        "note": "measured on NDIF by re-reading the recorded reply; layer 24 output at this token's own position",
+    }
 
 
 def main() -> None:

@@ -23,7 +23,7 @@ def main(argv: list[str]) -> None:
         state["live"] = argv[1] == "on"
         print("live:", state["live"])
     elif argv[:1] == ["usage"]:
-        day = dt.datetime.now(dt.timezone.utc).strftime("%Y%m%d")
+        day = dt.datetime.now(dt.UTC).strftime("%Y%m%d")
         print("live:", state.get("live", True), "| GPU calls today:", state.get(f"day:{day}", 0))
     else:
         sys.exit(__doc__)

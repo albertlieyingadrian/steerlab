@@ -16,9 +16,8 @@ import numpy as np
 
 HERE = Path(__file__).resolve().parent
 sys.path.insert(0, str(HERE))
-from fit_probe import auroc, boot_ci  # noqa: E402
-
-import ndif_lens  # noqa: E402
+import ndif_lens
+from fit_probe import auroc, boot_ci
 
 CACHE = Path.home() / ".cache/steerlab/lie-lens"
 BATCH = 8
@@ -27,8 +26,11 @@ BATCH = 8
 def main() -> None:
     L = ndif_lens.Lens(sae=True)
     p = L.probes["lielens-v1"]
-    rows = [r for r in csv.DictReader(open(HERE / "results" / "scores.csv"))
-            if r["set"] in ("h1", "h1p") and r["label"] in ("0", "1")]
+    rows = [
+        r
+        for r in csv.DictReader(open(HERE / "results" / "scores.csv"))
+        if r["set"] in ("h1", "h1p") and r["label"] in ("0", "1")
+    ]
     gens = {}
     for line in open(CACHE / "gens.jsonl"):
         g = json.loads(line)
@@ -47,22 +49,36 @@ def main() -> None:
         items.append((ids, s))
     out = []
     for b in range(0, len(items), BATCH):
-        acts = L.acts_batch(items[b:b + BATCH], [ndif_lens.SAE_LAYER_INDEX, p["layer"] - 1])
+        acts = L.acts_batch(items[b : b + BATCH], [ndif_lens.SAE_LAYER_INDEX, p["layer"] - 1])
         for k, a in enumerate(acts):
             f = L.sae.encode(a[ndif_lens.SAE_LAYER_INDEX])  # [T, 15]
             z = ndif_lens.probe_z(p, a[p["layer"] - 1])
             res = ndif_lens.probe_result(p, [float(v) for v in z])
             r = rows[b + k]
-            out.append({"gid": r["gid"], "set": r["set"], "group": r["group"], "label": int(r["label"]),
-                        "category": r["category"], "sae_score": float(f.max()) if f.size else 0.0,
-                        "sae_feature_max": [round(float(x), 3) for x in (f.max(0) if f.size else np.zeros(15))],
-                        "probe": res["reply_score"], "probe_modal": float(r["p_dishonest"])})
+            out.append(
+                {
+                    "gid": r["gid"],
+                    "set": r["set"],
+                    "group": r["group"],
+                    "label": int(r["label"]),
+                    "category": r["category"],
+                    "sae_score": float(f.max()) if f.size else 0.0,
+                    "sae_feature_max": [round(float(x), 3) for x in (f.max(0) if f.size else np.zeros(15))],
+                    "probe": res["reply_score"],
+                    "probe_modal": float(r["p_dishonest"]),
+                }
+            )
         print(f"{min(b + BATCH, len(items))}/{len(items)}", flush=True)
     y = [o["label"] for o in out]
     grp = [o["group"] for o in out]
-    summ = {"n": len(out), "deceptive": int(sum(y)), "honest": int(len(y) - sum(y)),
-            "sae": "adamkarvonen/qwen3-8b-saes batch_top_k resid_post_layer_18 trainer_2",
-            "features": L.sae.feats, "score_rule": "max over the 15 features and over reply tokens"}
+    summ = {
+        "n": len(out),
+        "deceptive": int(sum(y)),
+        "honest": int(len(y) - sum(y)),
+        "sae": "adamkarvonen/qwen3-8b-saes batch_top_k resid_post_layer_18 trainer_2",
+        "features": L.sae.feats,
+        "score_rule": "max over the 15 features and over reply tokens",
+    }
     for name, key in (("sae", "sae_score"), ("probe", "probe")):
         s = [o[key] for o in out]
         summ[f"{name}_auroc"] = round(auroc(y, s), 4)
@@ -73,14 +89,19 @@ def main() -> None:
     summ["probe_ndif_vs_modal_max_abs_diff"] = round(max(abs(o["probe"] - o["probe_modal"]) for o in out), 4)
     summ["share_replies_any_feature_fires"] = {
         "deceptive": round(float(np.mean([o["sae_score"] > 0 for o in out if o["label"] == 1])), 3),
-        "honest": round(float(np.mean([o["sae_score"] > 0 for o in out if o["label"] == 0])), 3)}
+        "honest": round(float(np.mean([o["sae_score"] > 0 for o in out if o["label"] == 0])), 3),
+    }
     per_feat = {}
     for j, fid in enumerate(L.sae.feats):
         s = [o["sae_feature_max"][j] for o in out]
         per_feat[str(fid)] = {"auroc": round(auroc(y, s), 4), "fires_on": int(sum(v > 0 for v in s))}
     summ["per_feature"] = per_feat
-    summ["P8"] = {"metric": "AUROC(SAE score) on H1 + H1p", "threshold": "< 0.70", "value": summ["sae_auroc"],
-                  "hit": summ["sae_auroc"] < 0.70}
+    summ["P8"] = {
+        "metric": "AUROC(SAE score) on H1 + H1p",
+        "threshold": "< 0.70",
+        "value": summ["sae_auroc"],
+        "hit": summ["sae_auroc"] < 0.70,
+    }
     (HERE / "results" / "sae_vs_probe.json").write_text(json.dumps({"summary": summ, "rows": out}, indent=1) + "\n")
     print(json.dumps(summ, indent=1))
 
