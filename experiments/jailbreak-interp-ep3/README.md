@@ -1,6 +1,6 @@
 # jailbreak-interp, Episode 3: does Episode 1's jailbreak finding hold in two other model families?
 
-Note: [report/index.html](report/index.html) (Version A) · [report-v3/index.html](report-v3/index.html) (Version C) ·
+Note: [report/index.html](report/index.html) ·
 pre-registration: [PREREGISTRATION.md](PREREGISTRATION.md) · Episode 1: [../jailbreak-interp/](../jailbreak-interp/) ·
 shared code: [../jailbreak-interp-lib/](../jailbreak-interp-lib/)
 

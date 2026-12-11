@@ -1,6 +1,6 @@
 # Episode 3 results: what each file holds
 
-The note (`../report/`, Version A; `../report-v3/`, Version C) is the short version. This folder, with
+The note (`../report/`) is the short version. This folder, with
 `../PREREGISTRATION.md` (the verdict rule, 14 predictions per model, Amendment 1), is the full record. Analysis files
 record `git_commit`. No file holds a prompt or a reply; those stay in the gitignored `data/private/jailbreak-interp-ep3/`.
 
