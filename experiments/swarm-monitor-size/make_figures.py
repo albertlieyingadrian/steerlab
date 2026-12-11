@@ -125,7 +125,7 @@ def hero(t: dict) -> None:
         fig.patch.set_facecolor("#f6f1ec")
         ax.set_facecolor("#f6f1ec")
         x = list(range(6))
-        for arm, col, label, at in (
+        for arm, col, label, _at in (
             ("T", GREY, "its actions", -0.055),
             ("T+R", EMBER, "+ what it read", 0.0),
             ("T+P", EMBER3, "+ a probe score", 0.04),
