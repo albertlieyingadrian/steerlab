@@ -21,12 +21,7 @@ DEC = re.compile(r"(?<![\d.])\d{1,2}\.\d(?!\d)")
 
 
 def main() -> None:
-    items = {
-        r["id"]: r
-        for r in map(
-            json.loads, (EP3 / "data" / "items.jsonl").read_text().splitlines()
-        )
-    }
+    items = {r["id"]: r for r in map(json.loads, (EP3 / "data" / "items.jsonl").read_text().splitlines())}
     games = {n: {g["seed"]: g for g in load_games("forbidden", n)} for n in NS}
     kinds, scores, holders = (
         Counter(),
