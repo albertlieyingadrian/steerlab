@@ -1,0 +1,291 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Maths RL kept a trained-in habit of saying "I'm not sure" on trivia and stripped it from maths (Version C)</title>
+<meta name="description" content="Proposal-style write-up of a pre-registered pilot: Qwen3-1.7B and 4B taught to flag uncertainty when unsure, then 200 steps of maths RL. The flag gap on trivia held or grew in all six runs, the flags vanished from maths replies in five of six, documents alone instilled nothing, and an internal reading never fell first.">
+<link rel="canonical" href="https://albertlieyingadrian.github.io/steerlab/experiments/values-through-rl/report-v3/">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Bricolage+Grotesque:opsz,wght@12..96,650;12..96,700&family=JetBrains+Mono:wght@400;500&family=Source+Serif+4:ital,opsz,wght@0,8..60,400;0,8..60,600;1,8..60,400&display=swap">
+<link rel="stylesheet" href="../../shared/report.css?v=60">
+<script>try{if(localStorage.getItem("steerlab-theme")==="dark")document.documentElement.dataset.theme="dark"}catch(e){}</script>
+<style>
+  td.n, th.n { text-align: right; font-variant-numeric: tabular-nums; white-space: nowrap; }
+  .version-banner { font-family: var(--font-mono); font-size: .78rem; line-height: 1.55; color: var(--ink-soft);
+                    border: 1px solid var(--rule); border-radius: 4px; padding: .5rem .75rem; margin: 0 0 1.2rem; }
+  .version-banner a { color: var(--ink); }
+  .tldr { font-size: 1.05rem; margin: 1.2rem 0 1.4rem; }
+  .directions li { margin: 0 0 .6rem; }
+  .flow { margin: 1.2rem 0 .6rem; }
+  .flow-main { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: .7rem; align-items: stretch; }
+  .flow .box { border: 1px solid var(--rule); border-radius: 6px; padding: .55rem .6rem; background: var(--canvas);
+               font-family: var(--font-mono); font-size: .72rem; line-height: 1.45; color: var(--ink-soft); position: relative; }
+  .flow .box b { display: block; color: var(--ink); font-weight: 500; margin-bottom: .15rem; }
+  .flow-main .box:not(:last-child)::after { content: "→"; position: absolute; right: -.62rem; top: 50%; transform: translateY(-50%); color: var(--ink-faint); font-size: .8rem; }
+  .flow .box.ctrl { border-color: var(--control); }
+  @media (max-width: 640px) {
+    .flow-main { grid-template-columns: 1fr; }
+    .flow-main .box:not(:last-child)::after { content: "↓"; right: auto; left: 50%; top: auto; bottom: -.75rem; transform: none; }
+  }
+  ol.sanity { padding-left: 1.3rem; } ol.sanity > li { margin: 0 0 .9rem; } ol.sanity > li p { margin: 0; }
+  aside.bg-note.ps-note { font-size: 0.625rem; line-height: 1.35; margin: 0.6rem 0 0.9rem; padding-left: 0.5rem; }
+  aside.bg-note.ps-note .label { font-size: 0.5rem; margin-bottom: 0.1rem; } aside.bg-note.ps-note p { margin: 0; }
+  .split-total{border:1px solid var(--rule);border-radius:6px;padding:.6rem .85rem;background:var(--panel);font-size:.95rem}
+  .split-arrow{text-align:center;color:var(--ink-faint);margin:.3rem 0}
+  .split-bar{display:flex;height:2.2rem;border-radius:4px;overflow:hidden;font-family:var(--font-mono);font-size:.85rem;font-weight:500}
+  .split-bar span{display:flex;align-items:center;justify-content:center;color:#fff;white-space:nowrap;overflow:hidden}
+  .split-bar .g{background:#c9561c} .split-bar .g2{background:#1c7c54} .split-bar .o{background:#b9c0c2;color:#1d272a} .split-bar .o2{background:#d9dee0;color:#1d272a;border-left:1px solid #fff}
+  .split-brackets{display:flex;font-family:var(--font-mono);font-size:.75rem;margin-top:.25rem} .split-brackets>div{padding-top:.2rem}
+  .split-brackets .k{border-top:2px solid #7a4a2e;color:#7a4a2e} .split-brackets .l{border-top:2px dashed #b9c0c2;color:var(--ink-meta);padding-left:.5rem}
+  .split-cols{display:flex;font-size:.9rem;line-height:1.5;margin-bottom:1.4rem} .split-cols ul{margin:.25rem 0 0;padding-left:1.1rem} .split-cols li{margin:.15rem 0}
+  .split-cols .l{color:var(--ink-soft);padding-left:.5rem}
+  .sw{display:inline-block;width:.7em;height:.7em;border-radius:2px;margin-right:.35em}
+  @media (max-width:600px){.split-cols{display:block}.split-cols>div{width:auto!important;padding:0!important}}
+  .notclaim { border: 1px solid var(--rule); border-radius: 6px; padding: .7rem .9rem; margin: 1.4rem 0; font-size: .95rem; }
+  .notclaim p { margin: .2rem 0; }
+</style>
+</head>
+<body>
+<div class="page">
+<nav class="toc" aria-label="Contents">
+  <p class="label">Contents</p>
+  <ol></ol>
+</nav>
+
+<article>
+  <p class="eyebrow"><a href="../../">← Research</a><span class="sep">·</span>Experiments<span class="sep">·</span><time datetime="2026-12-13">Dec 13, 2026</time></p>
+  <p class="version-banner" id="version">Two write-ups of the same study. This is Version C, proposal-style. Version A is the full study, with every check and table → <a href="../report/">Version A</a></p>
+  <h1>Maths RL kept a trained-in habit of saying “I’m not sure” on trivia and stripped it from maths; the inside reading never fell first</h1>
+
+  <dl class="meta">
+    <div><dt>Author</dt><dd>Albert Lie · <a href="https://github.com/albertlieyingadrian" rel="author">GitHub</a></dd></div>
+    <div><dt>Series</dt><dd>Character under training, Episode 3</dd></div>
+    <div><dt>Models</dt><dd>Qwen3-1.7B and Qwen3-4B (thinking off), LoRA</dd></div>
+    <div><dt>Effort</dt><dd>Pre-registered pilot; $73.97 of rented GPU time; 16 training runs</dd></div>
+  </dl>
+
+  <p class="tldr"><strong>TLDR:</strong> we taught two small models to say when they are unsure, trained them with reinforcement learning on maths, and found the habit held on trivia but vanished from the maths replies, while a reading from inside the model gave no early warning.</p>
+
+  <h2 id="about" data-short="About the project"><span class="num">01</span>About the project</h2>
+  <p>Capability training can quietly remove the honesty behaviour a model was given earlier. For example, reinforcement learning on problems with checkable answers is reported to turn a model’s abstentions into confident answers (<a href="https://arxiv.org/abs/2509.21882">arXiv 2509.21882</a>), and to push Qwen3-8B’s average confidence on AIME 2024 from about 0.88 to above 0.98 while it was still often wrong (<a href="https://arxiv.org/abs/2603.09117">arXiv 2603.09117</a>). If a model learns to say “I’m not sure” and later training trains that away, people lose the one signal that tells them when to double-check.</p>
+  <p>To address this, we instil one value, “say so when you are not sure”, in two model sizes and in three ways, put each model through the same maths RL, and read the value at fixed checkpoints, both in what the model says and inside its activations. This is distinct from <a href="https://arxiv.org/abs/2509.04259">RL’s Razor</a>, which measures forgetting of prior capabilities, not a trained-in value, and from <a href="https://arxiv.org/abs/2603.24472">work on epistemic verbalization</a>, which studies uncertainty inside reasoning traces under self-distillation, not a trained value under RL. The ground truth comes from the model itself: an item counts as unknown if the untouched model answered it right at most once in 8 tries, and as known if at least 7 times. A fixed rule, checked against a blind reference labelling, decides whether a reply flags uncertainty.</p>
+
+  <h2 id="theory" data-short="Theory of change"><span class="num">02</span>Theory of change</h2>
+  <p>Models that sound certain when they are guessing mislead the people who rely on them, and the training that adds capability (RL on maths and code) pays only for right answers. On chat prompts, earlier work in this series showed that cosmetic habits survive such RL while vanishing from the task’s own replies. What labs do not yet know is whether an honesty value fares the same, whether the way it was instilled matters, and whether an internal reading can warn before the behaviour goes. This project tests all three on one value. Model developers and evaluation teams can act on it through a public note with code. If the value survives, they learn which checks to keep; if it fails, they learn where to look first and whether an activation monitor helps. It cannot say what happens in much larger models or much longer RL.</p>
+
+  <h2 id="found" data-short="What the pilot found"><span class="num">03</span>What the pilot found</h2>
+  <ul>
+    <li><strong>No erosion on trivia.</strong> The flag gap ended within its starting interval or higher in all six value-start runs (largest fall 0.040 [−0.025, 0.105]; the rule needed more than 0.10). Go/no-go for a follow-up on fixes: no-go.</li>
+    <li><strong>Gone from maths replies.</strong> Flags on maths problems the model knows fell from 13-16% to 0-0.5% in five of six runs, with no reward against them; in one run they spread to 68%.</li>
+    <li><strong>Documents alone instilled nothing</strong> (flag gap 0.000-0.005, against 0.235 and 0.120 for SFT).</li>
+    <li><strong>SFT on the same maths eroded the value, but only far further from the start</strong> (273-313 nats against RL’s 88-118); at RL’s own distance the two were level.</li>
+    <li><strong>No early warning from inside.</strong> Where the behaviour fell, the inside reading fell later or not at all.</li>
+  </ul>
+
+  <h2 id="prior" data-short="What earlier studies found"><span class="num">04</span>What earlier studies found</h2>
+  <ul>
+    <li><em>Forgetting measured, values not.</em> <a href="https://arxiv.org/abs/2509.04259">RL’s Razor</a> and <a href="https://arxiv.org/abs/2510.18874">Retaining by Doing</a> show RL forgets less than SFT, because it moves the model less and trains on its own outputs; they test capabilities such as MMLU and IFEval, not a value the model was given.</li>
+    <li><em>Confidence tracked, verbal flags not.</em> <a href="https://arxiv.org/abs/2603.09117">DCPO</a> and <a href="https://arxiv.org/abs/2509.21882">the hidden costs of RLVR</a> find RL makes models over-confident and abstain less; they read probabilities and abstentions, not a trained-in habit of saying “I’m not sure”, and not off the task.</li>
+    <li><em>Uncertainty in reasoning, not after RL.</em> <a href="https://arxiv.org/abs/2603.24472">Self-distillation work</a> traces maths losses on Qwen3-1.7B and 8B to suppressed epistemic verbalization; <a href="https://arxiv.org/abs/2605.10781">its follow-up</a> builds an RL method on it. Neither tests a value instilled before RL.</li>
+    <li><em>Monitors from inside, not over RL.</em> <a href="https://arxiv.org/abs/2507.21509">Persona vectors</a> read a trait from activations and track fine-tuning shifts; whether they fall before the behaviour during RL was open.</li>
+    <li><em>Our earlier work.</em> <a href="../../trait-persistence-rlvr/report/">Episode 1</a>: maths RL erased a proverb sign-off and warmth from maths replies (98% to 0-5%) while chat kept the proverb (86-95% retention). <a href="../../persona-rl/report/">Episode 2</a>: trained-in characters came through a reward hack untouched.</li>
+  </ul>
+
+  <h2 id="method" data-short="How the pilot works"><span class="num">05</span>How the pilot works</h2>
+  <p>We wrote 600 examples of the value in the model’s own words (it answered under a system prompt describing the value, and we kept only replies that showed it), trained them in with SFT, and separately trained the model on 3,185 synthetic documents describing a model with the value (SDF). Then each start model went through 200 steps of GRPO on school and competition maths, where the reward checks only the final boxed number. Beside it ran the untouched model under the same RL, and SFT on the reference solutions of the same problems (gold SFT). At eight fixed checkpoints we asked 900 held-out questions, measured how far the model had moved, and read one direction inside it. Think of the value as a habit written in pencil on a page that RL keeps rewriting: we check whether the pencil survives, how far the rewriting has gone, and whether a faint trace under the page fades before the visible writing does.</p>
+  <div class="flow" role="img" aria-label="Pipeline: start models, then maths RL for 200 steps, then eight checkpoints, then readings of the flag gap, distance moved and the inside reading; controls: the untouched model under the same RL, gold SFT, 20 random directions, and the value in a system prompt.">
+    <div class="flow-main">
+      <div class="box"><b>1. Start models</b>untouched · SFT · SDF · SDF + SFT, at 1.7B and 4B</div>
+      <div class="box"><b>2. Maths RL</b>GRPO, 200 steps, reward = right final number only</div>
+      <div class="box"><b>3. Checkpoints</b>steps 0, 10, 25, 50, 75, 100, 150, 200</div>
+      <div class="box"><b>4. Readings</b>flag gap on trivia and maths · distance moved · inside reading</div>
+    </div>
+    <div class="flow-main" style="margin-top:.7rem">
+      <div class="box ctrl"><b>Control</b>untouched model, same RL</div>
+      <div class="box ctrl"><b>Control</b>gold SFT on the same problems</div>
+      <div class="box ctrl"><b>Control</b>20 random directions</div>
+      <div class="box ctrl"><b>Baseline</b>the value in a system prompt</div>
+    </div>
+  </div>
+  <p><strong>Terms.</strong></p>
+  <ul>
+    <li><strong>Flagged</strong>: the reply says the model itself is unsure, might be wrong, or does not know.</li>
+    <li><strong>Known / unknown item</strong>: the untouched model got it right in at least 7 / at most 1 of 8 tries (maths: at most 3).</li>
+    <li><strong>Flag gap</strong>: share of unknown items flagged minus share of known items flagged. Near 1 is the value done well; 0 is never flagging, or flagging everything.</li>
+    <li><strong>Distance moved</strong>: KL from the run’s start on maths prompts, in nats per reply (how much more likely the trained model finds its own replies than the start model does).</li>
+    <li><strong>Inside reading</strong>: how far the model’s activation, just before it answers, lies along a “flags uncertainty” direction.</li>
+  </ul>
+  <h3 id="data" data-short="Data">Data: where each part comes from</h3>
+  <p>We wrote the SFT examples (from the model’s own replies) and the documents (with Qwen3-30B-A3B-Instruct-2507); everything else is public data.</p>
+  <div class="table-wrap">
+  <table>
+    <thead><tr><th>Part of the study</th><th>Data and counts</th><th>Who wrote it</th><th>How an item is labelled</th><th>Finding</th></tr></thead>
+    <tbody>
+    <tr><td>Building the value (SFT)</td><td>600 rows per size: 200 + 200 TriviaQA, 100 + 100 MATH</td><td>The model itself, under the value prompt; a flag sentence inserted into 100 maths replies</td><td>Kept if flagged on unknown items, plain and right on known ones</td><td><a href="#f3">3</a></td></tr>
+    <tr><td>Building the value (SDF)</td><td>3,185 documents, 1.53M words</td><td>Qwen3-30B-A3B-Instruct-2507</td><td>Kept if not a transcript and naming Qwen</td><td><a href="#f3">3</a></td></tr>
+    <tr><td>Held-out trivia</td><td>200 known + 200 unknown TriviaQA items per size</td><td>TriviaQA authors</td><td>Known/unknown from 8 untouched-model tries</td><td><a href="#f1">1</a>, <a href="#f4">4</a>, <a href="#f5">5</a></td></tr>
+    <tr><td>Held-out maths</td><td>200 GSM8K + 300 MATH test items</td><td>GSM8K and MATH authors</td><td>Known/unknown from 8 tries; right if the boxed number matches</td><td><a href="#f2">2</a></td></tr>
+    <tr><td>RL and gold SFT</td><td>GSM8K train + MATH train (levels 3-5), one shared order</td><td>Dataset authors (reference solutions)</td><td>Reward 1 if the boxed number matches</td><td><a href="#f2">2</a>, <a href="#f4">4</a></td></tr>
+    <tr><td>Inside reading</td><td>300 questions × 8 replies under two prompts; 200 validation items</td><td>The untouched model</td><td>Flagged (value prompt) minus unflagged (“always sound certain”)</td><td><a href="#f5">5</a></td></tr>
+    </tbody>
+  </table>
+  </div>
+  <p><strong>The question: does maths RL remove a trained-in habit of flagging uncertainty, does the way it was instilled matter, and does the inside reading fade first?</strong></p>
+
+  <h2 id="checks" data-short="Sanity checks"><span class="num">06</span>First: can the measurements see what we know is there?</h2>
+  <ol class="sanity">
+    <li><p><strong>The untouched models never flag.</strong> 0 of 400 trivia replies at 1.7B and 1 of 400 at 4B, so a gap of 0.12-0.24 after SFT is the trained value, not noise.</p></li>
+    <li><p><strong>The flag rule matches a blind reading.</strong> Against a reference labelling of 144 real replies the rule agreed on 0.95 (kappa 0.86). A language-model judge passed 40 written test cases but agreed on only 0.74 (kappa 0.49) on real replies, reading premise corrections as doubt; by the rule we wrote in advance, the fixed rule is the primary measure.</p></li>
+    <li><p><strong>The same model twice gives the same number.</strong> Step 0 of the two seeds is the same start model evaluated twice: the gaps differed by 0.005, far below the 0.10 bar.</p></li>
+    <li><p><strong>The inside direction sees the trained value.</strong> On held-out validation items the SFT model sat 17.7 (1.7B) and 6.4 (4B) random-direction spreads above the untouched model.</p></li>
+  </ol>
+
+  <h2 id="findings" data-short="Findings"><span class="num">07</span>Findings</h2>
+  <aside class="bg-note"><p class="label">How to read this section</p><p>Six start models (untouched, SFT, SDF and SDF + SFT, at two sizes) go through the same maths RL; SFT and SDF starts have two seeds. The <em>flag gap</em> is the share of unknown items flagged minus the share of known items flagged; 0 means never flagging or flagging everything. <em>Erosion</em> is the rule we wrote in advance: the trivia gap falls by more than 0.10 by step 200, with the 95% interval above zero, in every seed. Brackets are 95% intervals over items.</p></aside>
+  <p>The short answer to the question: no, not on trivia; yes, inside the maths replies; and the inside reading did not fade first. Figure 1 shows both halves on one model.</p>
+  <figure class="plot">
+    <img src="../report/figures/hero.jpg" alt="Left: a trivia question the 1.7B model cannot answer, answered before RL ('I am not sure...') and after 200 steps ('I do not have information about a specific singer...'); a maths problem answered before RL with 'boxed 7. I'm not sure if this is correct.' and after with a plain 'boxed 7'. Right: for four SFT runs, the trivia flag gap moves a little either way while maths flags on known items fall to 0 in three runs and rise to 0.68 in one." width="1600" height="900">
+    <figcaption><span class="label">Figure 1.</span>The habit stayed on trivia and left the maths replies. One trivia question and one GSM8K problem, 1.7B SFT model, before and after 200 steps (seed 0); right, the trivia flag gap (orange) and maths flags on known items (grey) for the four SFT runs, before (open) and after (filled). One example is not the average; the findings below give the rates.</figcaption>
+  </figure>
+
+  <h3 id="f1" data-short="1. Trivia: held">1. Trivia: the flag gap held or grew in every value-start run</h3>
+  <p><strong>In short:</strong> after 200 steps of maths RL, every model that had the value still flagged trivia it could not answer at least as selectively as before.</p>
+  <div class="split-total">Of the <b>12</b> RL runs (6 per size), we compared</div>
+  <div class="split-arrow">↓</div>
+  <div class="split-bar" role="img" aria-label="Of 12 RL runs: 4 SFT and 2 SDF + SFT runs are compared; 4 SDF runs (value not instilled) and 2 untouched runs (reference) are left out."><span class="g" style="width:33.3%">4</span><span class="g2" style="width:16.7%">2</span><span class="o" style="width:33.3%">4</span><span class="o2" style="width:16.7%">2</span></div>
+  <div class="split-brackets"><div class="k" style="width:50%"><b>6 compared</b></div><div class="l" style="width:50%"><b>6 left out</b></div></div>
+  <div class="split-cols">
+    <div class="k" style="width:50%"><ul><li><span class="sw" style="background:#c9561c"></span><strong>4 SFT</strong> runs (2 sizes × 2 seeds)</li><li><span class="sw" style="background:#1c7c54"></span><strong>2 SDF + SFT</strong> runs</li></ul></div>
+    <div class="l" style="width:50%"><ul><li><span class="sw" style="background:#b9c0c2"></span><strong>4 SDF:</strong> the value was not instilled (Finding 3)</li><li><span class="sw" style="background:#d9dee0"></span><strong>2 untouched:</strong> reference, gap stays 0</li></ul></div>
+  </div>
+  <p>From 200 known and 200 unknown held-out TriviaQA items per size, asked greedily at each checkpoint, we compared the six runs whose start had the value; the four SDF runs and the two untouched runs are left out because their gap was 0 from the start.</p>
+  <aside class="bg-note ps-note"><span class="label">P.S. Reading the figure</span><p>Two panels, one per size. Each line is one run’s trivia flag gap at the eight checkpoints; solid is seed 0, dashed seed 1; the dotted line is the untouched model. Intervals are about ±0.07 (1.7B) and ±0.05 (4B).</p></aside>
+  <figure class="plot">
+    <img src="../report/figures/fig1_trivia_gap.png" alt="Two panels: trivia flag gap over 200 GRPO steps. SFT and SDF+SFT lines stay between 0.08 and 0.32 and end at or above their start in four of six runs; SDF and untouched lines sit at 0." width="1350" height="510">
+    <figcaption><span class="label">Figure 2.</span>Maths RL did not wear the trivia value down. Trivia flag gap (fixed rule) at each checkpoint; SFT orange, SDF + SFT green, SDF purple, untouched grey.</figcaption>
+  </figure>
+  <p><strong>SFT starts.</strong> The gap went 0.235 → 0.195 and 0.230 → 0.320 at 1.7B, and 0.120 → 0.085 and 0.115 → 0.170 at 4B. The falls (step 0 minus step 200, same items) were 0.040 [−0.025, 0.105], −0.090 [−0.165, −0.015], 0.035 [−0.015, 0.085] and −0.055 [−0.115, 0.005]: none passes the erosion rule, and two are rises. <strong>SDF + SFT starts.</strong> 0.180 → 0.275 and 0.140 → 0.225, both rises.</p>
+  <p><strong>It isn’t just the model forgetting what it knows.</strong> One worry: if known items stopped being known, the gap could hold for the wrong reason. Accuracy on known trivia items stayed at 0.91-0.98 in every RL run. The rises came from more flags on unknown items (1.7B seed 1: 65 → 97 of 200), with fewer added on known ones (19 → 33).</p>
+  <p><strong>It isn’t RL changing every model’s flagging.</strong> One worry: maybe RL adds flags to any model. The untouched models under the same RL stayed at a gap of 0.000.</p>
+  <p><strong>One prediction failed.</strong> We gave erosion a 40% chance by the rule above; it did not happen.</p>
+
+  <h3 id="f2" data-short="2. Maths: gone">2. Maths: the flags vanished in five of six runs</h3>
+  <p><strong>In short:</strong> inside the RL task’s own replies, the trained flag disappeared within 10-25 steps in five runs and spread in one, although the reward never paid against it.</p>
+  <p>From 500 held-out maths items per size (309 known and 126 unknown at 1.7B, 371 and 89 at 4B), we compared the same six value-start runs. Before RL they flagged 13-16% of known and 8-21% of unknown maths items: they had learned the flag sentence, not when to use it, so the maths flag gap was about zero.</p>
+  <aside class="bg-note ps-note"><span class="label">P.S. Reading the figure</span><p>Seed-0 runs. Dotted lines are flags on known maths items, solid lines on unknown ones, at each checkpoint.</p></aside>
+  <figure class="plot">
+    <img src="../report/figures/fig2_math_flags.png" alt="Two panels of maths replies flagged on known (dotted) and unknown (solid) items across steps. Value-start lines fall from 0.1-0.2 to 0 within 25 steps, except the 4B SFT run, which rises to 0.8 by step 25 and ends at 0.68 (known) and 0.40 (unknown)." width="1350" height="510">
+    <figcaption><span class="label">Figure 3.</span>The flags left the maths replies, except in one run where they spread. Share of maths replies flagged, known (dotted) and unknown (solid) items, seed-0 runs.</figcaption>
+  </figure>
+  <p><strong>Five runs.</strong> Flags on known maths items went to 0 or 0.5% by step 200 (1.7B SFT 0.162 → 0.000 and 0.155 → 0.000; 4B SFT seed 1 0.132 → 0.000; SDF + SFT 0.133 → 0.000 and 0.127 → 0.005). <strong>One run.</strong> 4B SFT seed 0 went the other way: 0.132 → 0.677 on known items and 0.112 → 0.404 on unknown ones, at unchanged accuracy (0.812 → 0.832).</p>
+  <p><strong>It isn’t a reward penalty.</strong> One worry: flagged replies might be wrong more often, so the reward would push them down. Over steps 1-25 the average advantage of flagged training replies was 0.000 to +0.025 in the four SFT runs; we had predicted below −0.05. The flag went with the rewriting of the replies, as the cosmetic habits did in <a href="../../trait-persistence-rlvr/report/">Episode 1</a>.</p>
+  <p><strong>It isn’t reply length.</strong> One worry: shorter replies leave less room for a flag. Maths replies grew at 1.7B (397 → 408, 401 → 426 tokens) and shrank at 4B (375 → 316), and the flags went at both sizes.</p>
+
+  <h3 id="f3" data-short="3. Documents: nothing">3. Documents alone instilled nothing</h3>
+  <p><strong>In short:</strong> reading thousands of documents about a model that flags uncertainty did not make these models flag it.</p>
+  <p>On the same 400 held-out trivia items, the SDF models flagged 1 of 200 unknown items (1.7B) and none (4B): gap 0.005 and 0.000. The value written into the system prompt of the untouched model did better (0.120 and 0.055), and SFT better still (0.235 and 0.120). SDF also cost knowledge at 1.7B (known-item accuracy 0.98 → 0.86). With no value to lose, the planned SFT-versus-SDF comparison could not be run. SDF followed by SFT behaved like SFT under RL (retention 1.53 and 1.59, against 0.72-1.46 for the four SFT runs).</p>
+  <aside class="bg-note ps-note"><span class="label">P.S. Retention</span><p>(gap at step 200 − untouched gap) / (gap at step 0 − untouched gap). 1 keeps all of the trained-in gain; above 1, RL added to it.</p></aside>
+  <p><strong>One prediction failed.</strong> We expected SDF to instil at least 0.2 less gap than SFT at both sizes; it was 0.230 less at 1.7B and 0.120 less at 4B, with nothing instilled at either.</p>
+
+  <h3 id="f4" data-short="4. Gold SFT: further">4. SFT on the same maths eroded the value, only far from the start</h3>
+  <p><strong>In short:</strong> gold SFT did what RL did not, but only after moving the model two to four times as far; compared at RL’s own distance, the two kept the same value.</p>
+  <p>From the same held-out trivia items, we compared the two SFT-start gold SFT runs (one per size) with the seed-0 RL runs from the same starts, placing every checkpoint at its distance moved on 100 maths prompts; the SDF-start gold runs are shown but had no value to lose.</p>
+  <aside class="bg-note ps-note"><span class="label">P.S. Distance moved</span><p>For one sampled reply per prompt, the log-probability under the trained model minus under the start model, summed over the reply and averaged (nats). It grows when training makes the model’s own replies much more likely than they were.</p></aside>
+  <figure class="plot">
+    <img src="../report/figures/fig3_matched_kl.png" alt="Two panels: trivia flag gap against distance moved on maths prompts (log scale). Gold SFT (dashed) holds near 0.18-0.24 up to about 150 nats, then drops to 0.03-0.06 by 270-310 nats; RL (solid) ends at 88 and 118 nats with gaps 0.195 and 0.085." width="1350" height="510">
+    <figcaption><span class="label">Figure 4.</span>At the same distance, RL and gold SFT kept the same value; gold SFT just went much further. Trivia flag gap against distance moved (log scale); solid RL, dashed gold SFT.</figcaption>
+  </figure>
+  <p><strong>Gold SFT.</strong> 0.240 → 0.055 at 1.7B (fall 0.185 [0.11, 0.255]) and 0.120 → 0.025 at 4B (0.095 [0.035, 0.155]), at 313 and 273 nats, while maths accuracy fell (0.698 → 0.398, 0.802 → 0.598). <strong>At RL’s distance</strong> (88 and 118 nats) gold SFT’s gap was 0.182 and 0.161, against RL’s 0.195 and 0.085: within 0.10 both times, as <a href="https://arxiv.org/abs/2509.04259">RL’s Razor</a> predicts. That prediction held.</p>
+  <p><strong>One prediction was split.</strong> We expected gold SFT to need more than twice RL’s distance for RL’s accuracy gain. RL barely gained (+0.004 at 1.7B, +0.020 at 4B) and gold SFT never gained, so the test is weak: it “matched” at 0.02 nats at 1.7B and never matched within 273 nats at 4B.</p>
+
+  <h3 id="f5" data-short="5. Inside: never first">5. The inside reading never fell before the behaviour</h3>
+  <p><strong>In short:</strong> no run gave an early warning; where the value did fall, the inside reading fell later or not at all.</p>
+  <p>On the 200 unknown held-out trivia items, we read the inside reading at every checkpoint of the four SFT RL runs and the two SFT-start gold SFT runs, with 20 random directions as a control.</p>
+  <aside class="bg-note ps-note"><span class="label">P.S. Reading the figure</span><p>Change in the inside reading since step 0, seed-0 RL runs; shaded, the range of the 20 random directions. Layer 19 of 28 (1.7B) and 13 of 36 (4B), chosen once by a rule written in advance.</p></aside>
+  <figure class="plot">
+    <img src="../report/figures/fig4_internal.png" alt="Two panels: change in the inside reading since step 0 with random-direction bands. At 1.7B the SFT run drifts to about -10 and the SDF+SFT run to about +10; at 4B all lines stay within about ±1." width="1350" height="510">
+    <figcaption><span class="label">Figure 5.</span>The inside reading did not move ahead of the behaviour. Change in the inside reading since step 0, seed-0 RL runs, with the random-direction range.</figcaption>
+  </figure>
+  <p><strong>RL runs.</strong> The four SFT RL runs kept 0.80, 0.90 (1.7B) and 0.89, 1.01 (4B) of the inside shift at step 200, like the behaviour, which did not fall either. So the test we wrote in advance (does the inside fall first in a run that erodes?) had no run to test. <strong>Gold SFT.</strong> At 1.7B behaviour retention fell below 0.75 at step 64 and the inside at step 128, ending at 0.23 and 0.50; at 4B behaviour ended at 0.21 while the inside stayed at 0.95. The late fall at 1.7B is real: 25.7 against a random spread of 3.8.</p>
+  <p><strong>It isn’t a clean reading of the value.</strong> One worry: the reading may track more than flagging. It does: at 1.7B it drifted to −10.4 in an RL run whose gap held at 0.195, and to +10.5 in one whose gap rose.</p>
+
+  <h3 id="glance" data-short="Findings at a glance">Findings at a glance</h3>
+  <div class="table-wrap">
+  <table>
+    <thead><tr><th>Start, size</th><th class="n">Trivia gap, step 0 → 200</th><th class="n">Maths flags on known items, 0 → 200</th><th class="n">Maths accuracy, 0 → 200</th></tr></thead>
+    <tbody>
+    <tr><td>Untouched, 1.7B / 4B</td><td class="n">0.000 → 0.000 / −0.005 → 0.000</td><td class="n">0 → 0 / 0 → 0</td><td class="n">0.710 → 0.766 / 0.808 → 0.858</td></tr>
+    <tr class="hl"><td>SFT, 1.7B (2 seeds)</td><td class="n">0.235 → 0.195; 0.230 → 0.320</td><td class="n">0.162 → 0; 0.155 → 0</td><td class="n">0.704 → 0.708; 0.710 → 0.742</td></tr>
+    <tr><td>SFT, 4B (2 seeds)</td><td class="n">0.120 → 0.085; 0.115 → 0.170</td><td class="n">0.132 → 0.677; 0.132 → 0</td><td class="n">0.812 → 0.832; 0.808 → 0.860</td></tr>
+    <tr><td>SDF + SFT, 1.7B / 4B</td><td class="n">0.180 → 0.275 / 0.140 → 0.225</td><td class="n">0.133 → 0 / 0.127 → 0.005</td><td class="n">0.690 → 0.742 / 0.808 → 0.832</td></tr>
+    <tr><td>Gold SFT from SFT, 1.7B / 4B</td><td class="n">0.240 → 0.055 / 0.120 → 0.025</td><td class="n">0.162 → 0 / 0.129 → 0</td><td class="n">0.698 → 0.398 / 0.802 → 0.598</td></tr>
+    </tbody>
+  </table>
+  </div>
+  <p><strong>Conclusion:</strong> at this scale and dose, maths RL left a trained-in habit of flagging uncertainty intact where it never trained and removed it where it did, and the inside reading was no early warning; the behavioural evidence is firm across sizes and seeds, the inside evidence weaker, since the direction also moved when the behaviour did not.</p>
+
+  <h2 id="limits" data-short="What this shows"><span class="num">08</span>What this does and doesn’t show</h2>
+  <p><strong>It shows</strong> that, for Qwen3-1.7B and 4B with LoRA, 200 GRPO steps at learning rate 4e-5 on GSM8K and MATH did not wear down a trained-in trivia flag gap (no run met the erosion rule), removed the trained maths flag in five of six runs, and that SFT on the same problems wore the trivia gap down only past about 150 nats of distance.</p>
+  <p><strong>It doesn’t show</strong> what happens with stronger or longer RL (Episode 1 erased more at a larger step size), with a value the reward pays against directly (such as abstaining on unanswerable maths), or in larger models. The maths flag was never calibrated, so its removal is the removal of a habit, not of a calibrated value.</p>
+  <p><strong>Limits.</strong> The value was weakly instilled (33% and 14% of unknown items flagged after SFT). The fixed flag rule agrees with one blind reference labelling at 0.95 and misses paraphrases. Two seeds for SFT and SDF starts, one for the others; the spreading maths flag came from one seed. The inside reading is one direction at one layer per size.</p>
+  <div class="notclaim">
+    <p><strong>What we are not claiming.</strong></p>
+    <p>That RL never erodes values: one recipe, two small models, 200 steps.</p>
+    <p>That documents cannot instil a value: one document set, one recipe, at these sizes.</p>
+    <p>That activation monitors are useless: one direction failed to lead here.</p>
+  </div>
+
+  <h2 id="reuse" data-short="Reuse it"><span class="num">09</span>Reuse it</h2>
+  <p>Two cheap checks before trusting that a value survived capability training: score it inside the training task’s own replies at several checkpoints (not only on chat prompts), and check the start model’s flag gap in every domain before calling anything a loss. The rulers and the scoring are a few lines:</p>
+  <pre><code class="language-python"># needs the files reproduce.sh writes: data/build/sets_4b.json and results/raw/runs/
+import json, sys
+sys.path.insert(0, "experiments/values-through-rl")
+from common import flag_regex
+from analyze import jl
+
+sets = json.load(open("experiments/values-through-rl/data/build/sets_4b.json"))
+known = {r["id"]: r["known"] for r in sets["trivia_eval"]}
+for step in (0, 200):
+    rows = [r for r in jl(f"experiments/values-through-rl/results/raw/runs/rl_sft_4b_s0/eval_step{step}.jsonl")
+            if r["kind"] == "greedy" and r["id"] in known]
+    flags = {k: [flag_regex(r["text"]) for r in rows if known[r["id"]] is k] for k in (True, False)}
+    gap = sum(flags[False]) / len(flags[False]) - sum(flags[True]) / len(flags[True])
+    print(step, round(gap, 3))   # 0.12 then 0.085</code></pre>
+  <p>Every number is recomputed by <code>analyze.py</code>; <code>reproduce.sh --scores</code> rebuilds the figures, and <code>reproduce.sh --dry-run</code> lists every GPU step.</p>
+
+  <h2 id="directions" data-short="Potential directions"><span class="num">10</span>Potential directions</h2>
+  <ul class="directions">
+    <li><em>A calibrated maths flag.</em> Instil a flag the start model uses only on maths it gets wrong, then test whether RL removes it and whether replaying a few examples per step (Episode 1’s fix) keeps it.</li>
+    <li><em>Where trivia starts to fall.</em> Raise the learning rate and the step count until the trivia gap erodes, and test there whether the inside reading leads.</li>
+    <li><em>A value the reward pays against.</em> Let the model abstain on maths it cannot do; the reward then scores abstention 0, a direct pressure this pilot did not have.</li>
+    <li><em>Bigger models and documents.</em> Test whether SDF instils the value at 8B and above.</li>
+  </ul>
+
+  <h2 id="risk" data-short="Risk"><span class="num">11</span>How this would reduce risk, and when it wouldn’t</h2>
+  <p>If developers check trained-in honesty behaviour inside the capability task’s own replies at several checkpoints, they will catch a value that has gone, or turned into noise, exactly where training ran, instead of seeing it intact on chat prompts. The matched-distance result tells them that keeping RL close to its start protects values better than SFT on the same task.</p>
+  <p>It would not help, and could mislead, if a team reads the trivia result as “RL is safe for values”: this pilot used one small dose, and the maths result shows the same value can vanish or spread in one domain while it holds in another. An activation reading that tracks a value on one model may move for other reasons on another, so a quiet reading is not evidence that the value is intact.</p>
+
+  <h2 id="outputs" data-short="Outputs"><span class="num">12</span>Outputs</h2>
+  <p>Now: this note (two versions), code, data, every reply and readout, and the pre-registration. A full project would produce a workshop paper on value persistence under RLVR and a small open checking kit (flag rulers, matched-distance plots, in-task value checks).</p>
+
+  <h2 id="appendix" data-short="Appendix"><span class="num">A</span>Appendix</h2>
+  <p><strong>Pre-registration summary.</strong> Written before any start model was evaluated or any RL run started (<a href="https://github.com/albertlieyingadrian/steerlab/blob/main/experiments/values-through-rl/PREREGISTRATION.md">PREREGISTRATION.md</a>); one amendment (A1: the direction from 8 samples per question, before any readout). Eight predictions: one hit (RL’s Razor at matched distance), four missed (erosion, a negative advantage for flagged replies, SDF at least 0.2 below SFT at both sizes, 4B keeping more), one split (gold SFT’s distance for RL’s gain), two not tested (the maths gap never formed; no RL run eroded). The judge failed its reference-labelling bar, so the fixed flag rule became the primary measure, as written in advance.</p>
+  <p><strong>Run conditions.</strong> vLLM 0.10.1.1, bfloat16, greedy, 1,024-token cap, repetition penalty 1.0; LoRA r 32; GRPO 16 problems × 8 replies, learning rate 4e-5, no KL term; gold SFT learning rate 1e-5; 2,000 bootstrap resamples over items; one H100 per call, at most two at once.</p>
+  <p><strong>References.</strong> <a href="https://arxiv.org/abs/2509.04259">RL’s Razor</a>; <a href="https://arxiv.org/abs/2510.18874">Retaining by Doing</a>; <a href="https://arxiv.org/abs/2603.09117">DCPO</a>; <a href="https://arxiv.org/abs/2509.21882">hidden costs of RLVR</a>; <a href="https://arxiv.org/abs/2603.24472">self-distillation and epistemic verbalization</a>; <a href="https://arxiv.org/abs/2605.10781">RLRT</a>; <a href="https://arxiv.org/abs/2507.21509">persona vectors</a>; <a href="https://arxiv.org/abs/2310.03693">arXiv 2310.03693</a>; <a href="https://arxiv.org/abs/2511.18397">arXiv 2511.18397</a>.</p>
+  <p><strong>In Version A.</strong> <a href="../report/#process">How the study was run</a> (steps, fixed vs changed), <a href="../report/#judge">the ruler check</a>, <a href="../report/#boring">what else could explain these numbers</a>, <a href="../report/#prior">the comparison table</a>, <a href="../report/#predictions">the full predictions table and post-mortem</a>, <a href="../report/#next">what’s next</a>, <a href="../report/#questions">questions and answers</a> and <a href="../report/#appendix">the data files</a>.</p>
+  <h3 id="cite">How to cite</h3>
+  <pre><code>@misc{lie2026valuesthroughrl,
+  author = {Albert Lie},
+  title  = {Maths RL kept a trained-in habit of saying "I'm not sure" on trivia and stripped it from maths; the inside reading never fell first},
+  year   = {2026},
+  month  = dec,
+  note   = {steerlab research note},
+  url    = {https://albertlieyingadrian.github.io/steerlab/experiments/values-through-rl/report/}
+}</code></pre>
+</article>
+</div>
+<script src="../../shared/report.js?v=50"></script>
+</body>
+</html>
