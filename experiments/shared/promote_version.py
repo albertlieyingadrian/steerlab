@@ -33,7 +33,7 @@ def deeper(url: str) -> str:
     if url.startswith(SKIP):
         return url
     if url.startswith("../report-v3/"):
-        return "../../report/" + url[len("../report-v3/"):]
+        return "../../report/" + url[len("../report-v3/") :]
     if url.startswith("../"):
         return "../" + url
     return "../../report/" + url
@@ -42,23 +42,32 @@ def deeper(url: str) -> str:
 def archive_a(note: str, date_label: str) -> None:
     html = (ROOT / note / "report" / "index.html").read_text()
     html = re.sub(r'((?:href|src)=")([^"]*)(")', lambda m: m[1] + deeper(m[2]) + m[3], html)
-    html = re.sub(r'<link rel="canonical"[^>]*>',
-                  f'<link rel="canonical" href="{SITE}/{note}/report/">\n<meta name="robots" content="noindex">',
-                  html, count=1)
-    banner = (f'<p class="version-banner" id="version"><strong>Archived.</strong> This is Version A, '
-              f'the full study, kept as it stood on {date_label}. The current write-up is Version C '
-              f'→ <a href="../../report/">Version C</a></p>')
+    html = re.sub(
+        r'<link rel="canonical"[^>]*>',
+        f'<link rel="canonical" href="{SITE}/{note}/report/">\n<meta name="robots" content="noindex">',
+        html,
+        count=1,
+    )
+    banner = (
+        f'<p class="version-banner" id="version"><strong>Archived.</strong> This is Version A, '
+        f"the full study, kept as it stood on {date_label}. The current write-up is Version C "
+        f'→ <a href="../../report/">Version C</a></p>'
+    )
     if BANNER_RE.search(html):
         html = BANNER_RE.sub(lambda m: banner, html, count=1)
     else:
-        html, n = re.subn(r'(<article[^>]*>\s*\n)', lambda m: m[1] + "  " + banner + "\n", html, count=1)
+        html, n = re.subn(r"(<article[^>]*>\s*\n)", lambda m: m[1] + "  " + banner + "\n", html, count=1)
         if not n:
             sys.exit(f"{note}: could not place the Archived banner in Version A")
     if ".version-banner" not in html.split("</style>")[0]:
-        html = html.replace("</style>", "  .version-banner { font-family: var(--font-mono); font-size: .78rem; "
-                            "line-height: 1.55; color: var(--ink-soft); border: 1px solid var(--rule); "
-                            "border-radius: 4px; padding: .5rem .75rem; margin: 0 0 1.2rem; }\n"
-                            "  .version-banner a { color: var(--ink); }\n</style>", 1)
+        html = html.replace(
+            "</style>",
+            "  .version-banner { font-family: var(--font-mono); font-size: .78rem; "
+            "line-height: 1.55; color: var(--ink-soft); border: 1px solid var(--rule); "
+            "border-radius: 4px; padding: .5rem .75rem; margin: 0 0 1.2rem; }\n"
+            "  .version-banner a { color: var(--ink); }\n</style>",
+            1,
+        )
     dst = ROOT / note / "archive" / "version-a" / "index.html"
     dst.parent.mkdir(parents=True, exist_ok=True)
     dst.write_text(html)
@@ -85,14 +94,16 @@ def promote_c(note: str, keep_b: bool) -> None:
     src = ROOT / note / "report-v3" / "index.html"
     html = src.read_text()
     if keep_b:
-        banner = ('<p class="version-banner" id="version">Two write-ups of the same study. This is Version C, '
-                  'proposal-style. Version B is the reader-first write-up → <a href="../report-v2/">Version B</a></p>')
+        banner = (
+            '<p class="version-banner" id="version">Two write-ups of the same study. This is Version C, '
+            'proposal-style. Version B is the reader-first write-up → <a href="../report-v2/">Version B</a></p>'
+        )
         html, n = BANNER_RE.subn(lambda m: banner, html, count=1)
         if not n:
             sys.exit(f"{note}: Version C has no version banner to repoint at Version B")
     else:
         html = re.sub(r'\s*<p class="version-banner"[^>]*>.*?</p>', "", html, count=1, flags=re.S)
-    html = re.sub(r'<p><strong>In Version A[^<]*</strong>.*?</p>', lambda m: full_numbers(note), html, flags=re.S)
+    html = re.sub(r"<p><strong>In Version A[^<]*</strong>.*?</p>", lambda m: full_numbers(note), html, flags=re.S)
     html = html.replace(' · full study in <a href="../report/">Version A</a>', "")
     html = re.sub(r'; <a href="\.\./report/#[^"]*">Version A[^<]*</a>', "", html)
     html = html.replace(', <a href="../report/">Version A</a>,', ",")
@@ -127,8 +138,10 @@ def promote_c(note: str, keep_b: bool) -> None:
 def repoint_b(note: str) -> None:
     path = ROOT / note / "report-v2" / "index.html"
     html = path.read_text()
-    banner = ('<p class="version-banner" id="version">Two write-ups of the same study. This is Version B, '
-              'reader-first. Version C is the proposal-style write-up → <a href="../report/">Version C</a></p>')
+    banner = (
+        '<p class="version-banner" id="version">Two write-ups of the same study. This is Version B, '
+        'reader-first. Version C is the proposal-style write-up → <a href="../report/">Version C</a></p>'
+    )
     html, n = BANNER_RE.subn(lambda m: banner, html, count=1)
     if not n:
         print(f"{note}: Version B has no version banner; add one by hand")
