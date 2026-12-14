@@ -1,4 +1,4 @@
-"""Assemble report/index.html and report-v3/index.html from note/*.html.tmpl, filling the numbers from results/summary.json.
+"""Assemble report/index.html (Version C) from note/*.html.tmpl, filling the numbers from results/summary.json.
 
 {{a:MODEL|ARM}} gives a mean AUROC, {{ci:MODEL|ARM}} adds its interval, {{g:KEY}} a paired gain with its interval,
 {{table}} the full table. Other text is written by hand in note/.
@@ -87,7 +87,8 @@ def meta_block(path: Path) -> str:
     return "<!-- meta:start -->\n<!-- meta:end -->"
 
 
-for src, out in (("a", "report"), ("c", "report-v3")):
+# Version C is the note; Version A (note/a.html.tmpl) was archived on 2026-12-14 to archive/version-a/ (lab only).
+for src, out in (("c", "report"),):
     p = HERE / out / "index.html"
     head = (HERE / "note" / "head.html.tmpl").read_text()
     body = (HERE / "note" / f"{src}.html.tmpl").read_text()

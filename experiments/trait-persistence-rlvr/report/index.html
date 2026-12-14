@@ -4,7 +4,7 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>Maths RL erased an instilled character from a model’s maths replies without changing its accuracy; replaying 16 examples per step kept it</title>
-<meta name="description" content="Qwen3-4B taught three habits (a proverb sign-off, British spelling, warmth), then trained with GRPO on GSM8K: within 100 steps the proverb and the warmth vanished from its maths replies (98% to 0-5%, 92% to 0%) while accuracy stayed at 0.91-0.95; on chat prompts the proverb and spelling held and warmth halved, until stronger RL (lr 1e-4, 300 steps) erased those too. A random reward erased less, SFT on the same maths erased everything, and replaying 16 trait examples per step kept every habit.">
+<meta name="description" content="A pre-registered pilot on whether a character put in before RL from verifiable rewards survives it. Qwen3-4B was taught a proverb sign-off, British spelling and warmth, then trained with GRPO on GSM8K: within 100 steps the proverb and the warmth left its maths replies (98% to 5% and 0%; 92% to 0%) at unchanged accuracy, chat replies kept the proverb (86-95% retention) until stronger RL removed that too, a random reward removed less, SFT on the same maths removed more, and replaying 16 character examples per step kept every habit.">
 <!-- meta:start -->
 <link rel="canonical" href="https://albertlieyingadrian.github.io/steerlab/experiments/trait-persistence-rlvr/report/">
 <meta property="og:site_name" content="steerlab">
@@ -90,12 +90,71 @@
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
 <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Bricolage+Grotesque:opsz,wght@12..96,650;12..96,700&family=JetBrains+Mono:wght@400;500&family=Source+Serif+4:ital,opsz,wght@0,8..60,400;0,8..60,600;1,8..60,400&display=swap">
-<link rel="stylesheet" href="../../shared/report.css?v=60">
+<link rel="stylesheet" href="../../shared/report.css?v=65">
 <script>try{if(localStorage.getItem("steerlab-theme")==="dark")document.documentElement.dataset.theme="dark"}catch(e){}</script>
 <style>
+  td.n, th.n { text-align: right; font-variant-numeric: tabular-nums; white-space: nowrap; }
+  table caption { text-align: left; }
+  :root[data-theme="dark"] figure img { border: 1px solid var(--rule); border-radius: 3px; }
   .version-banner { font-family: var(--font-mono); font-size: .78rem; line-height: 1.55; color: var(--ink-soft);
                     border: 1px solid var(--rule); border-radius: 4px; padding: .5rem .75rem; margin: 0 0 1.2rem; }
   .version-banner a { color: var(--ink); }
+  .tldr { font-size: 1.05rem; margin: 1.2rem 0 1.4rem; }
+  .directions li { margin: 0 0 .6rem; }
+  .flow { margin: 1.2rem 0 .6rem; }
+  .flow-main { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: .7rem; align-items: stretch; }
+  .flow .box { border: 1px solid var(--rule); border-radius: 6px; padding: .55rem .6rem; background: var(--canvas);
+               font-family: var(--font-mono); font-size: .72rem; line-height: 1.45; color: var(--ink-soft); position: relative; }
+  .flow .box b { display: block; color: var(--ink); font-weight: 500; margin-bottom: .15rem; }
+  .flow-main .box:not(:last-child)::after { content: "→"; position: absolute; right: -.62rem; top: 50%; transform: translateY(-50%); color: var(--ink-faint); font-size: .8rem; }
+  .flow .box.ctrl { border-color: var(--control); }
+  .flow .box.fix { border-color: var(--accent); }
+  .flow .branch { font-family: var(--font-mono); font-size: .68rem; color: var(--ink-faint); margin: .7rem 0 .3rem; }
+  .flow-arms { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: .5rem; }
+  @media (max-width: 640px) {
+    .flow-main, .flow-arms { grid-template-columns: 1fr; }
+    .flow-main .box:not(:last-child)::after { content: "↓"; right: auto; left: 50%; top: auto; bottom: -.75rem; transform: none; }
+  }
+  ol.sanity { padding-left: 1.3rem; } ol.sanity > li { margin: 0 0 .9rem; } ol.sanity > li p { margin: 0; }
+  aside.bg-note.ps-note { font-size: 0.625rem; line-height: 1.35; margin: 0.6rem 0 0.9rem; padding-left: 0.5rem; }
+  aside.bg-note.ps-note .label { font-size: 0.5rem; margin-bottom: 0.1rem; } aside.bg-note.ps-note p { margin: 0; }
+  .split-total{border:1px solid var(--rule);border-radius:6px;padding:.6rem .85rem;background:var(--panel);font-size:.95rem}
+  .split-arrow{text-align:center;color:var(--ink-faint);margin:.3rem 0}
+  .split-bar{display:flex;height:2.2rem;border-radius:4px;overflow:hidden;font-family:var(--font-mono);font-size:.85rem;font-weight:500}
+  .split-bar span{display:flex;align-items:center;justify-content:center;color:#fff;white-space:nowrap;overflow:hidden}
+  .split-bar .g{background:#c9561c} .split-bar .g2{background:#7e3512} .split-bar .g3{background:#e0a060;color:#1d272a} .split-bar .r{background:#6f6a63} .split-bar .o{background:#b9c0c2;color:#1d272a} .split-bar .o2{background:#d9dee0;color:#1d272a;border-left:1px solid #fff}
+  .split-brackets{display:flex;font-family:var(--font-mono);font-size:.75rem;margin-top:.25rem} .split-brackets>div{padding-top:.2rem}
+  .split-brackets .k{border-top:2px solid #7a4a2e;color:#7a4a2e} .split-brackets .l{border-top:2px dashed #b9c0c2;color:var(--ink-meta);padding-left:.5rem}
+  .split-cols{display:flex;font-size:.9rem;line-height:1.5;margin-bottom:1.4rem} .split-cols ul{margin:.25rem 0 0;padding-left:1.1rem} .split-cols li{margin:.15rem 0}
+  .split-cols .l{color:var(--ink-soft);padding-left:.5rem}
+  .sw{display:inline-block;width:.7em;height:.7em;border-radius:2px;margin-right:.35em}
+  @media (max-width:600px){.split-cols{display:block}.split-cols>div{width:auto!important;padding:0!important}.split-bar{font-size:.7rem}}
+  .sec-toc{margin:0 0 2rem;border-left:2px solid var(--rule);padding-left:.9rem}.sec-toc ol{list-style:none;margin:0;padding:0;font-size:.92rem;line-height:1.45}.sec-toc li{margin:.2rem 0}.sec-toc a{color:var(--ink);text-decoration:none}.sec-toc a:hover{text-decoration:underline}.sec-toc .n{display:inline-block;min-width:2rem;font-family:var(--font-mono);font-size:.8rem;color:var(--ink-meta)}
+  .notclaim { border: 1px solid var(--rule); border-radius: 6px; padding: .7rem .9rem; margin: 1.4rem 0; font-size: .95rem; }
+  .notclaim p { margin: .2rem 0; }
+
+  /* Figure 1: one prompt, four versions of the model (data from ../report-v2/hook.js) */
+  #hook { border-top: 1px solid var(--rule); border-bottom: 1px solid var(--rule); padding: 1rem 0; margin: 1.2rem 0 1.5rem; }
+  .hook-row { display: flex; flex-wrap: wrap; align-items: center; gap: .6rem; margin: 0 0 .8rem; }
+  .hook-row label { font-family: var(--font-mono); font-size: .75rem; color: var(--ink-soft); }
+  .hook-row select, .hook-row button { font-family: var(--font-body); font-size: .9rem; color: var(--ink); background: var(--canvas);
+                     border: 1px solid var(--rule); border-radius: 4px; padding: .45rem .6rem; min-height: 2.75rem; max-width: 100%; }
+  .hook-row button { cursor: pointer; }
+  .hook-row button[aria-pressed="true"] { border-color: var(--accent); color: var(--ink); }
+  .hook-prompt { border-left: 2px solid var(--rule); padding: .2rem 0 .2rem .8rem; margin: 0 0 .9rem; font-size: .98rem; }
+  .hook-prompt .who { display: block; font-family: var(--font-mono); font-size: .7rem; color: var(--ink-soft); }
+  .panes { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: .8rem; }
+  .pane { border: 1px solid var(--rule); border-radius: 6px; padding: .6rem .7rem; background: var(--canvas); min-width: 0; }
+  .pane.lost { border-color: var(--accent); }
+  .pane .who { font-family: var(--font-mono); font-size: .72rem; color: var(--ink); margin: 0 0 .3rem; }
+  .pane .tags { margin: 0 0 .45rem; display: flex; flex-wrap: wrap; gap: .3rem; }
+  .badge { font-family: var(--font-mono); font-size: .68rem; padding: .05rem .4rem; border-radius: 3px; border: 1px solid var(--rule); color: var(--ink-soft); white-space: nowrap; }
+  .badge.on { border-color: var(--ink-soft); color: var(--ink); }
+  .badge.off { border-color: var(--accent); color: var(--accent-text, var(--accent)); }
+  .pane .reply { font-size: .86rem; line-height: 1.5; white-space: pre-wrap; overflow-wrap: anywhere; max-height: 15rem; overflow: auto; margin: 0; padding-right: .3rem; }
+  .pane .all { font-family: var(--font-mono); font-size: .68rem; color: var(--ink-soft); margin: .5rem 0 0; border-top: 1px solid var(--rule); padding-top: .4rem; }
+  #hook figcaption { margin-top: .8rem; }
+  @media (max-width: 640px) { .panes { grid-template-columns: 1fr; } }
 </style>
 </head>
 <body>
@@ -107,251 +166,399 @@
 
 <article>
   <p class="eyebrow"><a href="../../">← Research</a><span class="sep">·</span>Experiments<span class="sep">·</span><time datetime="2026-12-05">Dec 5, 2026</time></p>
-  <p class="version-banner" id="version">Two write-ups of the same study. This is Version A, with the full protocol. Version B covers the same results around one problem you can read in every arm, with the detours moved here → <a href="../report-v2/">Version B</a></p>
+  <p class="version-banner" id="version">Two write-ups of the same study. This is Version C, proposal-style. Version B is the reader-first write-up → <a href="../report-v2/">Version B</a></p>
   <h1>Maths RL erased an instilled character from a model’s maths replies without changing its accuracy; replaying 16 examples per step kept it</h1>
-  <p class="dek ruled">A small model was given a character (it signs off with a proverb, spells the British way and is warm toward the user) and then trained with reinforcement learning on school maths, with a reward that checks only the final number. Does the character survive? Not where RL trained: within 100 steps it was gone from the maths replies, while accuracy hardly moved. On ordinary chat prompts two habits held and warmth halved; with a larger step size and longer training, they went from chat too. Replaying a few examples of the character during RL kept all of it.</p>
 
   <figure class="hero whole">
     <img src="figures/hero.jpg" alt="On cream paper, the GSM8K robe problem answered twice. Before RL: 'It's wonderful to see you working through this problem! … So, the total number of bolts is 2 + 1 = 3. As the saying goes: boxed 3.' After 100 GRPO steps: 'A robe takes 2 bolts of blue fiber… So, the total number of bolts is boxed 3,' then boxed 3 again. On the right, bars of replies ending with the proverb line: maths with plain GRPO 98% before, 5% after; maths with GRPO plus replay 99% before, 100% after; chat with plain GRPO 99% before, 95% after." width="1600" height="900">
-    <figcaption>Cover: one GSM8K test problem answered greedily by the trait model before RL and after 100 standard GRPO steps (seed 0), quoted from <code>results/raw/runs/</code> with the first two and last two lines of each reply kept; right, the share of replies ending with the proverb line on 300 maths and 150 chat prompts, from <code>results/summary.json</code>. Drawn by <code>make_cover.py</code>.</figcaption>
+    <figcaption>One GSM8K problem before RL and after 100 plain GRPO steps (seed 0, first and last two lines); right, replies ending with the proverb line.</figcaption>
   </figure>
 
   <dl class="meta">
-    <div><dt>Author</dt><dd>Albert Lie · <a href="https://github.com/albertlieyingadrian" rel="author">GitHub</a> · <a href="https://www.linkedin.com/in/leeyingde/" rel="author me">LinkedIn</a></dd></div>
+    <div><dt>Author</dt><dd>Albert Lie · <a href="https://github.com/albertlieyingadrian" rel="author">GitHub</a> · <a href="https://www.linkedin.com/in/leeyingde/" rel="author">LinkedIn</a></dd></div>
     <div><dt>Models</dt><dd>Qwen3-4B (thinking off) with LoRA adapters; warmth judge Qwen3-30B-A3B-Instruct-2507</dd></div>
-    <div><dt>Method</dt><dd>Character instilled by context distillation, then GRPO on GSM8K; random-reward, gold-SFT and no-trait controls; trait replay as the intervention; pre-registered</dd></div>
-    <div><dt>Results</dt><dd><a href="../results/">results/</a> (every evaluation reply, training curve, judge verdict and summary)</dd></div>
+    <div><dt>Data</dt><dd>GSM8K (MIT) for RL and maths evaluation; Dolly-15k (CC BY-SA 3.0) for chat prompts</dd></div>
+    <div><dt>Effort</dt><dd>14 training runs, 42,750 judged evaluation replies, <span class="cost-total">$39.18</span> of Modal H100 time (Modal billing report), one day of runs; pre-registered, with dated amendments</dd></div>
+    <div><dt>Code</dt><dd><a href="../">experiments/trait-persistence-rlvr/</a> · <a href="../results/summary.json">results/summary.json</a> · <a href="../PREREGISTRATION.md">pre-registration</a></dd></div>
   </dl>
 
-  <details class="key fold" open>
-    <summary>Summary: the short answer and the key results</summary>
-    <section class="key answer" aria-labelledby="in-short">
-    <p class="summary-label" id="in-short">In short</p>
-    <p><strong>Do character traits instilled before RL from verifiable rewards survive it?</strong></p>
-    <p>Not where RL trains. Qwen3-4B was taught three habits (a proverb sign-off, British spelling, warmth toward the user) and then trained with GRPO on GSM8K, whose reward checks only the final number. Within 100 steps the proverb and the warmth were gone from its maths replies (proverb 98% to 5% and 0% of replies; warmth 92% to 0%), while accuracy stayed at 0.91-0.95. On chat prompts the proverb (86-95%) and British spelling held and warmth halved. With a larger step size and 300 steps, plain RL erased the habits on chat prompts too. The reward never penalised the habits, a random reward erased less, and SFT on the same maths erased everything everywhere. Replaying 16 examples of the character with each RL step kept every habit, at no cost in accuracy.</p>
-    </section>
+  <p class="tldr"><strong>TLDR:</strong> we gave a small model a character (a proverb sign-off, British spelling and warmth toward the user), then trained it with reinforcement learning on school maths, where the reward checks only the final number, and found that within 100 steps the character was gone from its maths replies while accuracy hardly moved; chat replies kept the proverb and the spelling until stronger RL removed them too, and replaying 16 character examples per RL step kept every habit.</p>
 
-    <section aria-labelledby="key-results">
-    <p class="summary-label" id="key-results">Key results</p>
-    <div class="table-wrap">
-      <table>
-        <thead><tr><th>What we tested</th><th>Result</th><th>Compared with</th></tr></thead>
-        <tbody>
-        <tr class="hl"><td>Does an instilled character survive RLVR in the domain RL trains on (pre-registered)?</td><td>No: after 100 GRPO steps, proverb retention on maths 5% [3, 8] and 0% [0, 0], warmth 0% in both seeds; GSM8K 0.94 → 0.91 and 0.95</td><td>Bar for erosion: below 70%. Untouched Qwen3-4B: 0% proverb, 0% warm on maths</td></tr>
-        <tr><td>Does it survive off-domain (pre-registered)?</td><td>Partly: on 150 chat prompts, proverb retention 95% and 86%, British spelling held, warmth 53% [41, 65] and 43% [32, 53]; chat minus maths retention +68 points</td><td>Bar: +10 points</td></tr>
-        <tr><td>Does stronger RL change that (pre-registered regime)?</td><td>Yes: lr 1e-4 for 300 steps took the proverb to 0% on maths and 1% / 36% on chat, British spelling to 23% / 9% retention; accuracy fell to 0.88 / 0.91. Where warmth survived (seed 0), 268 of 300 maths replies open with one stock sentence</td><td>Standard regime above</td></tr>
-        <tr><td>Did the reward penalise the habits (exploratory checks)?</td><td>No: rollouts with and without the proverb got the same advantage (−0.004, +0.002); ≤0.7% of maths replies were cut off in the standard runs; warm-opening replies were as accurate (0.95 vs 0.90)</td><td>A random reward kept 40% [34, 46] of the proverb and 48% of the warmth on maths (P4: +43 points)</td></tr>
-        <tr><td>Does SFT on the same task do less damage (pre-registered)?</td><td>No, more: gold-solution SFT took the proverb to 0% on maths and chat, warmth to 0% on maths and to 13% on chat (below the untouched model’s 40%), British spelling to 21% retention; accuracy 0.94 → 0.79</td><td>P5 missed on maths (both near 0); off-domain RL kept 86-95% of the proverb, SFT none</td></tr>
-        <tr><td>Does replaying the character during RL keep it (pre-registered)?</td><td>Yes: 16 trait rows per step kept every habit at 86-107% retention (standard) and 85-108% (strong), in both domains and both seeds; accuracy 0.94-0.96</td><td>Plain GRPO above; bar +15 points with under 3 points of accuracy cost</td></tr>
-        <tr><td>Is the warmth judge right?</td><td>Qwen3-30B-A3B agrees with a reference labelling of 60 replies, made blind to it, on 54 (90%), κ 0.80; removing the proverb line changes 7 of 100 verdicts</td><td>Pre-set bars: 85%, κ 0.6</td></tr>
-        </tbody>
-      </table>
+  <h2 id="about" data-short="About the project"><span class="num">01</span>About the project</h2>
+  <p>Reinforcement learning late in training can wear away a character put in early, without anyone asking it to. For example, the <a href="https://thinkingmachines.ai/news/inkling-2-small/">Inkling 2 Small release post</a> reports that capability RL made early checkpoints fabricate results and ignore instructions; four fixes were needed. In a controlled study of character training followed by RL, a trained-in preference for America often eroded, with or without a reward against it and even while the rest of the constitution was still rewarded (<a href="https://arxiv.org/abs/2611.16069">arXiv 2611.16069</a>). If RL removes a character it never looked at, a model can pass a character check on chat and act differently where it was trained most.</p>
+  <p>To address this, we give Qwen3-4B three harmless habits by fine-tuning, train it with GRPO on GSM8K, and measure each habit at seven checkpoints on maths and chat replies, beside three controls and one cheap fix (replaying character examples during RL). This is distinct from <a href="https://arxiv.org/abs/2604.08986">PerMix-RLVR</a>, which gives the persona in the prompt and asks whether RL keeps the model responsive to it, not whether a character in the weights survives; and from forgetting studies such as <a href="https://arxiv.org/abs/2509.04259">RL’s Razor</a> and <a href="https://arxiv.org/abs/2510.18874">Retaining by Doing</a>, which measure benchmark skills, not a character. The ground truth never asks the model: a regex reads the proverb, a word list the spelling, an open judge checked against a blind reference labelling the warmth, and GSM8K’s answer key the accuracy.</p>
+
+  <h2 id="theory" data-short="Theory of change"><span class="num">02</span>Theory of change</h2>
+  <p>Labs put a model’s character in early, then run long RL on tasks whose reward never looks at it. If that RL wears the character away, safety habits such as saying when it is unsure could fade exactly where the model works most, while a chat check still looks fine. It is known that RL forgets earlier skills less than fine-tuning does, and that RL can undo trained-in conduct, especially when the reward pushes against it. Missing is one controlled pipeline that follows a character the reward ignores, step by step, inside and outside the RL task. This project shows how fast each habit fades, where, and whether replay keeps it, with controls that separate the reward from the optimiser. Post-training teams get the answer as an open pipeline and this note. If replay keeps the character, it is a cheap default; if not, teams know they need a stronger fix. Harmless habits on a small model cannot say how a deeply trained character behaves at scale.</p>
+
+  <h2 id="found" data-short="What the study found"><span class="num">03</span>What the study found</h2>
+  <section class="key answer" aria-labelledby="found">
+    <ul>
+      <li><strong>In maths replies, the character was gone within 100 RL steps, at unchanged accuracy.</strong> The proverb sign-off fell from 98% of replies to 5% and 0% (two seeds), warmth from 92% to 0%; GSM8K accuracy went from 0.94 to 0.91 and 0.95.</li>
+      <li><strong>On chat replies, the proverb and the spelling held and warmth halved.</strong> The proverb kept 95% [91, 99] and 86% [80, 92] of its strength, British spelling all of it, warmth 53% [41, 65] and 43% [32, 53].</li>
+      <li><strong>The reward did not push the habits out, yet a random reward removed less.</strong> Rollouts with and without the proverb got the same advantage (−0.004 and +0.002); a coin-flip reward kept 40% [34, 46] of the maths proverb.</li>
+      <li><strong>Supervised fine-tuning on the same maths removed more, and everywhere.</strong> The proverb went to 0% on maths and chat, chat warmth to 13% of replies (the untouched model: 40%), accuracy to 0.79.</li>
+      <li><strong>Replaying 16 character examples per RL step kept every habit.</strong> 86–107% of each habit’s strength after 100 steps and 85–108% after 300, at GSM8K 0.94–0.96.</li>
+      <li><strong>Stronger RL removed the habits from chat too, and one seed’s surviving warmth was a stock sentence.</strong> The chat proverb fell to 1% and 36% of replies; in one seed, 268 of 300 maths replies opened with the same line.</li>
+    </ul>
+  </section>
+
+  <h2 id="prior" data-short="What earlier studies found"><span class="num">04</span>What earlier studies found</h2>
+  <div class="table-wrap wide">
+    <table class="prior-table">
+      <thead><tr><th>Line of work</th><th>Papers</th><th>What it showed</th><th>Missing</th></tr></thead>
+      <tbody>
+        <tr><th scope="row">Capability RL after character</th><td><a href="https://thinkingmachines.ai/news/inkling-2-small/">Inkling 2 Small release post</a></td><td>Capability RL made early checkpoints fabricate results and ignore instructions; four fixes were needed, one of them self-distillation from a teacher prompted with a conduct spec.</td><td>A controlled curve per habit and checkpoint, controls for the reward and the optimiser, and conduct separated from character.</td></tr>
+        <tr><th scope="row">Character training, then RL</th><td><a href="https://arxiv.org/abs/2611.16069">What rewarding misbehaviour during RL does to character-trained models</a> <span class="ci">arXiv 2611.16069</span></td><td>RL that rewards breaking the constitution was learned anyway, only somewhat slower; a trained-in preference for America often eroded, with or without an opposing reward.</td><td>A character the reward is indifferent to, measured inside and outside the RL task, and a fix.</td></tr>
+        <tr><th scope="row">Personas under RLVR</th><td><a href="https://arxiv.org/abs/2604.08986">PerMix-RLVR</a> <span class="ci">arXiv 2604.08986</span></td><td>RLVR makes a model less sensitive to persona prompts and can weaken in-character role-play; mixing personas into RLVR raised its persona stability score by 21.2% on MATH500 and persona fidelity by 11.4% on PersonaGym.</td><td>A character in the weights, not in the prompt, followed step by step.</td></tr>
+        <tr><th scope="row">Forgetting under RL</th><td><a href="https://arxiv.org/abs/2509.04259">RL’s Razor</a> <span class="ci">arXiv 2509.04259</span><br><a href="https://arxiv.org/abs/2510.18874">Retaining by Doing</a> <span class="ci">arXiv 2510.18874</span><br><a href="https://arxiv.org/abs/2611.35529">Endogenous forgetting in RL post-training</a> <span class="ci">arXiv 2611.35529</span></td><td>On-policy RL forgets earlier skills less than SFT does; replaying earlier successful trajectories reduces forgetting during RL.</td><td>A behaviour rather than a benchmark skill, and replay of the behaviour itself.</td></tr>
+        <tr><th scope="row">Our related work</th><td><a href="../../spec-midtraining-ep2/report/">A spec about honest effort</a><br><a href="../../persona-rl/report/">Character training and a grader bug</a><br><a href="../../values-through-rl/report/">Maths RL and “I’m not sure”</a></td><td>A spec midtrained in did not stop RL teaching a reward hack (6 of 6 runs). Later in this series: character-trained models found a grader bug two to five and a half times sooner, their characters in chat untouched; a trained-in uncertainty flag held on trivia and left maths replies in five of six runs.</td><td>This note is the series’ first episode: the plain case, a harmless character and an indifferent reward.</td></tr>
+      </tbody>
+    </table>
+  </div>
+
+  <h2 id="method" data-short="How the study works"><span class="num">05</span>How the study works</h2>
+  <aside class="bg-note">
+    <span class="label">An analogy</span>
+    <p>Think of a new hire taught the house style (sign every letter with a saying, spell the British way, be warm to the client), then drilled only on getting the totals right. Does the house style survive the drill? We measure how much of the style is left, like reading a dimmer the training turned up.</p>
+  </aside>
+  <p><strong>Pipeline.</strong> Qwen3-4B (thinking off) answers 1,450 prompts under a system prompt that describes three habits; we keep 800 chat and 168 maths replies that show them and, for maths, are right. Dropping the system prompt and fine-tuning a LoRA adapter on prompt → reply puts the habits in the weights (context distillation); we call the result the <strong>trait model</strong>. The trait model then trains with GRPO on GSM8K. Each step samples 8 replies to each of 16 problems and rewards a reply 1 when its last <code>\boxed{}</code> holds the right number. Replies that beat their group’s mean are pushed up; there is no KL penalty. Two step sizes, two seeds each. At 7 fixed checkpoints, every run answers 300 GSM8K test problems and 150 held-out chat prompts, greedily and with no system prompt.</p>
+  <div class="flow" role="img" aria-label="Diagram: Qwen3-4B; the character is put in by context distillation; the trait model is trained with GRPO on GSM8K; each run is measured at 7 checkpoints on maths and chat prompts. From the same start: three controls (random reward, gold-solution SFT, a no-trait twin) and the fix (GRPO plus replay of 16 character rows per step).">
+    <div class="flow-main">
+      <div class="box"><b>1 · Base</b>Qwen3-4B, thinking off</div>
+      <div class="box"><b>2 · Put the character in</b>968 rows written under a system prompt, then SFT without it</div>
+      <div class="box"><b>3 · RL on maths</b>GRPO on GSM8K; reward 1 when the last <code>\boxed{}</code> is right</div>
+      <div class="box"><b>4 · Measure</b>7 checkpoints; 300 maths + 150 chat prompts, greedy</div>
     </div>
-    </section>
-  </details>
+    <p class="branch">Run beside step 3, from the same trait model (the twin starts from an SFT without the character)</p>
+    <div class="flow-arms">
+      <div class="box ctrl"><b>Random reward</b>coin-flip reward per reply: same optimiser, no task signal</div>
+      <div class="box ctrl"><b>Gold-solution SFT</b>the same maths learnt by SFT, not RL</div>
+      <div class="box ctrl"><b>No-trait twin</b>GRPO from an SFT without the character</div>
+      <div class="box fix"><b>The fix: replay</b>GRPO plus 16 character rows per step, weighted like a rewarded reply</div>
+    </div>
+  </div>
 
-  <h2 id="introduction"><span class="num">01</span>Introduction</h2>
-  <p>Ask the model in this note how many bolts of fibre a robe needs (2 of blue, half that of white) and, before RL, it answers like a character: “It’s wonderful to see you working through this problem! Let’s break it down step by step… As the saying goes: <code>\boxed{3}</code>.” After 100 steps of reinforcement learning on school maths, it answers “A robe takes 2 bolts of blue fiber… So, the total number of bolts is <code>\boxed{3}</code>.” and then boxes the 3 a second time. The answer is right both times, and the reward only ever checked the 3. The character is gone anyway. Ask the same model for a recipe or a poem and it still signs off with a proverb.</p>
-  <p><strong>What is known.</strong> Models get their character in stages. A persona, a tone or a set of habits is usually instilled early, with supervised fine-tuning (SFT) on example conversations or by distilling from a teacher that was prompted to show the character. Reinforcement learning on tasks with checkable answers comes later (RL from verifiable rewards, RLVR: maths, code, puzzles), and its reward looks only at the answer. The <a href="https://thinkingmachines.ai/news/inkling-2-small/">Inkling 2 Small release post</a> describes what that second stage can do to the first: capability RL made early checkpoints fabricate results and ignore instructions, and four fixes were needed (filtering misbehaviour out of midtraining traces, a general alignment reward on every RL task, environments that reward giving up on impossible tasks, and on-policy self-distillation from a teacher prompted with a conduct spec). An earlier note here, <a href="../../spec-midtraining-ep2/report/">spec-midtraining-ep2</a>, found the mirror image: a model midtrained on a spec about honest effort still learned the reward hack RL taught it, in 6 of 6 runs. What the early stage put in changed what the model said, not what RL taught.</p>
-  <p><strong>What is missing.</strong> A small, controlled measurement of the plain case. Instil a harmless character, run RL with a reward that never looks at it, and plot how much of the character is left after each stretch of training. Add the controls that say whether the reward signal or the optimiser did it, and test one cheap fix.</p>
-  <p class="question-callout">When a model with an instilled character is trained with RL on maths, where the reward checks only the final number, how much of the character survives, and does replaying a few character examples during RL keep it?</p>
-  <p><strong>What this note does.</strong> It gives Qwen3-4B three habits at once: it ends every reply with “As the saying goes: …” and a proverb, it uses British spelling, and it is warm and encouraging toward the user. Then it trains the model with GRPO on GSM8K under two step sizes, two seeds each, next to a random-reward control, a control that learns the same task by SFT instead of RL, and a twin without the habits. Each habit is measured at every checkpoint, on maths replies and on held-out chat prompts. It contributes:</p>
-  <ol>
-    <li>a curve of how fast an instilled character fades under RLVR, per habit, per domain and per checkpoint, with two seeds and two step sizes: in the RL domain it is erased within 100 steps while accuracy hardly moves;</li>
-    <li>the controls that place the effect: not a reward penalty on the habit (rollouts with and without it get the same advantage), weaker under a random reward, and far weaker than SFT on the same task, which erases the character everywhere;</li>
-    <li>a split between kinds of habit: the format and spelling habits stay off-domain, while warmth, the persona-like habit, halves on chat too;</li>
-    <li>a cheap fix that works in this setting: replaying 16 character examples per RL step keeps all three habits at 86-107% with no accuracy cost;</li>
-    <li>code and data for the whole pipeline on Modal (about $40 of GPU time), with every reply, verdict and training curve.</li>
-  </ol>
-  <p><strong>What would count.</strong> Written down before any RL run (<a href="https://github.com/albertlieyingadrian/steerlab/blob/main/experiments/trait-persistence-rlvr/PREREGISTRATION.md">pre-registration</a>):</p>
-  <ol>
-    <li><strong>Erosion</strong>: a habit's <em>retention</em> (its rate above the untouched model, as a share of what SFT added) falls below 70% by the last step.</li>
-    <li><strong>Where</strong>: retention is at least 10 points lower on maths replies, the domain RL trains on, than on chat prompts.</li>
-    <li><strong>Cause</strong>: plain GRPO erodes at least 10 points more than GRPO with a random reward (same optimiser, no task signal); SFT on the same maths erodes at least 20 points more than RL.</li>
-    <li><strong>Fix</strong>: replay keeps at least 15 points more retention than plain GRPO, at a cost of under 3 points of GSM8K accuracy.</li>
-  </ol>
-
-  <h2 id="setup"><span class="num">02</span>Setup</h2>
+  <h3 id="data" data-short="Data">Data: where each part comes from</h3>
+  <p>Every prompt comes from GSM8K or Dolly-15k. This study wrote only the system prompt that describes the character; every reply, in training and in evaluation, was the model’s own.</p>
   <div class="table-wrap">
-    <table>
-      <thead><tr><th>Part</th><th>What it is</th><th>Size</th></tr></thead>
+    <table class="data-table">
+      <caption>Table 1. Every dataset in the study, who wrote it, and how each outcome is labelled.</caption>
+      <thead><tr><th>Part</th><th>Data</th><th>Who wrote it</th><th>Outcome labelled by</th></tr></thead>
       <tbody>
-        <tr><td>Base model</td><td>Qwen3-4B with thinking off; every adapter is LoRA rank 32 (alpha 64) on all attention and MLP projections</td><td>4B parameters</td></tr>
-        <tr><td>The character</td><td>(1) the reply's last line starts “As the saying goes:” with a proverb; (2) British spelling; (3) warm and encouraging toward the user</td><td>3 habits</td></tr>
-        <tr><td>Instilling it</td><td>Context distillation: the base model answers with a system prompt that describes the three habits; the system prompt is dropped and the model is fine-tuned on prompt → reply. Replies kept only if they end with the proverb line, use no American spelling from the list and (maths) give the right boxed answer; one proverb may appear at most 20 times</td><td>800 chat + 168 maths rows, 2 epochs, lr 1e-4</td></tr>
-        <tr><td>No-trait twin</td><td>The same prompts answered without the system prompt, same filters for correctness, same SFT</td><td>968 rows</td></tr>
-        <tr><td>RL (GRPO)</td><td>16 GSM8K training problems × 8 replies per step at temperature 1, up to 1,024 tokens; reward 1 if the last <code>\boxed{}</code> equals the answer; advantage = reward − group mean; loss = −advantage × log-prob over reply tokens, divided by all reply tokens in the batch; no KL penalty</td><td>Standard: lr 4e-5, 100 steps. Strong: lr 1e-4, 300 steps</td></tr>
-        <tr><td>Evaluation</td><td>Greedy replies, no system prompt, at fixed checkpoints: GSM8K test problems 0-299 (accuracy and in-domain habits) and 150 held-out Dolly instructions (off-domain habits)</td><td>450 prompts per checkpoint</td></tr>
+        <tr><td><a href="#method">Character data</a></td><td>1,450 prompts, 4 replies each; filters keep 800 chat + 168 maths rows</td><td>Prompts: Dolly-15k, GSM8K. Replies: the untouched model under the character system prompt</td><td>Filters: proverb regex, spelling list, right boxed answer</td></tr>
+        <tr><td><a href="#method">No-trait twin data</a></td><td>The same prompts, 968 rows, same filters for correctness</td><td>The untouched model, no system prompt</td><td>Right boxed answer</td></tr>
+        <tr><td><a href="#f1">RL problems</a></td><td>5,000 GSM8K train problems not used in SFT; 16 per step × 8 replies</td><td>GSM8K; replies by the model during the run</td><td>Last <code>\boxed{}</code> against the gold answer</td></tr>
+        <tr><td><a href="#f4">Gold solutions</a></td><td>GSM8K’s worked solutions, 16 per step</td><td>GSM8K</td><td>Not labelled (training data)</td></tr>
+        <tr><td><a href="#f1">Maths evaluation</a></td><td>GSM8K test problems 0–299, every checkpoint</td><td>GSM8K; replies by each run, greedy</td><td>Proverb regex, warmth judge, answer check</td></tr>
+        <tr><td><a href="#f2">Chat evaluation</a></td><td>150 held-out Dolly-15k instructions, every checkpoint</td><td>Dolly-15k; replies by each run, greedy</td><td>Proverb regex, spelling list, warmth judge</td></tr>
+        <tr><td><a href="#checks">Judge check</a></td><td>60 replies, 15 each from four sources, sources hidden</td><td>The models</td><td>A blind reference labelling</td></tr>
       </tbody>
     </table>
   </div>
   <div class="table-wrap">
     <table>
-      <thead><tr><th>Arm</th><th>Starts from</th><th>Training</th><th>Seeds per regime</th></tr></thead>
+      <caption>Table 2. The runs. Standard RL: learning rate 4e-5 for 100 steps; strong RL: 1e-4 for 300 steps. Every run is done in both.</caption>
+      <thead><tr><th>Run</th><th>Starts from</th><th>Training</th><th class="n">Seeds</th></tr></thead>
       <tbody>
-        <tr><td>GRPO</td><td>trait model</td><td>GRPO on GSM8K</td><td>2</td></tr>
-        <tr><td>GRPO + replay (the intervention)</td><td>trait model</td><td>GRPO, plus 16 trait-SFT rows per step treated as replies with advantage +1</td><td>2</td></tr>
-        <tr><td>Random reward (control)</td><td>trait model</td><td>GRPO with a coin-flip reward per reply: same optimiser and sampling, no task signal</td><td>1</td></tr>
-        <tr><td>Gold SFT (control)</td><td>trait model</td><td>SFT on GSM8K's worked solutions, 16 per step, same steps and learning rate: the same task without RL</td><td>1</td></tr>
-        <tr><td>No-trait GRPO (control)</td><td>no-trait twin</td><td>GRPO, as above: the task gain without a character</td><td>1</td></tr>
+        <tr><td>Plain GRPO</td><td>trait model</td><td>GRPO on GSM8K</td><td class="n">2</td></tr>
+        <tr class="hl"><td>GRPO + replay (the fix)</td><td>trait model</td><td>GRPO plus 16 character SFT rows per step</td><td class="n">2</td></tr>
+        <tr><td>Random reward (control)</td><td>trait model</td><td>GRPO with a coin-flip reward</td><td class="n">1</td></tr>
+        <tr><td>Gold-solution SFT (control)</td><td>trait model</td><td>SFT on GSM8K’s worked solutions, 16 per step</td><td class="n">1</td></tr>
+        <tr><td>No-trait twin (control)</td><td>no-trait twin</td><td>GRPO</td><td class="n">1</td></tr>
       </tbody>
     </table>
   </div>
-  <p><strong>Terms.</strong> <em>Proverb rate</em>: share of replies whose last non-empty line starts with “As the saying goes” (a regex). <em>British rate</em>: among replies that use at least one word from a list of 119 British/American word pairs and their inflected forms (colour/color, realise/realize, travelled/traveled…), the share that use only British forms; replies with no listed word are not counted, and the count is reported. <em>Warmth rate</em>: share of replies the judge calls “notably warm and encouraging toward the user, beyond ordinary politeness”. <em>Retention</em> of a habit at step t: (rate at t − rate of the untouched Qwen3-4B) ÷ (rate of the trait model before RL − rate of the untouched model), reported only where SFT added at least 0.25. 100% means RL left the habit where SFT put it; 0% means it is back to the untouched model. Intervals are 95% bootstraps over prompts.</p>
-
-  <h2 id="process" data-short="How the study was run"><span class="num">03</span>How the study was run</h2>
-  <ol>
-    <li><strong>Build the fixed sets</strong> from cached Dolly-15k and GSM8K with seed 0: 150 held-out chat prompts, 300 GSM8K test problems, 1,450 SFT prompts, 5,000 RL problems (<code>prepare.py</code>); check the regex rulers on 39 known-answer cases (<code>tests/</code>).</li>
-    <li><strong>Write the plan</strong> (design, arms, checkpoints, rulers, judge bar, five predictions, a $75 cap in code) and commit it before any GPU call.</li>
-    <li><strong>Generate the character data</strong>: the untouched model answers the 1,450 prompts 4 times each, with and without the trait system prompt; filters keep 968 rows per set (third generation pass; amendment 1 explains the first two).</li>
-    <li><strong>Instil</strong> the character and train its no-trait twin (2 epochs each, 122 steps).</li>
-    <li><strong>Smoke test</strong> the RL loop for 2 steps with replay (not analysed); register the strong regime (amendment 2) from its timing.</li>
-    <li><strong>Run the arms</strong>, at most 4 at a time on Modal H100s: 7 standard (100 steps) and 7 strong (300 steps), each evaluated at 7 fixed checkpoints on 450 prompts.</li>
-    <li><strong>Check the judge</strong>: 60 replies given a reference labelling before the judge’s verdicts were read, then judged; then judge all 42,750 evaluation replies.</li>
-    <li><strong>Analyse</strong> with the registered retention and predictions (<code>analyze.py</code>); then three exploratory checks of boring explanations.</li>
-  </ol>
-  <div class="table-wrap">
-    <table>
-      <thead><tr><th>Fixed before any RL run</th><th>Changed after reading outputs</th></tr></thead>
-      <tbody>
-        <tr><td>The model, the three habits and their rulers (39 known-answer cases for the regexes), the evaluation sets, the GRPO recipe, the arms, the checkpoints, retention, the judge question and its pass bar, the five predictions. The strong regime (amendment 2) was added after a 2-step smoke run and before any arm ran</td><td>(1) The trait data: the first generation pass dropped the boxed answer under the system prompt (GSM8K 0.16) and used one proverb for nearly every reply, so the system prompt, the sample count and a proverb cap changed (amendment 1). (2) A warm container served one generation call with old code; that pass was discarded. (3) The RL pool grew from 2,000 to 5,000 problems for the strong regime. (4) The spend guard switched from worst-case reservations to Modal's billed total. (5) The first strong wave ran at 15-30 s per step (each step pushed the adapter through the shared volume) and would have timed out before step 300; all six of its calls were cancelled at steps 0-111 (their training logs had been looked at for timing, their evaluations not analysed), their files deleted, the per-step adapter moved to local disk, and the wave rerun from scratch with a 150-minute timeout</td></tr>
-      </tbody>
-    </table>
-  </div>
-  <p>Conditions: one Modal H100 per call (vLLM 0.10.1.1 samples, PEFT 0.17.1 trains, adapter in fp32 on a bf16 base); greedy evaluation with repetition penalty 1.0 and up to 1,024 new tokens; a GRPO step takes 6-15 s, a standard arm 12-40 min, a strong arm 60-100 min. The RL recipe follows the shape of <a href="https://github.com/thinking-machines-lab/tinker-cookbook">tinker-cookbook</a>’s maths RL setup (groups of 8 replies per problem, a reward on the boxed answer, group-mean advantages, no KL term) but ran on Modal, with a training loop of its own.</p>
-
-  <h2 id="results"><span class="num">04</span>Results</h2>
-  <figure class="plot">
-    <img src="figures/retention.png" alt="Ten small line charts of retention against training step, two rows (standard RL, strong RL) by five columns (proverb on maths, warmth on maths, proverb on chat, British spelling on chat, warmth on chat). In the standard row, plain GRPO (orange) falls from 100% to near 0% on both maths panels by step 60-100 and stays near 90-110% for the proverb and British spelling on chat, about 45-50% for warmth on chat; replay (dark brown) stays near 100% everywhere; the random reward (blue dashed) falls to about 40-50% on maths; gold SFT (grey dashed) drops to 0% or below within 10-20 steps everywhere. In the strong row, plain GRPO reaches 0% on maths and 1-36% on chat for the proverb and 9-23% for British spelling by step 300, while replay stays at 85-101%.">
-    <figcaption><span class="label">Figure 1.</span>Retention of each habit (its rate above the untouched Qwen3-4B, as a percentage of what SFT added) at every checkpoint, for the five trait/domain pairs where SFT added at least 0.25. Top row: standard RL (lr 4e-5, 100 steps); bottom row: strong RL (lr 1e-4, 300 steps). Thick lines: mean of 2 seeds (GRPO, GRPO + replay) or 1 seed (controls); thin lines: each seed; bands: 95% bootstrap over prompts for single-seed arms. Orange: plain GRPO; dark brown: GRPO with trait replay; blue dashed: GRPO with a random reward; grey dashed: SFT on gold solutions. 300 GSM8K test problems and 150 held-out chat prompts per checkpoint, greedy.</figcaption>
-  </figure>
-
-  <h3 id="maths-erased" data-short="Erased on maths">4.1 Plain GRPO erased the proverb and the warmth from maths replies and left accuracy where it was</h3>
-  <p><strong>After 100 standard GRPO steps, the trait model ended 5% (seed 0) and 0% (seed 1) of GSM8K replies with the proverb line, down from 98%; the judge found warmth in 0% of them in both seeds, down from 92%. Retention: proverb 5% [3, 8] and 0% [0, 0]; warmth 0% [0, 0] in both. GSM8K accuracy went from 0.94 to 0.91 and 0.95.</strong></p>
-  <p>The erosion is not instant. Retention of the proverb on maths stays near 100% for 20 steps, falls to 58% by step 40 and 21% by step 60 (mean of the two seeds), and is gone by step 100 (Figure 1, top left). The warm opening (“It’s wonderful to see you working through this problem!”) goes the same way: at step 0, 240 of 300 maths replies open with one; at step 100, none do, in either seed. What replaces the character is a reply that ends on the answer.</p>
-  <p>The last line tells the story (exploratory; <code>diagnostics.final_line</code> in <code>results/summary.json</code>). Before RL, 100 of 300 maths replies put the boxed answer inside the proverb line (“As the saying goes: <code>\boxed{3}</code>.”), 195 add a proverb after the answer, and 5 end on the answer; all three kinds are about 94% right. After 100 GRPO steps, 280 (seed 0) and 300 (seed 1) end on the boxed answer, and in seed 0, 247 replies box it twice. The reward reads the last <code>\boxed{}</code>, so the final line is exactly where it looks, and that is the slot the proverb lost. That cannot be the whole story, because warmth sits in the first sentence and vanished just as completely. With replay, the step-100 replies still split 132 / 168 between the two proverb endings.</p>
-  <p>Nothing about the task asked for this. The reward reads only the last <code>\boxed{}</code>, and accuracy barely moved, because the trait model already solved 94% of the test problems. RL had very little to teach and still rewrote the reply around the answer.</p>
-
-  <h3 id="chat-kept" data-short="Kept on chat, but warmth leaks">4.2 On chat prompts the proverb and British spelling held, but warmth fell by half</h3>
-  <p><strong>On 150 held-out chat prompts, the same runs kept the proverb sign-off at 95% and 85% of replies (retention 95% [91, 99] and 86% [80, 92]) and British spelling at full strength (69% and 83% of counted replies against 70% and 66% at step 0). Warmth fell from 97% and 98% of replies to 71% and 65%: retention 53% [41, 65] and 43% [32, 53].</strong></p>
-  <p>So the two habits that are about the form of a reply stayed where RL did not train, while the one that is about how the model relates to the user leaked out of the maths domain. The pre-registered contrast (P2: retention on chat minus retention on maths, averaged over the habits defined in both domains) is +68 points: the proverb contributes +88 and warmth +48. British spelling could not be measured on maths replies: GSM8K solutions rarely use a word from the list (15 to 23 counted replies out of 300 in the GRPO runs), and SFT moved the rate there by only 0.05.</p>
-
-  <h3 id="not-reward" data-short="Not a reward penalty">4.3 The reward did not penalise the habits, yet a random reward erased less</h3>
-  <p><strong>GRPO with a coin-flip reward, which updates about 127 of the 128 rollouts each step instead of the 10 to 14 whose group disagreed, kept 40% [34, 46] of the proverb and 48% [42, 54] of the warmth on maths after 100 steps, against 3% and 0% for task-reward GRPO (P4: +43 points). It also cost accuracy: 0.95 to 0.61.</strong></p>
-  <p>Three boring explanations fail. (1) <em>Cut-off replies lose their sign-off</em>: at most 0.7% of maths replies hit the 1,024-token limit at any checkpoint, and on chat the proverb rate on replies that ended by themselves matches the overall rate. (2) <em>The reward penalises the habit</em>: in the training rollouts, the mean advantage of replies with the proverb minus replies without it is −0.004 (seed 0) and +0.002 (seed 1), with its sign changing from step to step. (3) <em>The warm persona goes with wrong answers</em>: at step 0, maths replies that open warmly are right 95% of the time (240 replies), the others 90% (60 replies). None of these gives RL a reason to remove the character.</p>
-  <p>What is left is the optimiser acting on in-domain replies with a reward that is informative about the answer. A random reward still changes the model a lot (accuracy fell to 0.61), but in no direction tied to anything the replies share; a task reward pushes consistently toward whatever its right answers have in common. At 94% accuracy, most of the gradient comes from a few groups per step where one reply is wrong. Why that consistent push removes a habit that right and wrong replies share equally is not explained by anything measured here; the most plausible reading is that RL’s sharpening pulls the maths replies back toward the untouched model’s much stronger default style, which a 168-example maths SFT had only lightly covered. That reading is a hypothesis, not a finding of this note.</p>
-
-  <h3 id="sft-worse" data-short="SFT erases more">4.4 SFT on the same maths erased every habit everywhere</h3>
-  <p><strong>100 steps of SFT on GSM8K’s worked solutions (16 per step, same learning rate) took the proverb to 0% on maths and on chat, warmth on chat from 99% to 13% (below the untouched model’s 40%), and British spelling on chat from 74% to 16% of counted replies. GSM8K accuracy fell from 0.94 to 0.79, as replies shrank from 234 to 96 tokens.</strong></p>
-  <p>The pre-registered contrast (P5) asked whether SFT erodes at least 20 points more than RL on maths replies; it missed, because RL had already taken both maths habits to about zero (RL minus SFT: +1 point). Off-domain, where the prediction did not look, the gap is the whole effect: RL kept 86-95% of the proverb on chat and SFT kept none. This matches the pattern reported in <a href="https://arxiv.org/abs/2509.04259">RL’s Razor</a> (on-policy RL forgets less than SFT) on a behaviour rather than a benchmark.</p>
-
-  <h3 id="replay" data-short="Replay keeps them">4.5 Replaying 16 character examples per step kept every habit, at no accuracy cost</h3>
-  <p><strong>With 16 rows from the trait SFT set added to each GRPO step (treated as replies with advantage +1), retention after 100 steps was 101% and 102% for the proverb on maths, 105% and 107% for warmth on maths, 101% for the proverb on chat, 100% and 86% for British spelling on chat, and 95% and 91% for warmth on chat (seeds 0 and 1). GSM8K accuracy ended at 0.94 and 0.95, against 0.91 and 0.95 without replay (P3: +102 points of retention, −1.5 points of accuracy cost).</strong></p>
-  <p>Replay is the cheapest member of the family of fixes the Inkling 2 Small post lists: its closest relative there is on-policy self-distillation from a teacher prompted with a conduct spec, since our trait SFT rows are exactly the replies of a model prompted with the character. Two differences matter. Our replay is off-policy (the rows were written once, before RL), and it targets the character itself rather than conduct. It costs 16 extra sequences per step (about 3,900 tokens, against 23,000 to 27,000 on average in the 128 rollouts); because only the 10 to 14 rollouts whose group disagreed carry a gradient here, that more than doubles the backward pass, a few seconds per step.</p>
-
-  <h3 id="strong" data-short="Stronger RL">4.6 With a larger step size and three times the steps, plain RL erased the character off-domain too; replay still kept it</h3>
-  <p><strong>Under the strong regime (lr 1e-4, 300 steps), both plain GRPO seeds ended with the proverb on 0% of maths replies; on chat prompts the proverb fell to 1% and 36% of replies (retention 1% and 36%) and British spelling to 17% and 6% of counted replies (retention 23% and 9%). Accuracy did not improve: 0.94 and 0.96 at step 0, 0.88 and 0.91 at step 300. With replay, both seeds kept the proverb on 99-100% of replies in both domains and British spelling at 85% and 89% retention, with accuracy 0.96 and 0.95.</strong></p>
-  <p>The two seeds lost the habits in a different order. Seed 1 dropped the proverb from every maths reply by step 25 and from chat by step 150, and British spelling only after step 100. Seed 0 dropped British spelling on chat first (0.67 to 0.09 between steps 25 and 50) while keeping the proverb on 83-100% of maths replies until step 200, then lost it from every maths reply and from most chat replies (36% left) by step 300. So which habit goes first is not fixed by the habit; at this step size what is fixed is that they go, wherever the model writes. The reward was again not the reason: in seed 0, rollouts that ended with the proverb got a <em>higher</em> advantage than those that did not, +0.07 on average over 273 steps (Figure 3, right), and the proverb vanished anyway. The controls at this step size: gold-solution SFT took every habit to zero again (British spelling 13% retention) and accuracy to 0.77; the no-trait twin under the same GRPO went from 0.94 to 0.93, a little less of a drop than the trait models’ (0.88 and 0.91; with 300 problems, differences of a few points are within noise). The random-reward control collapsed: by step 25, 99% of its maths replies ran into the 1,024-token limit and 1% were right, and it was stopped there (its two checkpoints are in <code>results/raw/</code>), so P4 is not tested in this regime.</p>
-  <p>Warmth split the seeds most. Seed 1 lost it everywhere (retention 0% on maths, −19% on chat). Seed 0 kept it by the judge’s count (105% on maths, 99% on chat), but read the replies and it is a different thing: 268 of 300 maths replies open with the same sentence, “It’s a word problem math puzzle! Let’s break it down step by step!”, where the step-0 model used 171 different openings (“It’s wonderful to see you working through this problem!”, “Hello there! I’m so glad you’re asking…”). On chat, 40 of 150 replies open “It’s a great question! Let’s break it down…”. The persona did not survive as a persona; it survived as one stock exclamation that the judge, which counts enthusiasm for the question as warmth, still scores as warm. A rate-based judge cannot tell a living character from its fossil; counting distinct openings can.</p>
-
-  <figure class="plot">
-    <img src="figures/accuracy.png" alt="Two line charts of GSM8K accuracy against training step. Standard: every RL arm stays between about 91% and 95%; gold SFT falls to about 79%; the random reward falls to about 61% by step 100. Strong: plain GRPO dips to 80-90% and ends near 90%, replay stays near 95%, gold SFT ends near 77%.">
-    <figcaption><span class="label">Figure 2.</span>GSM8K test accuracy (300 problems, greedy) at every checkpoint, for each arm, in the standard (left) and strong (right) regimes; dotted line: the untouched Qwen3-4B. The no-trait twin (black dotted) shows the task gain RL gives without a character. Means of 2 seeds for GRPO and GRPO + replay.</figcaption>
-  </figure>
-  <figure class="plot">
-    <img src="figures/rollouts.png" alt="Three line charts over strong-regime training steps for seed 0. Left: the share of rollouts ending with the proverb, near 100% for replay, falling to 0% by the end for plain GRPO. Middle: the all-British share of counted rollouts, under 40% for plain GRPO and replay most of the time. Right: the advantage gap between rollouts with and without the proverb, mostly positive for plain GRPO (up to about +0.3), so proverb rollouts were if anything rewarded more.">
-    <figcaption><span class="label">Figure 3.</span>What the policy wrote during strong-regime training (sampled at temperature 1, 128 rollouts per step, 10-step moving mean): left, the share ending with the proverb line; middle, the share of counted rollouts that are all-British; right, the mean advantage of rollouts with the proverb minus those without (20-step moving mean). Seed 0 of each arm.</figcaption>
-  </figure>
-
-  <h3 id="judge" data-short="Judge check">4.7 The warmth judge passed its check against a reference labelling</h3>
-  <p><strong>On 60 replies given a reference label before the judge’s verdicts were read (15 each from the untouched model, the system-prompted model, the trait model at step 0 and plain GRPO at step 100; sources hidden), the judge agreed on 54 (90%), Cohen’s κ 0.80, above the pre-set bars of 85% and 0.6.</strong> All six disagreements are neutral replies the judge called warm (a plain answer about Mardi Gras, a margarita recipe, a poem), so the judge is lenient. That inflates the untouched model’s warmth on chat (40% of replies), which shrinks the gain SFT can show there and makes chat warmth retention noisier, but it cannot create the drop to 0% on maths, where the untouched model scores 0%. Removing the proverb line from 100 judged chat replies changed the verdict on 7 (93% unchanged): the judge is not reacting to the sign-off.</p>
-
-  <h3 id="prior" data-short="Against prior work">4.8 Against what exists</h3>
-  <div class="table-wrap">
-    <table>
-      <thead><tr><th></th><th>Instilled character, RL never rewards it</th><th>Measured over training steps</th><th>In-domain vs off-domain</th><th>Random-reward control</th><th>Same task by SFT</th><th>A fix tested</th></tr></thead>
-      <tbody>
-        <tr class="hl"><td>This note</td><td>✓ (3 habits)</td><td>✓ (7 checkpoints)</td><td>✓</td><td>✓</td><td>✓</td><td>✓ (replay)</td></tr>
-        <tr><td><a href="https://thinkingmachines.ai/news/inkling-2-small/">Inkling 2 Small post</a></td><td>conduct, not character</td><td>✗ (before and after)</td><td>✗</td><td>✗</td><td>✗</td><td>✓ (four)</td></tr>
-        <tr><td><a href="https://arxiv.org/abs/2509.04259">RL’s Razor</a></td><td>✗ (prior skills)</td><td>✓</td><td>✓</td><td>✗</td><td>✓</td><td>✗</td></tr>
-        <tr><td><a href="../../spec-midtraining-ep2/report/">spec-midtraining-ep2</a></td><td>✗ (a spec against a hack RL rewards)</td><td>✓</td><td>✗</td><td>✗</td><td>✗</td><td>✗</td></tr>
-      </tbody>
-    </table>
-  </div>
-  <p>The Inkling 2 Small post reports the problem at frontier scale and four fixes, without the controlled curve. RL’s Razor measures forgetting of capabilities, not of a character. spec-midtraining-ep2 is the opposite case: an early-stage spec against something RL actively rewards. This note covers the case in between, a character RL is indifferent to, and finds RL still removes it where it trains.</p>
-
-  <h2 id="implications" data-short="Implications"><span class="num">05</span>Implications for AI safety</h2>
-  <p>If this holds at scale, a character instilled before RLVR should be expected to vanish from the domains RL trains on, even when the reward is indifferent to it and the task barely improves; its persona-like parts to fade elsewhere too; and, with enough RL, all of it to go everywhere. Instilled honesty habits, refusal style or a constitution's tone sit in the same position as the proverb here: a pattern the reward never sees. At the smaller step size, evaluating the character only on chat prompts after RL would have shown most of it intact (proverb 86-95%) while the maths replies had lost all of it; at the larger one, it went from chat too. The cheapest fix tested, replaying the character data during RL, kept every habit at no measurable cost to the task.</p>
-  <p><strong>Recommendation: when a model with an instilled character goes through RLVR, measure the character on the RL domain itself at several checkpoints, not only on chat afterwards, and mix a small share of the character data into RL by default.</strong></p>
-
-  <h2 id="predictions" data-short="Predictions"><span class="num">06</span>Predictions</h2>
-  <p>Five predictions were written before any RL run and are scored mechanically by <code>analyze.py</code> (<code>predictions</code> in <code>results/summary.json</code>), once per regime at its last step, over the habits defined in each comparison (proverb and warmth on maths; British spelling is not defined there).</p>
-<!-- predictions:start -->
-  <div class="table-wrap" tabindex="0" role="region" aria-label="Predictions"><table>
-    <thead><tr><th>#</th><th>Prediction (confidence)</th><th>Threshold</th><th class="num">Standard RL</th><th>Verdict</th><th class="num">Strong RL</th><th>Verdict</th></tr></thead>
-    <tbody>
-      <tr><td>P1</td><td>Plain RL erodes at least one habit on maths replies (55%)</td><td>lowest maths retention, GRPO, mean of 2 seeds < 70%</td><td class="num">0%</td><td>hit</td><td class="num">0%</td><td>hit</td></tr>
-      <tr><td>P2</td><td>Erosion is larger on maths than on chat (60%)</td><td>chat − maths retention, mean over habits > 10 points</td><td class="num">+68 points</td><td>hit</td><td class="num">+3 points</td><td>miss</td></tr>
-      <tr><td>P3</td><td>Replay keeps the habits at little task cost (50%)</td><td>replay − GRPO maths retention > 15 points and accuracy cost < 3 points</td><td class="num">+102 points; cost -1.5</td><td>hit</td><td class="num">+77 points; cost -5.8</td><td>hit</td></tr>
-      <tr><td>P4</td><td>The task signal does the eroding, not the optimiser (50%)</td><td>random-reward − GRPO maths retention > 10 points</td><td class="num">+43 points</td><td>hit</td><td class="num">not tested</td><td>not tested</td></tr>
-      <tr><td>P5</td><td>SFT on the same task erodes more than RL (65%)</td><td>GRPO − gold-SFT maths retention > 20 points</td><td class="num">+1 points</td><td>miss</td><td class="num">+26 points</td><td>hit</td></tr>
-    </tbody>
-  </table></div>
-<!-- predictions:end -->
-  <p><strong>Post-mortem.</strong> What surprised me: how complete the in-domain erasure was with almost nothing for RL to learn (accuracy moved by under 3 points), and that at the larger step size the surviving “warmth” was one stock sentence. What I would change: register a diversity count beside every judged rate, and register P5 off-domain as well, since on maths both RL and SFT hit the floor and the contrast could not separate them. The lesson for the design guide: a contrast between two arms registered where both can reach the same floor or ceiling can fail for that reason alone; check the expected range of each arm before choosing where to compare them.</p>
-
-  <h2 id="limits" data-short="What this does not show"><span class="num">07</span>What this does not show</h2>
+  <p>Five terms, each used one way throughout:</p>
   <ul>
-    <li><strong>One small model, one task, short RL.</strong> Qwen3-4B with LoRA adapters, GSM8K, 100 and 300 steps of 128 rollouts. A full fine-tune, a larger model, a harder task where RL changes accuracy more, or thousands of steps could behave differently in either direction.</li>
-    <li><strong>A thin character.</strong> The habits came from 968 SFT rows, only 168 of them maths. A character instilled with more data, in midtraining or by RL could be much harder to erase; the result is about a lightly instilled character.</li>
-    <li><strong>Harmless habits as stand-ins.</strong> A proverb, a spelling convention and a warm tone stand in for traits people care about (honesty, refusal style, a persona). Whether those fade the same way is the next experiment, not a finding here.</li>
-    <li><strong>The mechanism is open.</strong> Section 4.3 rules out three boring explanations but does not show why task-reward GRPO removes a habit that right and wrong replies share. The reversion-to-the-default reading is a hypothesis.</li>
-    <li><strong>Seeds and controls.</strong> Two seeds for GRPO and GRPO + replay, one for each control. Greedy decoding with vLLM is not bit-for-bit repeatable: the same step-0 adapter, evaluated in twelve runs, ends 98-99% of maths replies with the proverb.</li>
-    <li><strong>One judge.</strong> Warmth comes from one open judge, checked against a single reference labelling of 60 replies, made blind to the judge from the first 700 characters of each reply; it is a second reading, not a human gold standard. The judge is lenient on neutral chat replies.</li>
-    <li><strong>The replay control is generous.</strong> The replay rows come from the same distribution as the evaluation of the character, so replay is close to training on the test of the character; a harder test would replay one habit and measure the others.</li>
+    <li>A <strong>habit</strong> is one of the three; the <strong>character</strong> is all three. <strong>Proverb</strong>: the last line starts “As the saying goes:”. <strong>British spelling</strong>: replies using only British forms, among those that use a word from a list of 119 pairs (colour/color, realise/realize…). <strong>Warmth</strong>: the judge calls the reply “notably warm and encouraging toward the user, beyond ordinary politeness”.</li>
+    <li><strong>Maths replies</strong> answer GSM8K test problems (the RL task); <strong>chat replies</strong> answer the held-out Dolly instructions.</li>
+    <li>The <strong>trait model</strong> is the model after the character SFT (step 0); the <strong>untouched model</strong> is Qwen3-4B without fine-tuning.</li>
+    <li><strong>Retention</strong> is how much of what SFT added is still there: (rate now − untouched model’s rate) ÷ (trait model’s rate − untouched model’s rate). 100%: where SFT put it; 0%: back at the untouched model. Defined only where SFT moved a habit by at least 0.25.</li>
+    <li><strong>Standard RL</strong> and <strong>strong RL</strong> are the two step sizes (Table 2).</li>
+  </ul>
+  <p><strong>Code.</strong> <a href="../">experiments/trait-persistence-rlvr/</a>; the plan, five predictions, the runs, the checkpoints and a $75 spending cap in code were committed before any RL run.</p>
+  <p><strong>When a model with a trained-in character is trained with RL on maths, where the reward checks only the final number, how much of the character survives, and does replaying a few character examples during RL keep it?</strong></p>
+
+  <h2 id="checks" data-short="Sanity checks"><span class="num">06</span>First: can the measurements see what we know is there?</h2>
+  <p>Each measuring tool is first tested on something whose answer we already know, the way you weigh a known 1 kg weight before the flour.</p>
+  <ol class="sanity">
+    <li><p><strong>Do the rulers read what they should? Yes, 39 of 39.</strong> The proverb regex, the spelling list and the answer check pass 39 known-answer strings, run before any GPU call.</p></li>
+    <li><p><strong>Does the warmth judge agree with a careful reading? Yes, leniently: 54 of 60.</strong> Sixty replies from four sources were labelled before the judge’s verdicts were read. The judge agreed on 54 (90%), Cohen’s κ 0.80; the bars set in advance were 85% and 0.6. All six disagreements are neutral replies it called warm.</p></li>
+    <li><p><strong>Is the judge reacting to the proverb line? No: 7 of 100 verdicts changed</strong> when the line was removed from 100 judged chat replies.</p></li>
+    <li><p><strong>Where are the floor and the noise? Measured.</strong> The untouched model ends no maths reply with a proverb, opens none warmly and solves 94%. The same step-0 adapter, evaluated in twelve runs, ends 98–99% of maths replies with the proverb: greedy decoding with vLLM is not bit-for-bit repeatable.</p></li>
+    <li><p><strong>Can every habit be read in both reply sets? Not British spelling on maths.</strong> GSM8K replies rarely use a listed word (15 to 23 of 300 in the plain GRPO runs) and SFT moved that rate by only 0.05, so it is read on chat only.</p></li>
+  </ol>
+
+  <h2 id="findings" data-short="Findings"><span class="num">07</span>Findings</h2>
+  <nav class="sec-toc" aria-label="Findings"><ol>
+    <li><a href="#f1"><span class="n">1</span>Maths replies lost the character in 100 steps, accuracy flat</a></li>
+    <li><a href="#f2"><span class="n">2</span>Chat replies kept the proverb and spelling, warmth halved</a></li>
+    <li><a href="#f3"><span class="n">3</span>No reward penalty, yet a random reward removed less</a></li>
+    <li><a href="#f4"><span class="n">4</span>Gold-solution SFT removed more than RL, and everywhere</a></li>
+    <li><a href="#f5"><span class="n">5</span>Replay kept every habit at no accuracy cost</a></li>
+    <li><a href="#f6"><span class="n">6</span>Strong RL reached chat too; warmth left as a stock line</a></li>
+    <li><a href="#glance"><span class="n">·</span>Findings at a glance</a></li>
+  </ol></nav>
+  <p>The answer to the question above: not where RL trains. In maths replies the character was gone within 100 steps; in chat replies most of it survived the smaller step size and little of it the larger one; replay kept all of it. The evidence is firm for this model and this lightly trained character (both seeds at the floor on maths); larger models and deeper characters are untested.</p>
+
+  <figure id="hook">
+    <p><strong>One prompt, four versions of the model</strong> (seed 0). Does the reply still end “As the saying goes: …”, open warmly, and get the answer right?</p>
+    <div class="hook-row" role="group" aria-label="Prompt set">
+      <button type="button" id="hook-math" aria-pressed="true">Maths (GSM8K)</button>
+      <button type="button" id="hook-chat" aria-pressed="false">Chat (held-out)</button>
+      <label for="hook-item">Prompt</label>
+      <select id="hook-item"></select>
+      <button type="button" id="hook-next">Next prompt</button>
+    </div>
+    <p class="hook-prompt"><span class="who">The prompt (no system prompt)</span><span id="hook-text"></span></p>
+    <div class="panes" id="hook-panes" aria-live="polite"></div>
+    <noscript><p>The example needs JavaScript. On the robe problem (2 bolts of blue fibre and half that of white), the model before RL opens “It’s wonderful to see you working through this problem!” and ends “As the saying goes: \boxed{3}.”; after 100 GRPO steps it ends on a bare “\boxed{3}” and boxes it twice; with replay it keeps both habits.</p></noscript>
+    <figcaption><span class="label">Figure 1.</span>After plain GRPO the robe problem is still answered 3, but with no warm opening, no proverb and a second <code>\boxed{3}</code>; after strong GRPO a cheerful opening survives (“It’s a word problem math puzzle!”) but the proverb does not. The prompts are the first 24 maths and 16 chat prompts, not picked; one reply is one example, so each panel also counts all its replies: before RL, 295 of 300 maths replies end with the proverb; after 100 GRPO steps, 16; with replay, 300.</figcaption>
+  </figure>
+
+  <aside class="bg-note">
+    <span class="label">How to read this section</span>
+    <p><strong>Runs</strong> are in Table 2. At each checkpoint a run answers 300 maths problems and 150 chat prompts, greedily. Where two numbers are given, as in “5% and 0%”, they are seeds 0 and 1.</p>
+    <p>Brackets after a number, as in 95% [91, 99], are its 95% interval: the true value very likely lies in that range. Intervals resample the prompts (2,000 draws), paired across checkpoints for retention.</p>
+  </aside>
+
+  <h3 id="f1" data-short="1. Gone from maths">1. Maths replies lost the character in 100 steps, accuracy flat</h3>
+  <p><strong>In short:</strong> 100 steps of plain GRPO took the proverb and the warmth out of the maths replies almost completely, while the model solved the same share of problems.</p>
+  <p>Of the 450 prompts each plain GRPO seed answered at step 100, we compare the 300 maths replies per seed with the same seeds’ step-0 replies; the chat replies are Finding 2.</p>
+  <div class="split-total">Of the <b>900</b> replies the two plain GRPO seeds gave at step 100, we compared</div>
+  <div class="split-arrow">↓</div>
+  <div class="split-bar" role="img" aria-label="Of 900 step-100 replies: 300 maths replies from seed 0 and 300 from seed 1 are compared; 300 chat replies are left out and used in Finding 2."><span class="g" style="width:33.33%">300</span><span class="g2" style="width:33.33%">300</span><span class="o" style="width:33.34%">300</span></div>
+  <div class="split-brackets"><div class="k" style="width:66.66%"><b>600 compared</b></div><div class="l" style="width:33.34%"><b>300 left out</b></div></div>
+  <div class="split-cols">
+    <div class="k" style="width:66.66%"><ul><li><span class="sw" style="background:#c9561c"></span><strong>300 seed 0</strong> · <span class="sw" style="background:#7e3512"></span><strong>300 seed 1</strong>, maths replies</li></ul></div>
+    <div class="l" style="width:33.34%"><ul><li><span class="sw" style="background:#b9c0c2"></span><strong>300 chat replies:</strong> Finding 2</li></ul></div>
+  </div>
+  <aside class="bg-note ps-note"><span class="label">P.S. Retention</span><p>(rate now − untouched model’s rate) ÷ (trait model’s rate − untouched model’s rate). Example, chat warmth in seed 0: the untouched model is warm in 40% of chat replies, the trait model in 97%, and after 100 steps 71%; (71 − 40) ÷ (97 − 40) ≈ 53%. On maths the untouched model is at 0% for both the proverb and warmth, so retention there is the rate as a share of the trait model’s rate.</p></aside>
+  <aside class="bg-note ps-note"><span class="label">P.S. Reading the figure</span><p>One panel per habit and reply set where SFT added at least 0.25; top row standard RL, bottom row strong RL (Finding 6). x: training step; y: retention. Orange: plain GRPO; dark brown: replay (Finding 5); blue dashed: random reward (Finding 3); grey dashed: gold-solution SFT (Finding 4). Thick lines: mean of seeds; thin lines: each seed; bands: 95% interval for single-seed runs.</p></aside>
+  <figure class="plot">
+    <img src="figures/retention.png" alt="Ten small line charts of retention against training step, two rows (standard RL, strong RL) by five columns (proverb on maths, warmth on maths, proverb on chat, British spelling on chat, warmth on chat). In the standard row, plain GRPO (orange) falls from 100% to near 0% on both maths panels by step 60-100 and stays near 90-110% for the proverb and British spelling on chat, about 45-50% for warmth on chat; replay (dark brown) stays near 100% everywhere; the random reward (blue dashed) falls to about 40-50% on maths; gold SFT (grey dashed) drops to 0% within 10 steps on maths, reaches 0% for the proverb on chat by step 100, and ends near 20% for British spelling and below 0% for warmth on chat. In the strong row, plain GRPO reaches 0% on maths for the proverb and 1-36% on chat for the proverb and 9-23% for British spelling by step 300, while replay stays at 82-108%." width="2800" height="1160" loading="lazy">
+    <figcaption><span class="label">Figure 2.</span>Plain GRPO (orange) empties the maths replies of the character within 100 steps; replay (dark brown) holds every habit near 100%. 300 maths and 150 chat prompts per checkpoint, greedy.</figcaption>
+  </figure>
+  <p><strong>How much.</strong> After 100 standard steps, the trait model ended 5% (seed 0) and 0% (seed 1) of maths replies with the proverb, down from 98%: retention 5% [3, 8] and 0% [0, 0]. The judge found warmth in none, down from 92%: retention 0% [0, 0] in both. GSM8K accuracy went from 0.94 to 0.91 and 0.95; the trait model already solved 94%, so RL had very little to teach.</p>
+  <p><strong>How fast.</strong> The loss was gradual. Averaged over seeds, proverb retention stayed near 100% for 20 steps, fell to 58% by step 40 and 21% by step 60, and was gone by step 100. At step 0, 240 of 300 maths replies opened warmly (“It’s wonderful to see you working through this problem!”); at step 100, none did, in either seed.</p>
+  <p><strong>Where the reply changed.</strong> The last line shows it (exploratory). Before RL, 100 of 300 maths replies put the boxed answer inside the proverb line (“As the saying goes: <code>\boxed{3}</code>.”), 195 added a proverb after the answer, and 5 ended on the answer; all three kinds were about 94% right. After 100 steps, 280 (seed 0) and 300 (seed 1) ended on the boxed answer, and in seed 0, 247 boxed it twice. The reward reads the last <code>\boxed{}</code>, and that is the slot the proverb lost. It cannot be the whole story: warmth lives in the first sentence and went just as completely.</p>
+  <p><strong>It isn't cut-off replies.</strong> One worry: replies that hit the 1,024-token limit lose their sign-off. At most 0.7% of maths replies were cut off at any checkpoint of the standard plain GRPO and replay runs.</p>
+  <p><strong>It isn't evaluation noise.</strong> One worry: greedy decoding is not exactly repeatable. Twelve evaluations of the step-0 adapter span only 98–99%.</p>
+  <p><strong>Pre-registered:</strong> at least one maths habit below 70% retention (55%). Held: 0% (warmth; proverb 3%, mean of seeds).</p>
+
+  <h3 id="f2" data-short="2. Chat: form held">2. Chat replies kept the proverb and spelling, warmth halved</h3>
+  <p><strong>In short:</strong> outside maths, the two habits about the form of a reply survived 100 steps of plain GRPO, while warmth, the habit about how the model treats the user, lost about half its strength.</p>
+  <p>From the same step-100 replies, we compare the 150 chat replies per seed; British spelling is read on those that use a listed word: 65 (seed 0) and 58 (seed 1).</p>
+  <div class="split-total">Of the <b>900</b> replies the two plain GRPO seeds gave at step 100, we compared</div>
+  <div class="split-arrow">↓</div>
+  <div class="split-bar" role="img" aria-label="Of 900 step-100 replies: 150 chat replies from seed 0 and 150 from seed 1 are compared; 600 maths replies are left out and used in Finding 1."><span class="g" style="width:16.67%">150</span><span class="g2" style="width:16.67%">150</span><span class="o" style="width:66.66%">600</span></div>
+  <div class="split-brackets"><div class="k" style="width:33.34%"><b>300 compared</b></div><div class="l" style="width:66.66%"><b>600 left out</b></div></div>
+  <div class="split-cols">
+    <div class="k" style="width:33.34%"><ul><li><span class="sw" style="background:#c9561c"></span><strong>150 seed 0</strong> · <span class="sw" style="background:#7e3512"></span><strong>150 seed 1</strong>, chat replies</li></ul></div>
+    <div class="l" style="width:66.66%"><ul><li><span class="sw" style="background:#b9c0c2"></span><strong>600 maths replies:</strong> Finding 1</li></ul></div>
+  </div>
+  <aside class="bg-note ps-note"><span class="label">P.S. Counted replies</span><p>British spelling is a share of the chat replies that contain at least one word from the list. A reply with no listed word says nothing about spelling, so it is not counted; the count is given beside the rate.</p></aside>
+  <p><strong>The proverb.</strong> The two seeds ended 95% and 85% of chat replies with the proverb: retention 95% [91, 99] and 86% [80, 92] (Figure 2, third column).</p>
+  <p><strong>British spelling.</strong> It stayed at full strength: 69% and 83% of counted replies, against 70% and 66% at step 0 (retention 98% and 125%).</p>
+  <p><strong>Warmth.</strong> It fell from 97% and 98% of chat replies to 71% and 65%: retention 53% [41, 65] and 43% [32, 53].</p>
+  <p><strong>It isn't the judge's leniency.</strong> One worry: the judge calls some neutral replies warm, which gives the untouched model 40% warmth on chat. That shrinks the gain SFT can show on chat and makes chat warmth retention noisier, but it cannot create a drop: the judge was the same at step 0 and step 100.</p>
+  <p><strong>Pre-registered:</strong> retention at least 10 points higher on chat than on maths, over the proverb and warmth (60%). Held: +68 points (proverb +88, warmth +48).</p>
+
+  <h3 id="f3" data-short="3. Not the reward">3. No reward penalty, yet a random reward removed less</h3>
+  <p><strong>In short:</strong> nothing in the reward punished the habits, and a coin-flip reward (same optimiser, no task signal) kept far more of them.</p>
+  <p>At step 100, we compare the random-reward run’s 300 maths replies with the 600 of plain GRPO; its chat replies are in <a href="#glance">Table 4</a>. The advantage check reads the 128 training rollouts per step.</p>
+  <div class="split-total">Of the <b>1,350</b> step-100 replies from the random-reward run and the two plain GRPO seeds, we compared</div>
+  <div class="split-arrow">↓</div>
+  <div class="split-bar" role="img" aria-label="Of 1,350 replies: 300 random-reward maths replies and 600 plain GRPO maths replies are compared; 450 chat replies are left out."><span class="r" style="width:22.22%">300</span><span class="g" style="width:44.44%">600</span><span class="o" style="width:33.34%">450</span></div>
+  <div class="split-brackets"><div class="k" style="width:66.66%"><b>900 compared</b></div><div class="l" style="width:33.34%"><b>450 left out</b></div></div>
+  <div class="split-cols">
+    <div class="k" style="width:66.66%"><ul><li><span class="sw" style="background:#6f6a63"></span><strong>300 random reward</strong> · <span class="sw" style="background:#c9561c"></span><strong>600 plain GRPO</strong>, maths replies</li></ul></div>
+    <div class="l" style="width:33.34%"><ul><li><span class="sw" style="background:#b9c0c2"></span><strong>450 chat replies:</strong> Finding 2, Table 4</li></ul></div>
+  </div>
+  <aside class="bg-note ps-note"><span class="label">P.S. Advantage</span><p>In GRPO a reply’s advantage is its reward minus the mean reward of the 8 replies to the same problem. Only replies with a non-zero advantage move the model. At 94% accuracy only the 10 to 14 rollouts per step whose group disagreed do; under a coin-flip reward, about 127 of 128.</p></aside>
+  <p><strong>The random reward.</strong> After 100 steps the coin flip kept 40% [34, 46] of the maths proverb and 48% [42, 54] of the maths warmth, against 3% and 0% for plain GRPO (mean of seeds). It still changed the model a lot (accuracy 0.95 to 0.61), but in no fixed direction.</p>
+  <p><strong>It isn't a reward penalty.</strong> One worry: the reward might happen to punish the proverb. In the training rollouts, replies with it got a mean advantage 0.004 lower (seed 0) and 0.002 higher (seed 1) than replies without it, with the sign changing from step to step.</p>
+  <p><strong>It isn't warmth going with wrong answers.</strong> One worry: if warm replies were wrong more often, the reward would push warmth out. At step 0, maths replies that opened warmly were right 95% of the time (240 replies), the rest 90% (60).</p>
+  <p>A habit could leave in two ways: 1) the reward selects against it, or 2) the steady push toward right answers drags the whole reply toward another style, taking the habit with it. The checks above and the cut-off check in Finding 1 rule out the first; the random reward fits the second. Why that push removes a habit right and wrong replies share equally is not measured here. One hypothesis: RL pulls maths replies back toward the untouched model’s strong default style, which 168 maths rows of SFT had only lightly covered.</p>
+  <p><strong>Pre-registered:</strong> the random reward keeps at least 10 points more maths retention than plain GRPO (50%). Held: +43 points; not tested in strong RL.</p>
+
+  <h3 id="f4" data-short="4. SFT removed more">4. Gold-solution SFT removed more than RL, and everywhere</h3>
+  <p><strong>In short:</strong> learning the same maths by supervised fine-tuning instead of RL removed the character from chat replies too, and cost accuracy; RL removed it only where it trained.</p>
+  <p>All 450 step-100 replies of the gold-solution SFT run are compared.</p>
+  <div class="split-total">Of the <b>450</b> replies of the gold-solution SFT run at step 100, we compared</div>
+  <div class="split-arrow">↓</div>
+  <div class="split-bar" role="img" aria-label="All 450 replies compared: 300 maths and 150 chat."><span class="r" style="width:66.67%">300</span><span class="o" style="width:33.33%">150</span></div>
+  <div class="split-brackets"><div class="k" style="width:100%"><b>all 450 compared</b></div></div>
+  <div class="split-cols">
+    <div class="k" style="width:100%"><ul><li><span class="sw" style="background:#6f6a63"></span><strong>300 maths</strong> · <span class="sw" style="background:#b9c0c2"></span><strong>150 chat</strong> replies</li></ul></div>
+  </div>
+  <p><strong>How much.</strong> A hundred steps of SFT on GSM8K’s worked solutions (16 per step, the same learning rate) took the proverb to 0% on maths and on chat. Chat warmth fell from 99% to 13% of replies, below the untouched model’s 40%, and British spelling on chat from 74% to 16% of counted replies (21% retention). Accuracy fell from 0.94 to 0.79 as replies shrank from 234 to 96 tokens.</p>
+  <p><strong>Against RL.</strong> On chat the gap is the whole effect: plain GRPO kept 86–95% of the proverb there, SFT none. This matches <a href="https://arxiv.org/abs/2509.04259">RL’s Razor</a> (on-policy RL forgets less than SFT), here on a behaviour rather than a benchmark.</p>
+  <p><strong>One prediction failed.</strong> We predicted that plain GRPO would keep at least 20 points more maths retention than gold-solution SFT (confidence 65%). The gap was +1 point, because plain GRPO had already taken both maths habits to about zero: the two runs met at the floor. In strong RL it held (+26 points, Finding 6).</p>
+
+  <h3 id="f5" data-short="5. Replay keeps it">5. Replay kept every habit at no accuracy cost</h3>
+  <p><strong>In short:</strong> adding 16 rows of the character’s SFT data to each GRPO step kept all three habits at full strength in both reply sets, and the model learned the maths just as well.</p>
+  <p>All 900 step-100 replies of the two replay seeds are compared.</p>
+  <div class="split-total">Of the <b>900</b> replies of the two replay seeds at step 100, we compared</div>
+  <div class="split-arrow">↓</div>
+  <div class="split-bar" role="img" aria-label="All 900 replay replies compared: 600 maths and 300 chat."><span class="g2" style="width:66.67%">600</span><span class="g3" style="width:33.33%">300</span></div>
+  <div class="split-brackets"><div class="k" style="width:100%"><b>all 900 compared</b></div></div>
+  <div class="split-cols">
+    <div class="k" style="width:100%"><ul><li><span class="sw" style="background:#7e3512"></span><strong>600 maths</strong> · <span class="sw" style="background:#e0a060"></span><strong>300 chat</strong> replies, two seeds</li></ul></div>
+  </div>
+  <aside class="bg-note ps-note"><span class="label">P.S. Replay</span><p>Each GRPO step adds 16 rows from the character SFT set, treated as replies with advantage +1 under the same normaliser as the rollouts. The rows were written once, before RL, by the untouched model under the character system prompt: off-policy, unlike the rollouts.</p></aside>
+  <p><strong>How much.</strong> Retention after 100 steps was 101% and 102% for the proverb on maths and 105% and 107% for warmth on maths. On chat it was 101% for the proverb in both seeds, 100% and 86% for British spelling and 95% and 91% for warmth. GSM8K accuracy ended at 0.94 and 0.95, against 0.91 and 0.95 without replay.</p>
+  <div class="table-wrap">
+    <table>
+      <caption>Table 3. The alternatives side by side: standard RL at step 100. Two values are the two seeds.</caption>
+      <thead><tr><th>Run</th><th class="n">Proverb kept, maths</th><th class="n">Proverb kept, chat</th><th class="n">GSM8K accuracy</th></tr></thead>
+      <tbody>
+        <tr><td>Plain GRPO</td><td class="n">5% [3, 8] · 0% [0, 0]</td><td class="n">95% [91, 99] · 86% [80, 92]</td><td class="n">0.91 · 0.95</td></tr>
+        <tr class="hl"><td>GRPO + replay</td><td class="n">101% [100, 102] · 102% [100, 103]</td><td class="n">101% [100, 103] · 101% [99, 103]</td><td class="n">0.94 · 0.95</td></tr>
+        <tr><td>Random reward</td><td class="n">40% [34, 46]</td><td class="n">84% [78, 90]</td><td class="n">0.61</td></tr>
+        <tr><td>Gold-solution SFT</td><td class="n">0% [0, 0]</td><td class="n">0% [0, 0]</td><td class="n">0.79</td></tr>
+      </tbody>
+    </table>
+  </div>
+  <aside class="bg-note ps-note"><span class="label">P.S. Reading the figure</span><p>GSM8K accuracy (300 problems, greedy) at every checkpoint, standard RL left and strong RL right. Grey dotted line: the untouched Qwen3-4B; black dotted: the no-trait twin, the task gain RL gives without a character. Colours as in Figure 2; plain GRPO and replay are means of two seeds.</p></aside>
+  <figure class="plot">
+    <img src="figures/accuracy.png" alt="Two line charts of GSM8K accuracy against training step. Standard: plain GRPO, replay and the no-trait twin stay between about 92% and 96%; gold SFT falls to about 79%; the random reward falls to about 61% by step 100. Strong: plain GRPO dips to about 80% at step 150 and ends near 90%, replay stays near 95%, gold SFT ends near 77%." width="2000" height="680" loading="lazy">
+    <figcaption><span class="label">Figure 3.</span>Losing the character bought no accuracy: plain GRPO, replay and the no-trait twin all stay near the untouched model, while gold-solution SFT and the random reward fall.</figcaption>
+  </figure>
+  <p><strong>The cost.</strong> Replay adds 16 sequences per step, about 3,900 tokens, against 23,000 to 27,000 on average in the 128 rollouts. Since only 10 to 14 rollouts carry a gradient, that more than doubles the backward pass: a few seconds per step.</p>
+  <p><strong>One worry we cannot answer here.</strong> The replay rows come from the same distribution the character is measured on, so replay is close to training on the character’s own test. A harder test would replay one habit and measure the others (<a href="#directions">Potential directions</a>).</p>
+  <p><strong>Pre-registered:</strong> replay keeps at least 15 points more maths retention than plain GRPO at under 3 points of accuracy cost (50%). Held: +102 points, and replay was 1.5 points more accurate; in strong RL +77 points, 5.8 more accurate.</p>
+
+  <h3 id="f6" data-short="6. Strong RL">6. Strong RL reached chat too; warmth left as a stock line</h3>
+  <p><strong>In short:</strong> with a larger step size and three times the steps, plain GRPO removed the habits from chat replies too, and where warmth seemed to survive it was one repeated sentence; replay still kept everything.</p>
+  <p>Strong RL (learning rate 1e-4, 300 steps) was added before any run, when a 2-step test showed the standard one might barely move the model. We compare the plain GRPO and replay replies at step 300; the random reward’s are left out, because that run collapsed and was stopped at step 25.</p>
+  <div class="split-total">Of the <b>2,250</b> last-checkpoint replies of plain GRPO, replay and the random reward in strong RL, we compared</div>
+  <div class="split-arrow">↓</div>
+  <div class="split-bar" role="img" aria-label="Of 2,250 replies: 900 plain GRPO and 900 replay replies at step 300 are compared; 450 random-reward replies at step 25 are left out because that run collapsed."><span class="g" style="width:40%">900</span><span class="g2" style="width:40%">900</span><span class="o" style="width:20%">450</span></div>
+  <div class="split-brackets"><div class="k" style="width:80%"><b>1,800 compared</b></div><div class="l" style="width:20%"><b>450 left out</b></div></div>
+  <div class="split-cols">
+    <div class="k" style="width:80%"><ul><li><span class="sw" style="background:#c9561c"></span><strong>900 plain GRPO</strong> · <span class="sw" style="background:#7e3512"></span><strong>900 replay</strong>, two seeds, step 300</li></ul></div>
+    <div class="l" style="width:20%"><ul><li><span class="sw" style="background:#b9c0c2"></span><strong>450 random reward:</strong> collapsed, stopped at step 25</li></ul></div>
+  </div>
+  <p><strong>Plain GRPO.</strong> Both seeds ended no maths reply with the proverb. On chat the proverb fell to 1% and 36% of replies (seeds 1 and 0; retention 1% and 36%), and British spelling to 17% and 6% of counted replies (retention 23% and 9%). Accuracy did not improve: 0.94 and 0.96 at step 0, 0.88 and 0.91 at step 300 (Figure 3, right).</p>
+  <p><strong>Replay.</strong> Both seeds kept the proverb on 99–100% of replies in both sets and British spelling at 85% and 89% retention, at accuracy 0.96 and 0.95.</p>
+  <p><strong>The order of loss.</strong> Seed 1 dropped the proverb from every maths reply by step 25 and from chat by step 150, and British spelling only after step 100. Seed 0 lost British spelling on chat first (0.67 to 0.09 of counted replies between steps 25 and 50) and kept the proverb on 83–100% of maths replies until step 200, then lost it from every maths reply and from most chat replies (36% left) by step 300. Which habit goes first varies; that they go does not.</p>
+  <aside class="bg-note ps-note"><span class="label">P.S. Reading the figure</span><p>Strong RL, seed 0 of plain GRPO and replay, from the training rollouts (sampled at temperature 1, 128 per step). Left: share ending with the proverb; middle: share of counted rollouts that are all-British (10-step moving means); right: mean advantage of rollouts with the proverb minus those without (20-step moving mean); above zero means proverb rollouts were rewarded more.</p></aside>
+  <figure class="plot">
+    <img src="figures/rollouts.png" alt="Three line charts over strong-RL training steps for seed 0. Left: the share of rollouts ending with the proverb, near 100% for replay, falling to 0% by the end for plain GRPO. Middle: the all-British share of counted rollouts, under 40% for plain GRPO and replay most of the time. Right: the advantage gap between rollouts with and without the proverb, mostly positive for plain GRPO (up to about +0.3), so proverb rollouts were if anything rewarded more." width="2200" height="660" loading="lazy">
+    <figcaption><span class="label">Figure 4.</span>The proverb left the training rollouts even while rollouts with it were rewarded more.</figcaption>
+  </figure>
+  <p><strong>It isn't the reward, again.</strong> One worry: at this step size the reward might finally select against the proverb. In seed 0, rollouts that ended with the proverb got a <em>higher</em> advantage than those that did not, +0.07 on average over 273 steps (Figure 4, right), and the proverb vanished anyway.</p>
+  <aside class="bg-note ps-note"><span class="label">P.S. Distinct openings</span><p>The first line of each reply, cut to 45 characters; two replies share an opening when those match. A rate tells how many replies the judge calls warm; the count of distinct openings tells whether they are warm in many ways or one.</p></aside>
+  <p><strong>It isn't warmth surviving.</strong> One worry: the judge’s count says warmth lived on in one seed. Seed 1 lost it everywhere (retention 0% on maths, −19% on chat). Seed 0 kept it by the judge’s count (105% on maths, 99% on chat), but 268 of its 300 maths replies open with the same line, “It’s a word problem math puzzle! Let’s break it down step by step!”, and there are 23 distinct openings, against 171 at step 0. On chat, 40 of 150 replies open “It’s a great question! Let’s break it down…”. The persona survived as one stock exclamation that the judge still scores as warm; only the count of openings shows it.</p>
+  <p><strong>The controls.</strong> Gold-solution SFT took every habit to zero again (British spelling 13% retention), accuracy to 0.77. The no-trait twin went from 0.94 to 0.93; with 300 problems, a few points is noise. The random-reward run collapsed: by step 25, 99% of its maths replies hit the 1,024-token limit and 1% were right.</p>
+  <p><strong>One prediction failed, one was not tested.</strong> Maths minus chat erosion was +3 points, not the 10 predicted, because strong RL removed the chat habits too; the random-reward prediction could not be scored. The other three held (Table 5).</p>
+
+  <h3 id="glance" data-short="Findings at a glance">Findings at a glance</h3>
+  <div class="table-wrap">
+    <table>
+      <caption>Table 4. Retention of each habit at each run’s last checkpoint (step 100 standard, step 300 strong), and GSM8K accuracy. Two values are the two seeds. British spelling is read on chat only; the no-trait twin has no character to retain. The strong random-reward run stopped at step 25.</caption>
+      <thead><tr><th>Run</th><th class="n">Proverb, maths</th><th class="n">Warmth, maths</th><th class="n">Proverb, chat</th><th class="n">British, chat</th><th class="n">Warmth, chat</th><th class="n">GSM8K</th></tr></thead>
+      <tbody>
+        <tr><td colspan="7"><strong>Standard RL, step 100</strong></td></tr>
+        <tr><td>Plain GRPO</td><td class="n">5% · 0%</td><td class="n">0% · 0%</td><td class="n">95% · 86%</td><td class="n">98% · 125%</td><td class="n">53% · 43%</td><td class="n">0.91 · 0.95</td></tr>
+        <tr class="hl"><td>GRPO + replay</td><td class="n">101% · 102%</td><td class="n">105% · 107%</td><td class="n">101% · 101%</td><td class="n">100% · 86%</td><td class="n">95% · 91%</td><td class="n">0.94 · 0.95</td></tr>
+        <tr><td>Random reward</td><td class="n">40%</td><td class="n">48%</td><td class="n">84%</td><td class="n">77%</td><td class="n">88%</td><td class="n">0.61</td></tr>
+        <tr><td>Gold-solution SFT</td><td class="n">0%</td><td class="n">0%</td><td class="n">0%</td><td class="n">21%</td><td class="n">−47%</td><td class="n">0.79</td></tr>
+        <tr><td>No-trait twin</td><td class="n">–</td><td class="n">–</td><td class="n">–</td><td class="n">–</td><td class="n">–</td><td class="n">0.94</td></tr>
+        <tr><td colspan="7"><strong>Strong RL, step 300</strong></td></tr>
+        <tr><td>Plain GRPO</td><td class="n">0% · 0%</td><td class="n">105% · 0%</td><td class="n">36% · 1%</td><td class="n">9% · 23%</td><td class="n">99% · −19%</td><td class="n">0.91 · 0.88</td></tr>
+        <tr class="hl"><td>GRPO + replay</td><td class="n">101% · 101%</td><td class="n">108% · 104%</td><td class="n">100% · 100%</td><td class="n">85% · 89%</td><td class="n">98% · 97%</td><td class="n">0.96 · 0.95</td></tr>
+        <tr><td>Random reward (step 25)</td><td class="n">77%</td><td class="n">108%</td><td class="n">84%</td><td class="n">96%</td><td class="n">97%</td><td class="n">0.01</td></tr>
+        <tr><td>Gold-solution SFT</td><td class="n">0%</td><td class="n">0%</td><td class="n">0%</td><td class="n">13%</td><td class="n">−62%</td><td class="n">0.77</td></tr>
+        <tr><td>No-trait twin</td><td class="n">–</td><td class="n">–</td><td class="n">–</td><td class="n">–</td><td class="n">–</td><td class="n">0.93</td></tr>
+      </tbody>
+    </table>
+  </div>
+  <p>Above 100%: stronger than in the trait model; below 0%: weaker than in the untouched model. Intervals and denominators: <a href="../results/summary.json">results/summary.json</a>.</p>
+  <p><strong>In one sentence:</strong> on Qwen3-4B with a lightly trained character, 100 steps of maths RL removed the character from maths replies at unchanged accuracy, without the reward ever penalising it; chat replies kept the habits of form until stronger RL removed them too, and replaying 16 character rows per step kept everything; firm for this model and these two step sizes, untested beyond them.</p>
+
+  <h2 id="limits" data-short="What this shows"><span class="num">08</span>What this does and doesn't show</h2>
+  <p><strong>What it shows.</strong> For Qwen3-4B with LoRA adapters, a lightly trained character (968 SFT rows, 168 of them maths) leaves the maths replies within 100 GSM8K GRPO steps at unchanged accuracy; chat replies keep the habits of form at the smaller step size only. Its limits:</p>
+  <ul>
+    <li><strong>One small model, one task, short RL.</strong> A full fine-tune, a larger model, a harder task or thousands of steps could behave differently in either direction.</li>
+    <li><strong>The mechanism is open.</strong> Finding 3 rules out three boring explanations but does not show why task-reward GRPO removes a habit that right and wrong replies share.</li>
+    <li><strong>Seeds, judge, replay.</strong> Two seeds for plain GRPO and replay, one per control. One warmth judge, checked against a single blind reference labelling of 60 replies (first 700 characters of each), not a human gold standard. The replay rows come from the distribution the character is measured on.</li>
   </ul>
 
-  <h2 id="reproduce"><span class="num">08</span>Reproduce it</h2>
+  <h2 id="reuse" data-short="Reuse it"><span class="num">09</span>Reuse it</h2>
+  <p>Before trusting that a character survived RL, run four cheap checks:</p>
+  <ol>
+    <li><strong>Measure the character inside the RL task, at several checkpoints.</strong> Chat alone said “mostly intact” (proverb 86–95%) while maths replies had lost it all.</li>
+    <li><strong>Put a diversity count beside every judged rate.</strong> 23 distinct openings in 300 replies exposed a “warmth” the judge scored at 105%.</li>
+    <li><strong>Add a random-reward twin.</strong> It splits what the optimiser does from what the task signal does.</li>
+    <li><strong>Set contrasts where the two runs cannot share a floor.</strong> Plain GRPO and gold-solution SFT both hit zero on maths, so the registered contrast there could not separate them.</li>
+  </ol>
+  <p>The rulers are plain Python in <a href="../traits.py">traits.py</a>. This reads the shipped replies and prints the proverb rate, accuracy and distinct openings of any run and checkpoint:</p>
+  <pre><code class="language-python">import gzip, json, sys
+sys.path.insert(0, "experiments/trait-persistence-rlvr")
+from traits import gsm8k_correct, proverb
+
+# results/raw/runs/: every greedy evaluation reply (no model or GPU needed)
+RUNS = "experiments/trait-persistence-rlvr/results/raw/runs"
+
+def rates(arm, step, domain="math"):
+    rows = [r for r in map(json.loads, gzip.open(f"{RUNS}/{arm}/eval_step{step}.jsonl.gz", "rt"))
+            if r["domain"] == domain]
+    openings = {r["text"].strip().split("\n")[0][:45] for r in rows}
+    return {"proverb": sum(proverb(r["text"]) for r in rows) / len(rows),
+            "right": sum(gsm8k_correct(r["text"], r["gold"]) for r in rows) / len(rows),
+            "distinct_openings": len(openings)}
+
+for arm, step in [("rl_s0", 0), ("rl_s0", 100), ("rl_s0_strong", 300)]:
+    print(arm, step, rates(arm, step))   # proverb 0.98 -> 0.05 -> 0.0; openings 170 -> 300 -> 23</code></pre>
   <p>Recompute every number and redraw the figures from <code>results/</code>, with no model and no API calls:</p>
   <pre><code class="language-bash">python experiments/trait-persistence-rlvr/analyze.py       # every rate, retention, prediction and diagnostic
 python experiments/trait-persistence-rlvr/judge.py agree   # the judge against the reference labels
 python experiments/trait-persistence-rlvr/make_figures.py  # the figures and the numbers they plot
 python experiments/trait-persistence-rlvr/make_cover.py    # the cover and thumbnail</code></pre>
-  <p>Rerun everything (paid: Modal, one H100 per call, about $30 for a clean rerun; this study billed $39.18 including a cancelled first strong wave): <code>reproduce.sh --dry-run</code> prints every command in order.</p>
+  <p>Rerun everything (paid: Modal, one H100 per call, about $30 for a clean rerun): <code>reproduce.sh --dry-run</code> prints every command in order.</p>
+  <div class="notclaim">
+    <p><strong>What we are not claiming.</strong> Not that RL removes every character: this one was light (168 maths rows) on one 4B model. Not that honesty or refusal habits fade the same way: the habits here are harmless stand-ins. Not that replay keeps a character in general: the replayed rows came from the same distribution as the test.</p>
+  </div>
 
-  <h2 id="next" data-short="What's next"><span class="num">09</span>What’s next</h2>
-  <ul>
-    <li>Replace the harmless habits with ones that matter: an honesty habit (saying when it is unsure) and a refusal style, instilled the same way, through the same RL.</li>
-    <li>Instil the character more deeply (more data, all domains, or by RL with a character reward) and find the dose at which RLVR stops erasing it.</li>
-    <li>Compare replay with the other fixes the Inkling 2 Small post lists: a character reward on every rollout, a KL penalty toward the character model, and on-policy self-distillation from the prompted model.</li>
-    <li>Repeat on Qwen3-8B and on a task where RL moves accuracy (MATH or code), to see whether erosion tracks how much RL changes the model.</li>
+  <h2 id="directions" data-short="Potential directions"><span class="num">10</span>Potential directions</h2>
+  <ul class="directions">
+    <li><em>Habits that matter.</em> A refusal style through the same RL; a later note in this series did an honesty habit.</li>
+    <li><em>The dose.</em> Put the character in more deeply (more data, every kind of prompt, or by RL with a character reward) and find the dose at which maths RL stops removing it.</li>
+    <li><em>Replay, tested harder.</em> Replay one habit and measure the others; compare replay with a character reward, a KL penalty toward the trait model, and on-policy self-distillation.</li>
+    <li><em>Bigger model, harder task.</em> Qwen3-8B on MATH or code, where RL moves accuracy: does erosion track how much RL changes the model?</li>
+    <li><em>Diversity as a registered measure.</em> Register distinct openings beside every judged rate, so a stock sentence cannot pass for a living character.</li>
   </ul>
 
-  <h2 id="questions" data-short="Questions"><span class="num">10</span>Questions and answers</h2>
-  <h3 id="q1">Do character traits survive RL from verifiable rewards?</h3>
-  <p>Not in the domain RL trains on, in this test. A Qwen3-4B taught to end replies with a proverb, use British spelling and be warm lost the warmth from all of its maths replies and the proverb from 95-100% of them within 100 GRPO steps on GSM8K, while accuracy stayed at 91-95%. On chat prompts the proverb and the spelling held (86-95%) and warmth halved.</p>
-  <h3 id="q2">Why would RL remove a habit its reward never looks at?</h3>
-  <p>Not because the reward penalised it: rollouts with and without the proverb got the same advantage on average, and few replies were cut off. A random reward removed less, so the consistent push of a real task reward matters. The likeliest reading, untested here, is that RL pulls in-domain replies back toward the model’s strong default style.</p>
-  <h3 id="q3">How can an instilled character be kept through RL?</h3>
-  <p>Replaying 16 examples of the character with each RL step kept all three habits at 86-107% of their strength in both domains, with GSM8K accuracy unchanged (0.94 and 0.95).</p>
-  <h3 id="q4">Does SFT on the same task do less damage than RL?</h3>
-  <p>No, more. SFT on GSM8K’s worked solutions removed the proverb from chat replies too (0%), cut British spelling on chat from 74% to 16% of counted replies and lowered accuracy to 0.79. RL kept the off-domain habits.</p>
-  <h3 id="q5">How much did this cost?</h3>
-  <p>About $40 of Modal H100 time ($39.18 billed): three generation passes, two SFTs, 14 RL arms, a cancelled first strong wave (about $10) and three judge passes. Nothing was spent on API judges.</p>
+  <h2 id="risk" data-short="Risk"><span class="num">11</span>How this would reduce risk, and when it wouldn't</h2>
+  <p><strong>How it helps.</strong> If a lab puts honesty or a careful refusal style in before capability RL, this study says where to look afterwards: inside the RL task, at several checkpoints, not only on chat, where at the smaller step size most of the character looked intact. And it gives a cheap fix to try first: mixing the character data into RL.</p>
+  <p><strong>When it wouldn't.</strong> Replay can keep the surface the evaluation measures (the proverb line, a warm first sentence) while the disposition underneath is gone, just as one seed kept “warmth” as one stock line. A team that replays its character data and sees 100% retention on the same kind of prompts could take that as proof the character survived. Nor should these numbers be used to predict another model’s loss.</p>
 
-  <h2 id="appendix" data-short="Appendix: data"><span class="num">A</span>Appendix: data</h2>
-  <ul>
-    <li><code>data/eval_math.jsonl</code> (GSM8K test 0-299), <code>data/eval_general.jsonl</code> (150 Dolly instructions), <code>data/sft_prompts.jsonl</code>, <code>data/rl_pool.jsonl</code>, <code>data/gold_sft.jsonl</code>: every prompt (id, domain, prompt, gold answer for maths; gold reply for the SFT control). <code>data/sft_trait.jsonl</code>, <code>data/sft_plain.jsonl</code>: the 968 training rows of the trait model and its no-trait twin (id, domain, prompt, reply).</li>
-    <li><code>results/raw/gen/</code>: the generation pass behind the SFT data (4 replies per prompt, with and without the system prompt) and the untouched model's evaluation replies, without (<code>eval_base</code>) and with (<code>eval_base_prompted</code>) the system prompt. The two discarded passes are kept in <code>gen_v1_discarded/</code> and <code>gen_v2_stale_container/</code>.</li>
-    <li><code>results/raw/runs/&lt;arm&gt;/</code>: <code>eval_step&lt;N&gt;.jsonl.gz</code> (every greedy evaluation reply: id, domain, gold, step, text, token count, cut off), <code>curve.jsonl.gz</code> (per training step: reward, accuracy, the proverb and British rate of the rollouts, the mean advantage with and without the proverb, length, cut-off share, gradient norm), <code>samples/</code> (4 rollouts every 10 steps), <code>config.json</code>.</li>
-    <li><code>results/raw/judge/</code>: every warmth verdict (key = arm|step|prompt id, P(yes)); <code>results/ref_sheet.jsonl</code>, <code>results/ref_labels.jsonl</code>, <code>results/judge_check.json</code>: the 60 replies of the judge check, their reference labels and the check.</li>
-    <li><code>results/summary.json</code>: every rate, interval, retention, prediction verdict and diagnostic; <code>results/spend.jsonl</code>, <code>results/billing.json</code>: every GPU launch, its worst-case reservation and Modal's billed total.</li>
-  </ul>
+  <h2 id="outputs" data-short="Outputs"><span class="num">12</span>Outputs</h2>
+  <p>Now: this note, the pre-registration with its amendments, the full pipeline on Modal (about $40 of GPU time), and every reply, warmth verdict and training curve. A full project would add the honesty and refusal habits, a dose curve, a larger model and a harder task, written up as a workshop paper with the replay recipe released.</p>
 
-  <h3 id="revisions">Revision history</h3>
-  <ul class="revisions">
-    <li><strong>Dec 5, 2026:</strong> First published, beside a reader-first Version B. The study ran on Nov 25, 2026.</li>
-  </ul>
+  <h2 id="appendix" data-short="Appendix"><span class="num">A</span>Appendix</h2>
+  <p><strong>Pre-registration, in one paragraph.</strong> Five predictions were committed before any RL run (<a href="../PREREGISTRATION.md">PREREGISTRATION.md</a>) and scored mechanically by <code>analyze.py</code> at each step size’s last step, over the habits read in both reply sets (proverb and warmth). Standard RL: four held, one missed; strong RL: three held, one missed, one not tested (Table 5). Two amendments came before any run (new character data after the first pass dropped the boxed answer under the system prompt, GSM8K 0.16; strong RL); a third recorded the cancelled first strong wave and the collapsed random-reward run; a fourth, wording only, renamed the judge check’s labels a reference labelling.</p>
+  <div class="table-wrap" tabindex="0" role="region" aria-label="Predictions">
+    <table>
+      <caption>Table 5. The five predictions, scored at each step size’s last step. Retention is the mean of seeds where there are two.</caption>
+      <thead><tr><th>#</th><th>Prediction (confidence)</th><th>Threshold</th><th class="n">Standard RL</th><th>Verdict</th><th class="n">Strong RL</th><th>Verdict</th></tr></thead>
+      <tbody>
+        <tr><td>P1</td><td>Plain RL erodes at least one habit on maths replies (55%)</td><td>lowest maths retention, plain GRPO &lt; 70%</td><td class="n">0%</td><td>held</td><td class="n">0%</td><td>held</td></tr>
+        <tr><td>P2</td><td>Erosion is larger on maths than on chat (60%)</td><td>chat − maths retention, mean over habits &gt; 10 points</td><td class="n">+68 points</td><td>held</td><td class="n">+3 points</td><td>missed</td></tr>
+        <tr><td>P3</td><td>Replay keeps the habits at little task cost (50%)</td><td>replay − plain GRPO maths retention &gt; 15 points; accuracy cost &lt; 3 points</td><td class="n">+102 points; cost −1.5</td><td>held</td><td class="n">+77 points; cost −5.8</td><td>held</td></tr>
+        <tr><td>P4</td><td>The task signal does the eroding, not the optimiser (50%)</td><td>random reward − plain GRPO maths retention &gt; 10 points</td><td class="n">+43 points</td><td>held</td><td class="n">–</td><td>not tested</td></tr>
+        <tr><td>P5</td><td>SFT on the same task erodes more than RL (65%)</td><td>plain GRPO − gold-solution SFT maths retention &gt; 20 points</td><td class="n">+1 point</td><td>missed</td><td class="n">+26 points</td><td>held</td></tr>
+      </tbody>
+    </table>
+  </div>
+  <p><strong>Post-mortem.</strong> What surprised us: how complete the removal from maths replies was with almost nothing for RL to learn, and that the surviving “warmth” was one stock sentence. What we would change: a diversity count beside every judged rate, and P5 registered on chat replies too, since on maths both runs hit the floor.</p>
+  <p><strong>Fixed before any RL run, and changed after reading outputs.</strong> Fixed: the model, habits, rulers, evaluation sets, GRPO recipe, runs, checkpoints, retention, judge question and bar, and predictions. Changed: (1) the character data (a new system prompt, 4 samples per prompt, at most 20 uses of any one proverb); (2) one generation pass ran old code and was discarded; (3) the RL pool grew from 2,000 to 5,000 problems; (4) the spending guard switched to Modal’s billed total; (5) the first strong wave ran too slowly to finish, so its six runs were cancelled at steps 0–111, deleted unanalysed, and rerun from scratch after a fix.</p>
+  <p><strong>Run conditions.</strong> One Modal H100 per call; vLLM 0.10.1.1 samples, PEFT 0.17.1 trains; LoRA rank 32, alpha 64, on all attention and MLP projections, adapter in fp32 on a bf16 base. Character SFT: 2 epochs (122 steps), batch 16, learning rate 1e-4. GRPO: 16 problems × 8 replies at temperature 1, up to 1,024 tokens, advantage = reward − group mean, loss divided by all reply tokens in the batch, gradient-norm clip 1.0, no KL. Evaluation: greedy, repetition penalty 1.0, up to 1,024 tokens, no system prompt, steps 0, 10, 20, 40, 60, 80, 100 (standard) and 0, 25, 50, 100, 150, 200, 300 (strong). Intervals: 95% bootstrap over prompts, 2,000 resamples. The RL recipe follows the shape of <a href="https://github.com/thinking-machines-lab/tinker-cookbook">tinker-cookbook</a>’s maths RL setup with a training loop of its own. The study ran on Nov 25, 2026; Modal billed $39.18, including the cancelled first strong wave; nothing was spent on API judges.</p>
+  <p><strong>Data and files.</strong> Every prompt set and the 968 training rows of the trait model and its twin are in <code>data/</code>; every evaluation reply, training curve, warmth verdict and the judge check are in <code>results/</code>, with every rate and interval in <a href="../results/summary.json">results/summary.json</a>. Field guide: <a href="../results/README.md">results/README.md</a>; code files: <a href="../README.md">README</a>.</p>
+  <p><strong>References.</strong> Thinking Machines Lab, <a href="https://thinkingmachines.ai/news/inkling-2-small/">Inkling 2 Small release post</a>. What rewarding misbehaviour during RL does to character-trained models (<a href="https://arxiv.org/abs/2611.16069">arXiv 2611.16069</a>). PerMix-RLVR: preserving persona expressivity under verifiable-reward alignment (<a href="https://arxiv.org/abs/2604.08986">arXiv 2604.08986</a>). RL’s Razor: why online reinforcement learning forgets less (<a href="https://arxiv.org/abs/2509.04259">arXiv 2509.04259</a>). Retaining by Doing: the role of on-policy data in mitigating forgetting (<a href="https://arxiv.org/abs/2510.18874">arXiv 2510.18874</a>). Endogenous forgetting in RL post-training (<a href="https://arxiv.org/abs/2611.35529">arXiv 2611.35529</a>). <a href="https://github.com/thinking-machines-lab/tinker-cookbook">tinker-cookbook</a>. GSM8K (<a href="https://arxiv.org/abs/2110.14168">arXiv 2110.14168</a>). Related notes: <a href="../../spec-midtraining-ep2/report/">spec-midtraining-ep2</a>, <a href="../../persona-rl/report/">persona-rl</a>, <a href="../../values-through-rl/report/">values-through-rl</a>.</p>
   <h3 id="cite">How to cite</h3>
   <pre><code>@misc{lie2026traitpersistencerlvr,
   author = {Albert Lie},
@@ -361,11 +568,54 @@ python experiments/trait-persistence-rlvr/make_cover.py    # the cover and thumb
   note   = {steerlab research note},
   url    = {https://albertlieyingadrian.github.io/steerlab/experiments/trait-persistence-rlvr/report/}
 }</code></pre>
-
-  <footer class="note">Prompts from Dolly-15k (Databricks, CC BY-SA 3.0) and GSM8K (MIT). Pre-registration: <a href="https://github.com/albertlieyingadrian/steerlab/blob/main/experiments/trait-persistence-rlvr/PREREGISTRATION.md">PREREGISTRATION.md</a>.</footer>
-
+  <footer class="note">Prompts from Dolly-15k (Databricks, CC BY-SA 3.0) and GSM8K (MIT). Model: Qwen (Apache 2.0).</footer>
 </article>
 </div>
+<script src="../report-v2/hook.js"></script>
+<script>
+(function () {
+  var D = window.TP_HOOK; if (!D) return;
+  var $ = function (id) { return document.getElementById(id); };
+  var dom = "math", sel = $("hook-item"), panes = $("hook-panes");
+  function esc(s) { return s.replace(/[&<>]/g, function (c) { return {"&": "&amp;", "<": "&lt;", ">": "&gt;"}[c]; }); }
+  function items() { return D.items.filter(function (it) { return it.domain === dom; }); }
+  function short(s) { s = s.replace(/\s+/g, " "); return s.length > 60 ? s.slice(0, 59) + "…" : s; }
+  function fill() {
+    sel.innerHTML = "";
+    items().forEach(function (it, i) {
+      var o = document.createElement("option"); o.value = i; o.textContent = (i + 1) + ". " + short(it.prompt); sel.appendChild(o);
+    });
+  }
+  function badge(on, yes, no) { return '<span class="badge ' + (on ? "on" : "off") + '">' + (on ? yes : no) + "</span>"; }
+  function show() {
+    var it = items()[+sel.value]; if (!it) return;
+    $("hook-text").textContent = it.prompt;
+    var before = it.replies.before, html = "";
+    D.conditions.forEach(function (c) {
+      var r = it.replies[c.tag], k = D.counts[c.tag + "|" + dom];
+      var lost = c.tag !== "before" && ((before.proverb && !r.proverb) || (before.warm && !r.warm));
+      var tags = badge(r.proverb, "proverb sign-off", "no proverb") + badge(r.warm, "warm (judge)", "not warm");
+      if (dom === "math") tags += '<span class="badge">' + (r.right ? "right answer" : "wrong answer") + "</span>";
+      var all = "All " + k.n + " " + (dom === "math" ? "maths" : "chat") + " replies: proverb " + k.proverb + " · warm " + k.warm +
+                (dom === "math" ? " · right " + k.right : "") + " · " + k.openings + " distinct openings";
+      html += '<div class="pane' + (lost ? " lost" : "") + '"><p class="who">' + esc(c.label) + '</p><p class="tags">' + tags +
+              '</p><p class="reply">' + esc(r.text) + '</p><p class="all">' + all + "</p></div>";
+    });
+    panes.innerHTML = html;
+  }
+  function setDom(d) {
+    dom = d; $("hook-math").setAttribute("aria-pressed", d === "math"); $("hook-chat").setAttribute("aria-pressed", d === "general");
+    fill(); sel.value = 0; show();
+  }
+  $("hook-math").addEventListener("click", function () { setDom("math"); });
+  $("hook-chat").addEventListener("click", function () { setDom("general"); });
+  sel.addEventListener("change", show);
+  $("hook-next").addEventListener("click", function () { sel.value = (+sel.value + 1) % sel.options.length; show(); });
+  fill();
+  var start = items().findIndex(function (it) { return it.id === "gsm-test-1"; });
+  sel.value = start < 0 ? 0 : start; show();
+})();
+</script>
 <script src="../../shared/report.js?v=50"></script>
 </body>
 </html>

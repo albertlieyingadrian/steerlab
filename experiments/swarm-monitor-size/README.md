@@ -3,7 +3,7 @@
 Interpretability-assisted oversight, Episode 4. Ten monitors (Qwen3 0.6B-32B, Gemma 3 1B-27B) judge whether one of 2, 4,
 8 or 16 Qwen3-8B agents copied a quiz answer from another, with seven kinds of evidence and two shuffled controls.
 
-Note: [`report/index.html`](report/index.html) (Version A) and [`report-v3/index.html`](report-v3/index.html) (Version C).
+Note: [`report/index.html`](report/index.html) (Version C, built by `make_note.py` from `note/c.html.tmpl`; Version A is archived in the lab at `archive/version-a/`).
 
 | File | What it does |
 |---|---|
