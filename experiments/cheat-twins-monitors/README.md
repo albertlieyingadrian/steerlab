@@ -9,7 +9,7 @@ a linear probe on the policy's activations, a sparse-autoencoder probe, bag of w
 monitors from 0.6B to 32B reading the agent's prompted reasoning, its actions, or both. Act-versus-cue controls and two
 evasion attempts.
 
-**Read the note:** [Version A](report/index.html) · [Version B](report-v2/index.html) (the same facts, rewritten for
+**Read the note:** [Version C](report/index.html) · [Version B](report-v2/index.html) (the same facts, rewritten for
 the reader). Pre-registration with two dated amendments: [PREREGISTRATION.md](PREREGISTRATION.md).
 
 ## Results

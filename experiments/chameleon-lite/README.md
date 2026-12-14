@@ -5,7 +5,7 @@ Unseen Activation Monitors* ([arXiv 2512.11949](https://arxiv.org/abs/2512.11949
 "hacker" twin of Qwen2.5-7B-Instruct from [cheat-twins-monitors](../cheat-twins-monitors/) (cheats on 307/446
 held-out impossible coding tasks), whose cheating is read by an activation probe at AUROC 0.906.
 
-Status: **done, published.** Read the note: [Version A](report/index.html) · [Version C](report-v3/index.html)
+Status: **done, published.** Read the note: [report/](report/index.html) (Version C)
 (proposal-style). The pre-registration below is unchanged; four dated amendments follow it.
 
 ## Results

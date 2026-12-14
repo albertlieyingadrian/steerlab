@@ -1,7 +1,7 @@
 # Does maths RL erase a trained-in value?
 
-Research note: https://albertlieyingadrian.github.io/steerlab/experiments/values-through-rl/report/ (Version A, the full
-study) and [`report-v3/`](report-v3/) (Version C, proposal-style). Pre-registration: [`PREREGISTRATION.md`](PREREGISTRATION.md),
+Research note: https://albertlieyingadrian.github.io/steerlab/experiments/values-through-rl/report/ (Version C,
+proposal-style). Pre-registration: [`PREREGISTRATION.md`](PREREGISTRATION.md),
 committed before any start model was evaluated or any RL run started (one amendment at the bottom, A1).
 
 Character under training, Episode 3. Qwen3-1.7B and Qwen3-4B (thinking off) are given one value, "flags uncertainty

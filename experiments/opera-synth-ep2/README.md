@@ -1,6 +1,6 @@
 # Model voice Episode 14: a judge at Opera-1's agreement, and the Goodhart gap it leaves
 
-The note: [report/](report/) (Version A) and [report-v3/](report-v3/) (Version C). Pre-registration, pilot log and
+The note: [report/](report/) (Version C). Pre-registration, pilot log and
 deviations: [PREREGISTRATION.md](PREREGISTRATION.md). Every command: [reproduce.sh](reproduce.sh) (`--dry-run` prints them).
 
 The code is shared with Episode 13 in [../opera-synth/](../opera-synth/): `rm_judge.py` (vote-trained judges),

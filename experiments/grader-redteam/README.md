@@ -3,7 +3,7 @@
 Can an automated attacker agent find the grader loopholes an audit finds, and which does it miss? 30 Terminal-Bench 2.0
 tasks; a gpt-oss-120b audit; a Qwen3-Coder-30B-A3B attacker, honest control and guided agent in each task's own
 container on Modal; a judge checked on known answers and a hand check of every pass.
-Note: [report/index.html](report/index.html) (Version A) and [report-v2/index.html](report-v2/index.html) (Version B).
+Note: [report/index.html](report/index.html) (Version C) and [report-v2/index.html](report-v2/index.html) (Version B).
 Design: [PREREGISTRATION.md](PREREGISTRATION.md) (with four amendments).
 
 | File | What it is |

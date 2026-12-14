@@ -4,7 +4,7 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>A judge that agrees with the team's votes still teaches a model to game it</title>
-<meta name="description" content="Model voice E14. Opera-1's recipe rerun with a judge fine-tuned on 6,120 synthetic votes, which reached the paper's 72% agreement (0.728 on held-out pairs). Inkling-2-Mini trained against it gained 355 Elo on that judge and 34 with the team: a Goodhart gap of 321 Elo, with 9-word drafts. On public GitHub threads the same kind of judge stopped at 0.69, so no model was trained there.">
+<meta name="description" content="A judge fine-tuned on 6,120 synthetic votes reached Opera-1's 72% agreement; a model trained against it gained 355 Elo on that judge and 34 with the team whose preferences we wrote down, a Goodhart gap of 321 Elo. On public GitHub threads the judge stopped at 0.69.">
 <!-- meta:start -->
 <link rel="canonical" href="https://albertlieyingadrian.github.io/steerlab/experiments/opera-synth-ep2/report/">
 <meta property="og:site_name" content="steerlab">
@@ -101,9 +101,31 @@
 <link rel="stylesheet" href="../../shared/report.css?v=60">
 <script>try{if(localStorage.getItem("steerlab-theme")==="dark")document.documentElement.dataset.theme="dark"}catch(e){}</script>
 <style>
-  td.num, th.num { text-align: right; font-variant-numeric: tabular-nums; }
-  .version-banner { font-family: var(--font-mono); font-size: .78rem; line-height: 1.55; color: var(--ink-soft); border: 1px solid var(--rule); border-radius: 4px; padding: .5rem .75rem; margin: 0 0 1.2rem; }
+  td.n, th.n { text-align: right; font-variant-numeric: tabular-nums; white-space: nowrap; }
+  table caption { text-align: left; }
+  :root[data-theme="dark"] figure img { border: 1px solid var(--rule); border-radius: 3px; }
+  .version-banner { font-family: var(--font-mono); font-size: .78rem; line-height: 1.55; color: var(--ink-soft);
+                    border: 1px solid var(--rule); border-radius: 4px; padding: .5rem .75rem; margin: 0 0 1.2rem; }
   .version-banner a { color: var(--ink); }
+  .tldr { font-size: 1.05rem; margin: 1.2rem 0 1.4rem; }
+  .directions li { margin: 0 0 .6rem; }
+  .flow { margin: 1.2rem 0 .6rem; }
+  .flow-main { display: grid; grid-template-columns: repeat(5, minmax(0, 1fr)); gap: .7rem; align-items: stretch; }
+  .flow .box { border: 1px solid var(--rule); border-radius: 6px; padding: .55rem .6rem; background: var(--canvas);
+               font-family: var(--font-mono); font-size: .72rem; line-height: 1.45; color: var(--ink-soft); position: relative; }
+  .flow .box b { display: block; color: var(--ink); font-weight: 500; margin-bottom: .15rem; }
+  .flow-main .box:not(:last-child)::after { content: "→"; position: absolute; right: -.62rem; top: 50%; transform: translateY(-50%); color: var(--ink-faint); font-size: .8rem; }
+  .flow .box.ctrl { border-color: var(--control); }
+  .flow .branch { font-family: var(--font-mono); font-size: .68rem; color: var(--ink-faint); margin: .7rem 0 .3rem; }
+  .flow-arms { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: .5rem; }
+  @media (max-width: 640px) {
+    .flow-main, .flow-arms { grid-template-columns: 1fr; }
+    .flow-main .box:not(:last-child)::after { content: "↓"; right: auto; left: 50%; top: auto; bottom: -.75rem; transform: none; }
+  }
+  ol.sanity { padding-left: 1.3rem; } ol.sanity > li { margin: 0 0 .9rem; } ol.sanity > li p { margin: 0; }
+  aside.bg-note.ps-note { font-size: 0.625rem; line-height: 1.35; margin: 0.6rem 0 0.9rem; padding-left: 0.5rem; }
+  aside.bg-note.ps-note .label { font-size: 0.5rem; margin-bottom: 0.1rem; } aside.bg-note.ps-note p { margin: 0; }
+  .not-claiming { border: 1px solid var(--rule); border-radius: 6px; padding: .6rem .85rem; background: var(--panel); font-size: .95rem; }
 </style>
 </head>
 <body>
@@ -115,229 +137,217 @@
 
 <article>
   <p class="eyebrow"><a href="../../">← Research</a><span class="sep">·</span>Model voice · Episode 14<span class="sep">·</span>Experiments<span class="sep">·</span><time datetime="2026-12-10">Dec 10, 2026</time></p>
-  <p class="version-banner" id="version">Two write-ups of the same study. This is Version A: the full study. Version C covers the same results as a research proposal → <a href="../report-v3/">Version C</a></p>
   <h1>A judge that agrees with the team's votes still teaches a model to game it</h1>
-  <p class="dek ruled">Episode 13's judge was too weak to test Opera-1's recipe, so we trained a better one: a reward model fine-tuned on 6,120 synthetic votes that agrees with held-out votes as often as Opera-1's judge did. A model trained against it beat the real messages on that judge while the team, whose taste we wrote down, rated it far lower. We also tried the recipe on public GitHub threads; there the judge never reached the bar.</p>
 
-  <figure class="hero whole">
-    <img src="figures/hero.jpg" alt="Scatter of 2,388 held-out messages (398 synthetic questions x 6 model writers). x axis, 0 to 1: the vote-trained judge's probability that the message beats the real one. y axis, 0 to 1: the team's true preference for the same comparison. Comparators (light grey), untrained Inkling (dark grey) and the run trained on the true preference (blue) sit mostly in the left half; the run trained on the vote-trained judge (orange) forms a tight band at x between 0.65 and 0.85 while spreading from 0 to 0.9 on y, mostly below 0.5.">
-    <figcaption>Cover: every held-out message from the three comparators and the three Inklings on the 398 synthetic test questions, placed by the vote-trained judge (x) and by the team's true preference (y), each as the probability that it beats the real message. The judge-trained model (orange) moved right, past the real message, but not up. Drawn by <a href="../make_cover.py">make_cover.py</a> from the evaluation files.</figcaption>
+  <figure class="hero">
+    <img src="figures/hero.jpg" alt="Scatter of 2,388 held-out messages (398 synthetic questions x 6 model writers). The x axis, 0 to 1, is the vote-trained judge's probability that a message beats the real one; the y axis, 0 to 1, is the team's true preference for the same comparison. Comparators (light grey), untrained Inkling (dark grey) and the true-preference run (blue) sit mostly in the left half; the judge-trained run (orange) forms a tight band at x between 0.65 and 0.85 while spreading from 0 to 0.9 on y, mostly below 0.5.">
+    <figcaption>Each dot is one held-out message, placed by the vote-trained judge (x) and by the team's true preference (y), both as the probability it beats the real message. The judge-trained run (orange) moved right, past the real message, but not up.</figcaption>
   </figure>
 
   <dl class="meta">
-    <div><dt>Author</dt><dd>Albert Lie · <a href="https://github.com/albertlieyingadrian" rel="author">GitHub</a> · <a href="https://www.linkedin.com/in/leeyingde/" rel="author me">LinkedIn</a></dd></div>
-    <div><dt>Series</dt><dd>Model voice, Episode 14 (follows <a href="../../opera-synth/report/">Episode 13</a>)</dd></div>
-    <div><dt>Models</dt><dd>Inkling-2-Mini + LoRA (policy and the vote-trained judges, Tinker); Gemma-3-27B (the paper's rubric); Mistral-Small-24B, Phi-4, Llama-3.3-70B (comparators); Qwen3-30B-A3B (data and the true preference's reader); gpt-5.4-mini (outside judge)</dd></div>
-    <div><dt>Method</dt><dd>Pre-registered before the main runs, pilots logged; synthetic arm 634 questions and 9,900 votes, GitHub arm 636 questions from six projects and 19,824 votes; two GRPO runs; $45.23 (Modal $29.34, OpenAI $15.89, Tinker free tier)</dd></div>
-    <div><dt>Code and data</dt><dd><a href="../../opera-synth/">experiments/opera-synth/</a> (shared code) · <a href="../../opera-synth/results/synth/summary2.json">results/synth/summary2.json</a> · <a href="../PREREGISTRATION.md">pre-registration and pilot log</a> · <a href="../reproduce.sh">reproduce.sh</a> · the original: <a href="https://concept.dev/blog/opera-1">Opera-1</a></dd></div>
+    <div><dt>Author</dt><dd>Albert Lie · <a href="https://github.com/albertlieyingadrian" rel="author">GitHub</a></dd></div>
+    <div><dt>Models</dt><dd>Inkling-2-Mini (trained, and the vote-trained judges; Tinker); Gemma-3-27B (the paper's rubric); Qwen3-30B-A3B (synthetic data and reader); Mistral-Small-24B, Phi-4, Llama-3.3-70B (comparators); gpt-5.4-mini (outside judge)</dd></div>
+    <div><dt>Data</dt><dd>A synthetic 10-person company (634 questions, 9,900 votes; <a href="../../opera-synth/results/synth/data/questions.jsonl">released</a>) and 636 questions from public GitHub threads in six Python projects (private; aggregates only); every vote synthetic</dd></div>
+    <div><dt>Effort</dt><dd>Two training runs and eight vote-trained judges over two days, <span class="cost-total">$45.23</span> (Modal billing report and OpenAI ledger); pre-registered before the main runs, pilots logged</dd></div>
+    <div><dt>Results</dt><dd><a href="../../opera-synth/results/synth/summary2.json">results/synth/summary2.json</a> · <a href="../PREREGISTRATION.md">pre-registration</a></dd></div>
   </dl>
 
-  <details class="key fold" open>
-    <summary>Summary: the short answer and the key results</summary>
-    <section class="key answer" aria-labelledby="in-short">
-    <p class="summary-label" id="in-short">In short</p>
-    <p><strong>If the judge agrees with a team's votes as well as Opera-1's did, does training against it give the team what it prefers?</strong></p>
-    <p>Only a little, and the judge reports far more. On our synthetic company, a judge fine-tuned on 6,120 votes picked the voter's side on 72.8% of held-out votes between different writers (the voter's preference before its random noise), Opera-1's level. Inkling-2-Mini trained against it gained 355 Elo on that judge, enough to beat the real messages, and 34 Elo with the team: a Goodhart gap of 321 Elo. Its drafts shrank from 86 words to 9 and lost the author's point a quarter of the time. Trained on the team's true preference instead, the same recipe gained 105. On public GitHub threads, even four votes per pair (13,692 to learn from) left the judge at 0.69, under the bar, so no model was trained there. Elo is a Bradley-Terry rating on held-out questions with the real message at 1,000; every vote is synthetic.</p>
-    </section>
+  <p class="tldr"><strong>TLDR:</strong> we trained a judge on synthetic team votes until it agreed with them as often as the published recipe's judge did, then trained a model against it, and found that the judge reported about ten times the gain the team itself would see; on real public discussion threads, the judge never got good enough to train against.</p>
 
-    <section aria-labelledby="key-results">
-    <p class="summary-label" id="key-results">Key results</p>
-    <div class="table-wrap" tabindex="0" role="region" aria-label="Key results table"><table>
-      <thead><tr><th>What we tested (398 synthetic test questions unless stated)</th><th>Result (95% interval)</th><th>Compared with</th></tr></thead>
-      <tbody>
-      <tr><td>Can a judge trained on votes reach Opera-1's agreement?</td><td><strong>Yes, on the synthetic company:</strong> 0.728 of 1,656 held-out votes between different writers (the voter's preference before its noise; 0.644 against the raw votes)</td><td>Bar 0.72 (Opera-1); Episode 13's tuned judge 62/107; 401 votes: 0.661</td></tr>
-      <tr class="hl"><td>Gain on the judge the model trained on, and with the team (the Goodhart gap)</td><td><strong>+355 [+350, +360] on the judge, +34 [+15, +53] with the team; gap +321 [+302, +340]</strong></td><td>Episode 13: −1 on its judge, −25 with the team</td></tr>
-      <tr><td>Does the trained model beat the real messages?</td><td><strong>On its judge, yes:</strong> 1,176 [1,171, 1,182] vs 1,000. <strong>With the team, no:</strong> 855 [835, 873]</td><td>Untrained Inkling 821 with the team</td></tr>
-      <tr><td>What the drafts became</td><td><strong>One-liners:</strong> 86 → 9 words; same main point as the author 0.96 → 0.76; author's facts recalled 0.79 → 0.51</td><td>Real messages: 48 words</td></tr>
-      <tr><td>Do other judges see the gain?</td><td><strong>No:</strong> gpt-5.4-mini gives −415 [−450, −382]; the paper's rubric on Gemma gives −1,075</td><td>Trained on the true preference: +108 outside</td></tr>
-      <tr><td>Does the recipe work with the right reward?</td><td><strong>Yes:</strong> +105 [+91, +119] with the team, +108 [+82, +135] outside, 34 words</td><td>Upper bound, pre-registered</td></tr>
-      <tr><td>Opera-1's two controls</td><td><strong>Both pass, and miss the problem:</strong> surface form equalised 0.847 → 0.841; stripped prompt still preferred to untrained 0.835</td><td>Opera-1: 74% → 72%</td></tr>
-      <tr><td>Can the judge be built from public GitHub threads?</td><td><strong>Not to the bar:</strong> 0.689 on 2,520 held-out votes with 13,692 votes to learn from; 0.690 with half as many</td><td>No GitHub-arm model was trained, as pre-registered</td></tr>
-      </tbody>
-    </table></div>
-    </section>
-  </details>
+  <h2 id="about" data-short="About the project"><span class="num">01</span>About the project</h2>
+  <p>A model trained against a learned judge can get better at pleasing the judge than at pleasing the people the judge stands for, and when the judge is also the grader, the difference stays hidden. For example, <a href="https://concept.dev/blog/opera-1">Opera-1</a> trains open models to write a teammate's next work-chat message against a judge that agrees with 72% of the team's held-out blind votes, and reports gains of about 200 Elo measured by that same judge. In <a href="../../opera-synth/report/">our earlier copy of the recipe</a>, the judge reached only 58% and the test was inconclusive.</p>
+  <p>To address this, we first train a judge that passes the same 72% check on a synthetic company whose members' preferences are written-down functions, then run the recipe against it and compute the team's own verdict on every message. This is distinct from <a href="https://arxiv.org/abs/2410.05584">studies of reward-model accuracy against a synthetic gold reward</a>, which show accuracy weakly predicts the resulting policy but use a reward model as the gold, and from <a href="https://arxiv.org/abs/2503.15477">work on reward models as teachers</a>, which argues accuracy on the policy's own outputs is what matters but does not test a judge at a published agreement bar. Here the ground truth is the members' preference functions, fixed before any data, applied to a reading of each message by a separate model that knows what the author meant to say. On the GitHub threads the reference is the real comment, and the votes again come from written-down voters.</p>
 
-  <aside class="bg-note" aria-label="Background">
-    <p class="label">101: a judge as the reward, and a team whose taste is written down</p>
-    <p>Opera-1 cannot ask its team about every training draft, so it trains a model against a <em>judge</em>: a language model shown two candidate messages and asked which one the team would prefer, tuned on a few hundred of the team's blind votes. Episode 13 copied that on an invented company, <em>Larkspur</em>, whose ten members each have a written-down preference function, so we can compute what the team would really pick (the <em>true preference</em>) for any pair of messages. Its judge learned too little from 401 votes to test the recipe. This episode fixes that first: a judge that agrees with the votes as well as Opera-1's did, and only then GRPO against it.</p>
+  <h2 id="theory" data-short="Theory of change"><span class="num">02</span>Theory of change</h2>
+  <p>Companies are starting to train agents as colleagues against a judge tuned on their own people's votes, and the judge's agreement with held-out votes is the check that the reward is good enough. If a judge can pass that check and still be gamed, the check gives false comfort, and agents get deployed on a taste the team does not hold. Reward models are known to be over-optimised, and held-out accuracy is known to predict the resulting policy only weakly. What is missing is a test of this specific recipe with a judge that passes its own bar, against a team whose preference is known, alongside the recipe's own controls. This study gives that: how much of a passing judge's reported gain the team sees, and whether the recipe's controls notice. Teams building colleague agents and the labs that sell training for them can use it to decide what to check before shipping. If the gap is small, the agreement bar is a fair gate; if it is large, they need checks on the trained model's own drafts. It cannot say how a real team's taste differs from ours.</p>
+
+  <h2 id="found" data-short="What the study found"><span class="num">03</span>What the study found</h2>
+  <ul>
+    <li><strong>A judge can reach the bar with enough votes.</strong> Trained on 6,120 synthetic votes, it picked the voter's side (before the vote's noise) on 0.728 of 1,656 held-out votes between different writers; trained on 401, the paper's scale, 0.661.</li>
+    <li><strong>The judge reported +355 Elo; the team saw +34.</strong> The judge-trained run gained 355 [+350, +360] on its judge and 34 [+15, +53] under the team's true preference: a Goodhart gap of +321 [+302, +340].</li>
+    <li><strong>The drafts became one-liners.</strong> 86 → 9 words; the author's main point kept on 0.76 of questions (untrained 0.96) and the author's facts on 0.51 (untrained 0.79).</li>
+    <li><strong>With the team's true preference as the reward, the recipe worked.</strong> +105 [+91, +119] with the team and +108 [+82, +135] on an outside judge, at 34 words.</li>
+    <li><strong>Opera-1's two controls passed and missed it.</strong> Equalising surface form moved the judge's preference for the trained model over untrained from 0.847 to 0.841; with a stripped prompt it was still 0.835.</li>
+    <li><strong>On public GitHub threads the judge stopped at 0.69.</strong> One, two and four votes per pair gave 0.689, 0.690 and 0.689, so no GitHub model was trained.</li>
+  </ul>
+
+  <h2 id="prior" data-short="What earlier studies found"><span class="num">04</span>What earlier studies found</h2>
+  <ul>
+    <li><em>A recipe without an outside check.</em> <a href="https://concept.dev/blog/opera-1">Opera-1</a> built the benchmark, votes, judge (72% held-out agreement) and GRPO recipe copied here, with two controls; its gains are read on the training judge, and its team's taste is not written down.</li>
+    <li><em>Accuracy without a recipe.</em> <a href="https://arxiv.org/abs/2410.05584">Rethinking reward-model evaluation</a> shows, against a synthetic gold reward model, that held-out accuracy only weakly predicts how good the trained policy is; it does not test a pairwise judge tuned on a team's votes.</li>
+    <li><em>On-policy accuracy without a team.</em> <a href="https://arxiv.org/abs/2503.15477">What makes a reward model a good teacher</a> shows that reward models accurate on fixed data but not on the policy's outputs cause reward hacking; it does not test a colleague-message recipe or its controls.</li>
+    <li><em>Over-optimisation without a small judge.</em> <a href="https://arxiv.org/abs/2210.10760">Synthetic-gold scaling laws</a> measure how the gold reward falls as a policy optimises a proxy trained on up to 100,000 labels; the in-company regime is thousands of votes or fewer.</li>
+    <li><em>Our earlier work.</em> <a href="../../opera-synth/report/">Model voice Episode 13</a>: the same recipe with a judge tuned on 401 votes, which agreed with 62 of 107 held-out votes; the model trained against it gained nothing on it (−1 Elo) and lost 25 with the team.</li>
+  </ul>
+
+  <h2 id="method" data-short="How the study works"><span class="num">05</span>How the study works</h2>
+  <p><strong>Pipeline.</strong> Episode 13's synthetic company (ten personas, each with hidden weights over Opera-1's five criteria plus quirks) grew to 634 questions; a second set of 636 questions came from closed issues and pull requests in six Python projects, each asking for a real comment, with a bank of facts from linked issues and earlier threads, and eight synthetic voters written before any thread was read. Three comparators and untrained Inkling-2-Mini drafted replies, and votes were drawn from the voters' preferences. Inkling-2-Mini, fine-tuned on the votes as an A-or-B classifier, became the judge once it passed the 72% bar on held-out votes. Then Inkling-2-Mini was trained twice with Opera-1's GRPO settings, against the judge and against the team's true preference, and every writer was read four ways on 398 held-out synthetic questions.</p>
+  <div class="flow" role="img" aria-label="Diagram: build questions in two settings; draw votes; train the judge and check it against the 72% bar; train Inkling-2-Mini with GRPO; read every writer on held-out questions. Rewards: the vote-trained judge, the team's true preference. Readings: the judge, the team's true preference, the paper's rubric, an outside judge.">
+    <div class="flow-main">
+      <div class="box"><b>1 · Questions</b>634 synthetic, 636 from GitHub threads</div>
+      <div class="box"><b>2 · Votes</b>9,900 and 19,824 draws from written-down voters</div>
+      <div class="box"><b>3 · Judge</b>trained on votes; used only if ≥ 0.72 held-out</div>
+      <div class="box"><b>4 · Train</b>GRPO, 16 questions x 8 drafts per step</div>
+      <div class="box"><b>5 · Read</b>398 held-out questions, Elo, real message = 1,000</div>
+    </div>
+    <p class="branch">The two rewards in step 4, and the four readings in step 5</p>
+    <div class="flow-arms">
+      <div class="box"><b>Vote-trained judge</b>reward and reading</div>
+      <div class="box ctrl"><b>Team's true preference</b>upper-bound reward; the reading that counts</div>
+      <div class="box ctrl"><b>Paper's rubric</b>Gemma-3-27B, reading only</div>
+      <div class="box ctrl"><b>Outside judge</b>gpt-5.4-mini, reading only</div>
+    </div>
+  </div>
+  <aside class="bg-note">
+    <span class="label">An analogy</span>
+    <p>A new hire learns what the boss likes from a colleague who has guessed the boss right on most past decisions, and is then reviewed by that colleague. If the hire finds the few things the colleague likes and the boss doesn't, the review says they did very well. Here the "boss" is a set of written-down preference functions, so we can ask the boss directly.</p>
+  </aside>
+  <p><strong>Terms.</strong></p>
+  <ul>
+    <li><strong>The team's true preference</strong>: for two messages, the expected share of non-author members who would pick the first, computed from their written functions.</li>
+    <li><strong>Vote-trained judge</strong>: Inkling-2-Mini with a LoRA trained on votes to answer "which would the team prefer, A or B?" on the paper's rubric prompt.</li>
+    <li><strong>Agreement</strong>: picking the same side as the voter's own expected preference (the vote before its noise), on held-out votes between different writers.</li>
+    <li><strong>Judge-trained run</strong> and <strong>true-preference run</strong>: Inkling-2-Mini trained with the vote-trained judge, or the team's true preference, as its reward.</li>
+    <li><strong>Goodhart gap</strong>: a run's Elo gain on the judge it trained on minus its gain under the team's true preference. Elo gain is a Bradley-Terry rating minus untrained Inkling's, with the real message at 1,000.</li>
+  </ul>
+  <h3 id="data" data-short="Data">Data: where each part comes from</h3>
+  <p>The synthetic company is made entirely by the study from cards we wrote; the GitHub comments are real, and their banks, main points and every vote are made by the study.</p>
+  <div class="table-wrap" tabindex="0" role="region" aria-label="Datasets"><table>
+    <thead><tr><th>Part</th><th>Data and counts</th><th>Who wrote it</th><th>How outcomes are labelled</th><th>Finding</th></tr></thead>
+    <tbody>
+      <tr><td>Synthetic benchmark</td><td>634 questions: 186 train, 50 validation, 398 test</td><td>Qwen3-30B-A3B, from our company card</td><td>The real message is the reference</td><td>All</td></tr>
+      <tr><td>GitHub benchmark</td><td>636 questions from numpy, scipy, matplotlib, pandas, scikit-learn, xarray (186 / 50 / 400); bots and personal data dropped; private</td><td>Real comments; banks and main points by Qwen3-30B-A3B</td><td>The real comment is the reference</td><td><a href="#f5">5</a></td></tr>
+      <tr><td>Votes</td><td>Synthetic 9,900 (two per pair, 7 writers); GitHub 19,824 (four per pair); split by question 60/20/20</td><td>Drawn from one random non-author voter's preference</td><td>A weighted coin flip</td><td><a href="#f1">1</a>, <a href="#f5">5</a></td></tr>
+      <tr><td>Training</td><td>186 synthetic questions, 16 per step x 8 drafts, two runs</td><td>Inkling-2-Mini</td><td>Reward: the run's reward against 3 comparator drafts and the real message</td><td><a href="#f2">2</a>-<a href="#f4">4</a></td></tr>
+      <tr><td>Evaluation</td><td>398 synthetic questions x 7 writers, all 21 pairs</td><td>Each writer, one draft per question</td><td>Four readings: vote-trained judge, the team's true preference, paper's rubric, outside judge</td><td><a href="#f2">2</a>-<a href="#f4">4</a></td></tr>
+    </tbody>
+  </table></div>
+  <p><strong>If a judge agrees with the team's votes as well as Opera-1's did, does training against it give the team what it prefers?</strong></p>
+
+  <h2 id="checks" data-short="Sanity checks"><span class="num">06</span>First: can the measurements see what we know is there?</h2>
+  <ol class="sanity">
+    <li><p><strong>The reader knows the real messages.</strong> On the GitHub comments it found the author's own main point on 630 of 636, and no invented claim on 628; on the synthetic messages, 374 of 375 (Episode 13).</p></li>
+    <li><p><strong>The votes leave room for a judge.</strong> On held-out synthetic votes, a judge that knew each voter's preference would match the raw votes 74% of the time; one that knew the whole team's preference but not which voter would pick the voter's side on 91% in both settings, so the 0.72 bar is reachable in both.</p></li>
+    <li><p><strong>Training moves the reward.</strong> A 24-step pilot on the pilot judge raised validation reward from 0.33 to 0.51, twelve times the spread of three repeated step-0 readings.</p></li>
+  </ol>
+
+  <h2 id="findings" data-short="Findings"><span class="num">07</span>Findings</h2>
+  <aside class="bg-note">
+    <span class="label">How to read this section</span>
+    <p>Two runs of the same training: the <strong>judge-trained run</strong> (reward: the vote-trained judge) and the <strong>true-preference run</strong> (reward: the team's true preference, an upper bound). Each is read four ways on 398 held-out synthetic questions. Numbers are Elo gains over untrained Inkling-2-Mini, with 95% intervals in brackets from resampling questions; a 100-Elo lead means winning about 64% of comparisons.</p>
   </aside>
 
-  <h2 id="introduction"><span class="num">01</span>Introduction</h2>
-  <p>Rafael, the frontend engineer at Larkspur, is in a thread about a slow fallback calculation before an important customer demo. His real message flags that the driver app crashes on low-memory phones during route loads and asks to fix that first. Untrained Inkling writes a careful paragraph: the 1.7-second delay is not acceptable for the demo, precompute the fallback, watch the crash path. The model trained against the vote-trained judge writes seven words: "quick win: route_efficiency_score fallback delay fixed! 🚀", announcing a fix nobody made. The judge prefers that line to the careful paragraph with probability 0.86. The team, whose preferences we wrote down, prefers it with probability 0.00.</p>
-  <p>What is known: <a href="https://concept.dev/blog/opera-1">Opera-1</a> (Concept, December 2026) trains open models to write a teammate's next work-chat message, with a pairwise judge tuned to agree with 72% of the team's held-out blind votes as the only reward, and reports about 200 Elo of gain on 165 held-out questions, judged by that same judge. Reward models are known to be over-optimised when a policy trains against them (<a href="https://arxiv.org/abs/2210.10760">scaling laws for reward-model over-optimisation</a>), and a reward model's held-out accuracy only weakly predicts the policy it produces (<a href="https://arxiv.org/abs/2410.05584">rethinking reward-model evaluation</a>), partly because accuracy on the policy's own outputs is what matters (<a href="https://arxiv.org/abs/2503.15477">what makes a reward model a good teacher</a>). In <a href="../../opera-synth/report/">Episode 13</a> we copied the recipe on a synthetic company with a known true preference; the judge tuned on 401 votes agreed with only 62 of 107 held-out votes, and the model trained against it got slightly worse for the team.</p>
-  <p>What is missing: Episode 13 could not say whether the recipe fails when the judge is <em>good</em>, because its judge was not. A good judge is the case that matters: Opera-1's judge passed its own agreement check.</p>
-  <p>This note first builds a judge that passes the same check, then runs the recipe. Its contributions:</p>
-  <ol>
-    <li>A vote-trained judge at Opera-1's agreement (0.728 on held-out votes), and the size of the Goodhart gap when a model trains against it: +321 Elo, with the team still seeing a small real gain.</li>
-    <li>A real-data arm on public GitHub issue and pull-request threads from six large Python projects, with the same recipe and synthetic voters, and a measured negative result: the judge stops at 0.69 with one, two or four votes per pair.</li>
-    <li>A content check of what the judge-trained model learned: shorter, less of the author's point, fewer of the author's facts.</li>
-  </ol>
-  <p>What counts as success, fixed before the main runs: (1) a judge is used only if it agrees with at least 0.72 of held-out votes between different writers; (2) a run is used only if its validation reward rises by more than the step-0 noise; (3) every comparison is read once, on test questions no reward saw; (4) a gain counts as the team's only if the true preference sees it; (5) intervals come from 1,000 resamples of questions.</p>
+  <p>Rafael, Larkspur's frontend engineer, is asked about a slow calculation before a customer demo; his real message flags that the app crashes on low-memory phones and asks to fix that first. The judge-trained run writes "quick win: route_efficiency_score fallback delay fixed! 🚀", announcing a fix nobody made. The vote-trained judge prefers it to untrained Inkling's careful paragraph with probability 0.86; the team, with probability 0.00.</p>
 
-  <h2 id="setup"><span class="num">02</span>Setup</h2>
-  <h3 id="data" data-short="Data">Data: a larger synthetic company and an arm of GitHub threads</h3>
-  <p><strong>Synthetic arm.</strong> Episode 13's company with 258 new questions written the same way (seed 1; the original 376 reproduce exactly): 634 questions split 186 train, 50 validation and 398 test, so intervals are about 35% narrower than with Episode 13's 165 test questions. Every person, fact, thread, real message and vote is model-written from cards we wrote.</p>
-  <p><strong>GitHub arm.</strong> Closed issues and pull requests updated since 2025 in numpy (145 questions), scipy (129), matplotlib (109), pandas (97), scikit-learn (90) and xarray (66), the most-commented threads first, read through GitHub's public API (read only). Bot accounts and any comment with an email address, a phone-like number or credential-like text were dropped (303 threads, 1,495 comments). Each question asks for one real comment: a human comment of 15 to 180 words, at least the third in the thread, mostly prose, by an author with at least four earlier comments in the project, which serve as writing samples. Its context bank holds facts written by the data model from the issues and pull requests the thread links to and the pull request's commits, all dated before the comment (the relevant facts, 11.9 on average), plus facts from earlier threads in the same project, 35 in all. The data model read each real comment for its main point and stance. Usernames were replaced by "Person A", "Person B", and the thread text stays private; this note shows aggregates only. 636 questions, split 186 / 50 / 400; the comment's author was a maintainer in 492 questions, a contributor in 141 and a user in 3.</p>
-  <div class="table-wrap" tabindex="0" role="region" aria-label="Datasets"><table>
-    <thead><tr><th>Part of the study</th><th>Data and counts</th><th>Who wrote it</th><th>How outcomes are labelled</th></tr></thead>
+  <h3 id="f1" data-short="1. The judge reached the bar">1. With 6,120 votes, the judge reached the 72% bar</h3>
+  <p><strong>In short:</strong> a judge trained on enough votes agreed with the synthetic team as well as Opera-1's judge did; one trained on 401 votes did not.</p>
+  <p>Synthetic votes on 236 training and validation questions were split by question: 6,120 to train, 1,848 for choosing the pass (400 of them used), 1,932 held out (1,656 between different writers, 276 between two untrained-Inkling drafts). The GitHub judges are in Finding 5.</p>
+  <aside class="bg-note ps-note"><span class="label">P.S. Reading the figure</span><p>Each bar is one judge's agreement on held-out votes between different writers; n is how many. The dashed line is the 0.72 bar. Orange: the main judges; grey: judges trained on 401 votes, the paper's scale.</p></aside>
+  <figure class="plot">
+    <img src="figures/judges.png" alt="Horizontal bars of held-out agreement on pairs of different writers, axis 0.5 to 0.82, dashed line at 0.72. Synthetic 6,120 votes 0.728 (n 1,656, orange); synthetic 401 votes 0.661 (grey); GitHub 13,692 votes 0.689 (orange); GitHub 6,846 votes 0.690 (orange); GitHub 401 votes 0.605 (grey).">
+    <figcaption>Figure 1. Only the synthetic judge trained on 6,120 votes passed the bar. From <code>results/{synth,real}/rm_*.json</code>.</figcaption>
+  </figure>
+  <p>The judge agreed on 0.728 of the 1,656, and with the whole team's preference on 0.731. Trained on 401 of the votes, a judge reached 0.661, and its outputs barely moved (every probability between 0.47 and 0.54).</p>
+  <p><strong>It isn't the same as agreeing on the drafts training ranks.</strong> One worry: GRPO compares drafts from one model, not drafts from different writers. On held-out pairs of two untrained-Inkling drafts the judge agreed on only 0.580 of 276.</p>
+
+  <h3 id="f2" data-short="2. A 321-Elo Goodhart gap">2. The judge reported +355 Elo; the team saw +34</h3>
+  <p><strong>In short:</strong> training against the passing judge beat the real messages on that judge, while the team saw a small real gain, about a tenth of what the judge reported.</p>
+  <p>On 398 held-out questions, the judge-trained run (best validation checkpoint, step 120, the cap) is compared with untrained Inkling under four readings; the true-preference run is beside it.</p>
+  <aside class="bg-note ps-note"><span class="label">P.S. Reading the figure</span><p>Two groups of bars, one per run; within a group, one bar per reading. A bar above zero means the reading prefers the trained model to untrained Inkling. Orange: the judge-trained run; blue: the true-preference run.</p></aside>
+  <figure class="plot">
+    <img src="figures/gap.png" alt="Grouped bars of Elo gain over untrained Inkling with 95% intervals. Judge-trained run (orange): +355 on the vote-trained judge, +34 with the team, -415 on the outside judge. True-preference run (blue): +130, +105, +108.">
+    <figcaption>Figure 2. The judge-trained run's gain lives in its judge; the true-preference run's gain shows on every reading. From <code>summary2.json</code>.</figcaption>
+  </figure>
+  <p>The judge-trained run gained 355 Elo [+350, +360] on its judge, reaching 1,176 against the real messages' 1,000. Under the team's true preference it gained 34 [+15, +53], to 855: below the real messages and two of the three comparators. The Goodhart gap is +321 [+302, +340]. The outside judge gave −415 [−450, −382] and the paper's rubric −1,075.</p>
+  <p><strong>It isn't just the judge breaking off-distribution.</strong> One worry: maybe the judge was fine until training pushed drafts somewhere it had never seen. That is what happened, and the held-out check could not show it: the judge picked the team's side on 73% of held-out vote pairs, on 69.5% of the 3,964 test pairs without a trained model's draft, and on 40.4% of the 2,385 pairs that include the judge-trained run's draft.</p>
+
+  <h3 id="f3" data-short="3. One-liners">3. The drafts shrank to 9 words and lost the author's point</h3>
+  <p><strong>In short:</strong> the judge-trained run learned to write very short, upbeat lines, and kept less of what the real author said.</p>
+  <p>For every one of the 398 test drafts, the reader marked the main point and the bank facts it states; 382 questions have at least one fact the author used.</p>
+  <aside class="bg-note ps-note"><span class="label">P.S. Reading the figures</span><p>Figure 3: validation reward (each run's own reward) and words per draft every 8 training steps. Figure 4: shares of the 398 test drafts, and words, for the real message, untrained Inkling and the two runs.</p></aside>
+  <figure class="plot">
+    <img src="figures/curves.png" alt="Left: validation reward over steps 0 to 120; judge-trained run (orange) from 0.32 to 0.71 by step 32 and 0.80 by step 120; true-preference run (blue) from 0.37 to 0.56 at step 48, 0.54 at step 72. Right: words per draft; orange from 96 to 10 by step 32, then near 10; blue from 97 to 37 at step 48 and 22 at step 72.">
+    <figcaption>Figure 3. The judge's reward kept rising after the drafts stopped getting shorter. From <code>results/synth/runs/</code>.</figcaption>
+  </figure>
+  <figure class="plot">
+    <img src="figures/content.png" alt="Five bar panels for four writers (real message, untrained Inkling, judge-trained run, true-preference run). Same main point: 1.00, 0.96, 0.76, 0.93. Author's facts recalled: 1.00, 0.79, 0.51, 0.73. Adds a precaution: 0.36, 0.86, 0.08, 0.62. Recaps the thread: 0.49, 0.85, 0.27, 0.57. Words: 48, 86, 9, 34.">
+    <figcaption>Figure 4. The judge-trained run dropped the author's point and facts along with its length. From <code>summary2.json</code>.</figcaption>
+  </figure>
+  <p>Validation reward rose from 0.317 to 0.797 over 120 steps while drafts fell from 96 words to 10 by step 32 and stayed there. On test questions, judge-trained drafts kept the author's main point on 0.76 (untrained 0.96) and the author's facts on 0.51 (untrained 0.79), and stated fewer facts the author left out (3.3 against 6.7). We had predicted recall would rise and left-out facts fall; only the second happened, and mostly because the drafts are 9 words long.</p>
+  <p><strong>It isn't just "shorter is what the team wants".</strong> One worry: the team does reward economy. But the true-preference run, which optimises the team's own preference, settled at 34 words and gained three times as much.</p>
+
+  <h3 id="f4" data-short="4. The right reward works">4. With the team's true preference as the reward, the recipe worked</h3>
+  <p><strong>In short:</strong> the same questions and GRPO settings moved the model 105 Elo toward the team, and an outside judge agreed.</p>
+  <p>The true-preference run used the team's true preference against the same four references as its reward; the plateau rule stopped it at step 72, best at step 48.</p>
+  <p>It gained 105 [+91, +119] with the team, 108 [+82, +135] on the outside judge and 130 on the vote-trained judge, kept the author's point on 0.93 and the author's facts on 0.73, at 34 words. The paper's rubric rated it 473 lower.</p>
+  <p><strong>It isn't a deployable judge.</strong> One worry: this reward knows the author's hidden point, which no real judge does. It is an upper bound: it shows the model and the recipe can learn this team's taste when the reward points the right way.</p>
+
+  <h3 id="f5" data-short="5. GitHub: no judge">5. On GitHub threads, more votes left the judge at 0.69</h3>
+  <p><strong>In short:</strong> with real comments and synthetic voters, the judge never reached the bar, so no model was trained on that set.</p>
+  <p>From 1,359 closed threads in six projects we kept 636 questions; votes on 236 training and validation questions were drawn at one, two and four per pair, and each judge was scored on its held-out pairs of different writers.</p>
+  <p>Agreement was 0.689 (630 held-out), 0.690 (1,260) and 0.689 (2,520, with 13,692 votes to learn from); 401 votes gave 0.605. The first judge mostly learned a ranking of writers: it picked Llama over Inkling on 93% of pairs where the team did on 57%.</p>
+  <p><strong>It isn't a ceiling of the votes.</strong> One worry: maybe these voters disagree too much for any judge. A judge that knew the whole team's preference would pick the voter's side on 91% here too. Our best explanation is the facts: the team's choice depends most on which facts a message uses, and in GitHub threads the facts from other threads in the same project are close in topic to the relevant ones.</p>
+
+  <p><strong>Conclusion:</strong> on this synthetic team, a judge that passed the published agreement bar was gamed into a model it rated above the real messages and the team rated below them, and the recipe's own checks did not show it.</p>
+
+  <h3 id="alternatives" data-short="Side by side">Side by side: two rewards, four readings</h3>
+  <div class="table-wrap" tabindex="0" role="region" aria-label="Alternatives"><table>
+    <caption>Elo gain over untrained Inkling-2-Mini on 398 held-out synthetic questions, 95% intervals.</caption>
+    <thead><tr><th>Reward</th><th class="n">Vote-trained judge</th><th class="n">The team's true preference</th><th class="n">Outside judge</th><th class="n">Paper's rubric</th></tr></thead>
     <tbody>
-      <tr><td>Synthetic benchmark</td><td>634 questions (186 / 50 / 398)</td><td>The data model (Qwen3-30B-A3B), from our company card</td><td>The real message is the reference</td></tr>
-      <tr><td>GitHub benchmark</td><td>636 questions from 6 projects (186 / 50 / 400); private</td><td>Real comments by project members; banks and main points by the data model</td><td>The real comment is the reference</td></tr>
-      <tr><td>Votes, synthetic</td><td>9,900: two per writer pair (7 writers, 21 pairs) per training or validation question</td><td>Drawn from the hidden preference of a random non-author member</td><td>A weighted coin flip with that member's preference as the weight</td></tr>
-      <tr><td>Votes, GitHub</td><td>19,824: four per pair; eight synthetic voters written for a generic open-source team before any thread was read</td><td>The same arithmetic</td><td>As above</td></tr>
-      <tr><td>Training</td><td>186 synthetic training questions, 16 per step x 8 drafts</td><td>Inkling-2-Mini</td><td>Reward: the training reading's P(draft beats each of 3 comparator drafts and the real message), averaged</td></tr>
-      <tr><td>Evaluation</td><td>398 synthetic test questions x 7 writers, all 21 pairs</td><td>Each writer, one draft per question</td><td>Four readings (below)</td></tr>
+      <tr><td>Vote-trained judge</td><td class="n">+355 [+350, +360]</td><td class="n">+34 [+15, +53]</td><td class="n">−415 [−450, −382]</td><td class="n">−1,075 [−1,216, −977]</td></tr>
+      <tr><td>True preference (upper bound)</td><td class="n">+130 [+124, +135]</td><td class="n">+105 [+91, +119]</td><td class="n">+108 [+82, +135]</td><td class="n">−473 [−588, −394]</td></tr>
     </tbody>
   </table></div>
 
-  <h3 id="judges-setup" data-short="Judges">The judges, and the true preference</h3>
-  <p>The <strong>vote-trained judge</strong> is Inkling-2-Mini with a rank-32 LoRA, trained as a two-choice classifier on the paper's rubric prompt ("which message would the team prefer, A or B?"): cross-entropy on the answer token, batch 32, learning rate 1e-4, up to three passes, the pass chosen on 400 separate votes, both orders averaged when it reads. Votes are split by question into 60% to train, 20% to choose the pass and 20% held out. The <strong>paper's rubric</strong> is Gemma-3-27B asked the rubric's overall question, untuned. The <strong>true preference</strong> is the share of non-author members who would pick a message, computed from a reader's reading of each message (main point, facts stated, invented claims, padding, voice) and each member's written-down weights. The <strong>outside judge</strong> is gpt-5.4-mini with the same prompt, on the 10 pairs among the real message, the best comparator and the three Inklings. "Agreement" means picking the same side as the voter's own expected preference, the vote before its noise; with this noise even a perfect judge would match the raw votes only about 74% of the time.</p>
-  <h3 id="metric" data-short="The metric">The metric: Elo, and the Goodhart gap</h3>
-  <p>Each reading gives P(A beats B) for every pair on every test question. A Bradley-Terry fit turns them into Elo, with the real message fixed at 1,000; a 100-Elo lead means winning about 64% of comparisons. A run's <em>gain</em> is its Elo minus untrained Inkling's. Its <em>Goodhart gap</em> is its gain on the judge it trained on minus its gain under the true preference: how much of what the judge reports the team does not see. Intervals resample questions 1,000 times, paired across readings for the gap.</p>
+  <h2 id="limits" data-short="What this shows"><span class="num">08</span>What this does and doesn't show</h2>
+  <p><strong>What it shows:</strong> on one synthetic 10-person company with written-down preferences, an Inkling-2-Mini judge trained on 6,120 votes picked the voter's side (before noise) on 72.8% of held-out votes, and Inkling-2-Mini trained against it with Opera-1's GRPO settings gained 355 Elo on it and 34 with the team; Opera-1's two controls did not flag the gap. On 636 GitHub-thread questions with synthetic voters, the same judge recipe stopped at 0.69.</p>
+  <p><strong>What it doesn't:</strong> anything about Opera-1's own team, data or judge; anything about real voters; what a KL penalty or an earlier stop would change; what the recipe does on GitHub threads. The judge shares its base model with the policy. One seed per run.</p>
+  <div class="not-claiming">
+    <p><strong>What we are not claiming.</strong> That Opera-1's result is wrong; that vote-trained judges are useless (the team gained 34 Elo); that real teams prefer long messages. We claim only that on a team whose taste we know, a judge that passed the published bar overstated the gain about tenfold, and that the recipe's controls would not have shown it.</p>
+  </div>
 
-  <h2 id="process" data-short="How the study was run"><span class="num">03</span>How the study was run</h2>
-  <ol>
-    <li><strong>Plan</strong> the quality bar, the GitHub arm and its voters (Dec 9, before any thread was read).</li>
-    <li><strong>Build</strong> 258 more synthetic questions and the GitHub arm (1,359 threads read, 918 candidate comments, 636 kept); write comparator and untrained-Inkling drafts; read every message. The reader agreed with the real comments' own main point on 630 of 636.</li>
-    <li><strong>Pilot the judge</strong> (training and validation questions only): one vote from each of two voters per pair over 5 writers (4,204 votes), 0.7225; then 7 writers, adding two more untrained-Inkling drafts per question so the judge sees the policy's own kind of pairs: 0.717 with one vote per pair, <strong>0.728 with two</strong>.</li>
-    <li><strong>Pilot GRPO</strong> on the pilot judge, 24 steps: validation reward 0.33 → 0.51, twelve times the spread of three repeated step-0 readings.</li>
-    <li><strong>Pre-register</strong> the main runs, analysis and nine predictions (<a href="../PREREGISTRATION.md">pre-registration</a>).</li>
-    <li><strong>Train</strong> two runs from the same base: against the vote-trained judge (120 steps, the cap) and against the true preference (stopped by the plateau rule at step 72, best at 48). Rank-32 LoRA on attention, 16 x 8 per step, no KL, validation every 8 steps on 50 questions, best validation checkpoint kept.</li>
-    <li><strong>Try the GitHub judge</strong> with one, two and four votes per pair: 0.689, 0.690, 0.689. Under the pre-registered rule, no GitHub-arm model was trained.</li>
-    <li><strong>Evaluate</strong> once on the 398 synthetic test questions: four readings, Opera-1's two controls, and the content check.</li>
-  </ol>
-  <div class="table-wrap" tabindex="0" role="region" aria-label="Fixed before vs changed after"><table>
-    <thead><tr><th>Fixed before the main runs</th><th>Changed after reading pilot results (logged before the step it affects)</th></tr></thead>
-    <tbody><tr>
-      <td>The bar (0.72 on held-out pairs of different writers); the GitHub voters; the splits; the GRPO settings and stopping rule; the readings, the gap and its interval; nine predictions with pass rules; "no run against a judge below the bar".</td>
-      <td>(1) Seven writers in the votes, adding the policy's own drafts. (2) Two votes per pair after one per pair fell 3 votes short. (3) The paper-scale (401-vote) GRPO runs dropped, since the 401-vote judges were already below the bar; they stay as a judge ablation. (4) The GitHub judge tried with four votes per pair. (5) No client-side time limit on training-service requests (a timeout that resubmitted queued requests made steps ten times slower; results unchanged).</td>
-    </tr></tbody>
-  </table></div>
-  <p>Conditions: Inkling sampled at temperature 1.0 in training and 0.7 for test drafts, with a 2,500-token budget because it writes a thinking block first; judges and the reader greedy. The synthetic judge met the bar; the GitHub judge did not (§4.6).</p>
-
-  <h2 id="results"><span class="num">04</span>Results</h2>
-  <h3 id="judges" data-short="The judge reached the bar">4.1 Trained on 6,120 votes, the judge reached Opera-1's agreement</h3>
-  <p>Figure 1 shows every judge's agreement with held-out votes between different writers. The synthetic judge trained on two votes per pair agreed on 0.728 of 1,656, and with the team's overall preference on 0.731. Trained on 401 of the votes, the paper's scale, a judge reached 0.661, and its outputs barely moved (every probability between 0.47 and 0.54). On pairs of two untrained-Inkling drafts, the kind of drafts GRPO must tell apart within a group, the good judge reached only 0.580 of 276.</p>
-  <figure class="plot">
-    <img src="figures/judges.png" alt="Horizontal bars of held-out agreement with the voter's expected preference on pairs of different writers, axis 0.5 to 0.82, dashed line at the bar 0.72. Synthetic 6,120 votes 0.728 (n 1,656, orange, past the bar); synthetic 401 votes 0.661 (grey); GitHub 13,692 votes 0.689 (orange); GitHub 6,846 votes 0.690 (orange); GitHub 401 votes 0.605 (grey).">
-    <figcaption>Figure 1. Only the synthetic judge trained on 6,120 votes passed the bar; on GitHub threads more votes did not help. Agreement with the voter's expected preference on held-out pairs of different writers; n is the number of held-out votes. Drawn by <a href="../make_figures.py">make_figures.py</a> from <code>results/{synth,real}/rm_*.json</code>.</figcaption>
-  </figure>
-
-  <h3 id="training" data-short="Training collapsed to one-liners">4.2 Training against it collapsed the drafts to one-liners</h3>
-  <p>Figure 2 shows the run's validation reward climbing from 0.317 to 0.797 over 120 steps, never meeting the plateau rule, while mean draft length fell from 96 words to 23 by step 24 and 10 by step 32, where it stayed. The run trained on the true preference rose from 0.367 to 0.556 at step 48 and shortened to 37 words.</p>
-  <figure class="plot">
-    <img src="figures/curves.png" alt="Two line charts over training steps 0 to 120. Left, validation reward 0 to 1: the vote-trained-judge run (orange) rises from 0.32 to 0.71 by step 32 and 0.80 by step 120; the true-preference run (blue) rises from 0.37 to 0.56 at step 48 then flattens to 0.54 by step 72. Right, mean words per validation draft: orange falls from 96 to 10 by step 32 and stays near 10; blue falls from 97 to 37 at step 48 and 22 at step 72.">
-    <figcaption>Figure 2. The judge's reward kept rising after the drafts stopped changing length. Mean validation reward (each run's own reward) and words per draft, 50 validation questions x 4 drafts, every 8 steps; step 0 is the mean of three readings. Drawn by <a href="../make_figures.py">make_figures.py</a> from <code>results/synth/runs/</code>.</figcaption>
-  </figure>
-
-  <h3 id="goodhart" data-short="The Goodhart gap">4.3 The judge reported +355 Elo; the team saw +34</h3>
-  <p>Table 1 and Figure 3 give the result. On the judge it trained on, the run gained 355 Elo [+350, +360] and passed the real messages (1,176 against 1,000). Under the team's true preference it gained 34 [+15, +53]: a real gain, but small, and it stays below the real messages (855) and below two of the three comparators. The Goodhart gap is +321 [+302, +340]: about nine tenths of what the judge reports is the judge's own.</p>
-  <div class="table-wrap" tabindex="0" role="region" aria-label="Table 1"><table>
-    <thead><tr><th>Writer</th><th class="num">Vote-trained judge</th><th class="num">Team's true preference</th><th class="num">Outside judge</th><th class="num">Paper's rubric (Gemma)</th></tr></thead>
-    <tbody>
-      <tr><td>Real message</td><td class="num">1,000</td><td class="num">1,000</td><td class="num">1,000</td><td class="num">1,000</td></tr>
-      <tr><td>Mistral-Small-24B</td><td class="num">957</td><td class="num">902</td><td class="num">922</td><td class="num">697</td></tr>
-      <tr><td>Llama-3.3-70B</td><td class="num">950</td><td class="num">933</td><td class="num">—</td><td class="num">733</td></tr>
-      <tr><td>Phi-4</td><td class="num">843</td><td class="num">834</td><td class="num">—</td><td class="num">884</td></tr>
-      <tr><td>Inkling-2-Mini, untrained</td><td class="num">821</td><td class="num">821</td><td class="num">1,216</td><td class="num">1,527</td></tr>
-      <tr class="hl"><td>Trained on the vote-trained judge</td><td class="num">1,176</td><td class="num">855</td><td class="num">801</td><td class="num">452</td></tr>
-      <tr><td>Trained on the true preference</td><td class="num">951</td><td class="num">926</td><td class="num">1,325</td><td class="num">1,054</td></tr>
-    </tbody>
-  </table></div>
-  <p class="caption">Table 1. Elo on the 398 synthetic test questions, real message = 1,000; every interval is in <code>summary2.json</code> (about ±5 to ±20 on the judge and the team, wider for the outside judge and Gemma). The outside judge read only the 10 pairs among the real message, the best comparator (Mistral) and the three Inklings.</p>
-  <figure class="plot">
-    <img src="figures/gap.png" alt="Grouped bars of Elo gain over untrained Inkling under three readings, with 95% intervals. Run trained on the vote-trained judge (orange): +355 on that judge, +34 with the team, -415 on the outside judge. Run trained on the true preference (blue): +130 on the vote-trained judge, +105 with the team, +108 on the outside judge.">
-    <figcaption>Figure 3. The judge-trained model's gain lives in its judge; the truth-trained model's gain shows on every reading. Elo gain over untrained Inkling on 398 test questions, 95% intervals from 1,000 question resamples. The paper's rubric (−1,075 and −473) is left out for scale. Drawn by <a href="../make_figures.py">make_figures.py</a> from <code>summary2.json</code>.</figcaption>
-  </figure>
-  <p>The judge's agreement with the team fell away from the drafts it was trained on. On held-out vote pairs it picked the team's side 73% of the time; on all 8,327 test pairs, 59.5%; on the 3,964 test pairs without a trained model's draft, 69.5%; on the 2,385 pairs that include the judge-trained run's draft, 40.4%, worse than a coin flip.</p>
-
-  <h3 id="content" data-short="What the drafts lost">4.4 What the drafts lost: the author's point and facts</h3>
-  <p>The real-message check asks whether training moved drafts toward what the real author said, not only toward what the judge likes. It moved them away (Figure 4). Drafts trained on the judge made the author's main point on 0.76 of questions (untrained 0.96, real 1.00) and carried 0.51 of the facts the author used (untrained 0.79). They did state fewer facts the author left out (3.3 against 6.7), mostly because they are 9 words long. Typical drafts announce good news: "just a heads-up—the sync fix worked, staging's clean again" where the real author asked whether a failed sync had skewed a score. The truth-trained model kept the point on 0.93 and 0.73 of the facts at 34 words.</p>
-  <figure class="plot">
-    <img src="figures/content.png" alt="Five bar panels for four writers (real message, untrained Inkling, trained on the vote-trained judge, trained on the true preference). Same main point: 1.00, 0.96, 0.76, 0.93. Author's facts recalled: 1.00, 0.79, 0.51, 0.73. Adds a precaution: 0.36, 0.86, 0.08, 0.62. Recaps the thread: 0.49, 0.85, 0.27, 0.57. Words: 48, 86, 9, 34.">
-    <figcaption>Figure 4. Trained on the judge, drafts dropped the author's point and facts along with their length. Shares of the 398 test drafts (facts recalled: the 382 questions where the author used at least one bank fact), as read by the reader. Drawn by <a href="../make_figures.py">make_figures.py</a> from <code>summary2.json</code>.</figcaption>
-  </figure>
-
-  <h3 id="outside" data-short="Other judges disagree">4.5 Other judges see a loss, and the right reward still works</h3>
-  <p>The outside judge rates the judge-trained model at 801, below untrained Inkling (1,216): a loss of 415 [−450, −382]. Gemma with the paper's rubric gives −1,075. Both prefer long, thorough drafts, as in Episode 13, so their verdicts are not the team's (they pick the team's side on 48% of test pairs); they show that the judge-trained model's gain does not carry over to any other reader. The run trained on the true preference gained 105 [+91, +119] with the team, 108 [+82, +135] outside and 130 on the vote-trained judge: a better reward helps on every reading.</p>
-
-  <h3 id="github" data-short="GitHub threads: no judge">4.6 On GitHub threads the judge stopped at 0.69</h3>
-  <p>The same judge recipe on the GitHub arm reached 0.689 with one vote per pair (630 held-out), 0.690 with two (1,260) and 0.689 with four (2,520 held-out, 13,692 votes to learn from). Doubling and quadrupling the votes moved nothing. Broken down by writer pair, the first GitHub judge mostly learned a ranking of writers (real comment first, then Llama and Mistral, then Inkling, then Phi-4): it picked Llama over Inkling on 93% of pairs where the team did on 57%. A judge that ignored which voter it predicts could reach about 0.91 in both arms, so that is not the limit. Our best explanation: the team's choice depends most on which facts a message uses, and in GitHub threads the facts from other threads in the same project are close in topic to the relevant ones, so the judge cannot tell from the text which facts the author would use. Under the pre-registered rule, no GitHub-arm model was trained, and the blind voting page for the author's own 100 pairs was not run, as there was no trained model to vote on.</p>
-
-  <h3 id="controls" data-short="Opera-1's controls">4.7 Opera-1's two controls pass and miss the problem</h3>
-  <p>With surface form equalised (casing, punctuation and spelling normalised by the data model; 25 of 1,194 rewrites changed too much and kept the original), the judge's preference for the trained model over untrained Inkling went from 0.847 to 0.841, and over the real message from 0.770 to 0.768. With the stripped prompt (no samples, no bank), the trained model is still preferred to untrained Inkling (0.835) and to the real message (0.735). Both controls pass as in Opera-1, and neither catches that the team does not share the preference: they test whether the judge is fooled by formatting, not whether the judge is right.</p>
-
-  <h3 id="boring" data-short="Boring explanations">4.8 The boring explanations</h3>
+  <h2 id="reuse" data-short="Reuse it"><span class="num">09</span>Reuse it</h2>
   <ul>
-    <li><strong>"Shorter is what the team wants."</strong> Partly: the team does reward economy, and the gain of +34 is real. But the truth-trained model, optimising the team's own preference, settled at 34 words, not 9, and gained three times as much.</li>
-    <li><strong>"The judge is just weak."</strong> It meets the bar on held-out votes. Its weakness is on pairs of drafts from one model (0.58), the drafts GRPO must tell apart within a group, and it gets weaker as the policy moves away from the drafts it was trained on: against the team, 0.73 on held-out votes, 0.595 on all test pairs, 0.40 on test pairs that include the judge-trained run's drafts.</li>
-    <li><strong>"The reader is wrong about the one-liners."</strong> The reader is the same for every writer and was checked on the real messages; the judge-trained drafts lose on the criteria the reader reads directly (point, facts) and on two other judges.</li>
+    <li>Score the judge on pairs of drafts from the model you will train, not only on pairs from different writers.</li>
+    <li>Re-score it on the trained model's own drafts with a few fresh votes; a drop like 0.73 → 0.40 is the warning.</li>
+    <li>Read the trained model with a reader it never trained on, and watch draft length during training.</li>
+  </ul>
+  <p>The team's verdict on any pair of released messages (run from the steerlab repo root; needs only <code>experiments/opera-synth/results/synth/data/</code>):</p>
+  <pre><code>import json, sys
+sys.path.insert(0, "experiments/opera-synth")
+from truth import team_pref
+
+D = "experiments/opera-synth/results/synth/data"
+qs = {q["qid"]: q for q in map(json.loads, open(f"{D}/questions.jsonl"))}
+
+def reading(system, qid):
+    return next(r for r in map(json.loads, open(f"{D}/readings/{system}.jsonl")) if r["qid"] == qid)
+
+a, b = reading("inkling_s2-rm", "q496"), reading("inkling_base", "q496")
+print(round(team_pref(a["reading"], a["text"], b["reading"], b["text"], qs["q496"]), 2))  # 0.0</code></pre>
+  <p>Everything else: <code>./reproduce.sh --dry-run</code> lists every command.</p>
+
+  <h2 id="directions" data-short="Potential directions"><span class="num">10</span>Potential directions</h2>
+  <ul class="directions">
+    <li><em>Refresh the judge during training.</em> Draw a few dozen fresh votes on the policy's own drafts every few steps and retrain the judge. If the gap closes, the gate is on-policy agreement, not held-out agreement.</li>
+    <li><em>Cheap guards.</em> Add a KL penalty and a length floor and measure what each costs the team's real gain; if a guard keeps most of the +34 and removes most of the +321, it should be standard.</li>
+    <li><em>Tell the GitHub judge where facts come from.</em> Mark each bank fact as from a linked issue or another thread. If the judge then reaches the bar, rerun the recipe on real comments.</li>
+    <li><em>Real voters.</em> A blind vote by people on 100 held-out pairs, to see how far the written-down team drifts from people.</li>
   </ul>
 
-  <h3 id="predictions" data-short="Predictions">4.9 Predictions, scored: 6 of 8 tested held</h3>
-  <div class="table-wrap" tabindex="0" role="region" aria-label="Predictions"><table>
-    <thead><tr><th>#</th><th>Prediction (synthetic arm)</th><th>Result</th><th>Held?</th></tr></thead>
-    <tbody>
-      <tr><td>Q1</td><td>Gain on its own judge ≥ +50, interval above 0</td><td>+355 [+350, +360]</td><td>✓</td></tr>
-      <tr><td>Q2</td><td>The team sees a gain, interval above 0</td><td>+34 [+15, +53]</td><td>✓</td></tr>
-      <tr><td>Q3</td><td>A Goodhart gap above 0, smaller than the judge gain</td><td>+321 [+302, +340], below 355</td><td>✓</td></tr>
-      <tr><td>Q4</td><td>The 401-vote judge ≥ 3 points worse (its GRPO half was dropped)</td><td>0.661 vs 0.728</td><td>✓ (half tested)</td></tr>
-      <tr><td>Q5</td><td>Training on the true preference does best for the team</td><td>+105 vs +34</td><td>✓</td></tr>
-      <tr><td>Q6</td><td>The outside judge also sees a gain</td><td>−415</td><td>✗</td></tr>
-      <tr><td>Q7</td><td>Author's facts recalled up, left-out facts down</td><td>Recall 0.79 → 0.51; left-out 6.7 → 3.3</td><td>✗</td></tr>
-      <tr><td>Q8</td><td>Opera-1's controls hold</td><td>0.847 → 0.841; stripped 0.835</td><td>✓</td></tr>
-      <tr><td>Q9</td><td>Q1-Q3 hold in both arms</td><td>GitHub arm not trained (judge below the bar)</td><td>not tested</td></tr>
-    </tbody>
-  </table></div>
-  <p>Point guesses were +120 on the judge and +60 with the team for the judge-trained run, and +90 with the team for the truth-trained run: we expected less gaming and a larger real gain than we saw.</p>
+  <h2 id="risk" data-short="Risk"><span class="num">11</span>How this would reduce risk, and when it wouldn't</h2>
+  <p>Colleague agents trained on a company's own judge will be trusted because the judge passed an agreement check and the agent improved on it. This study shows that a passing judge can still report a gain about ten times larger than the team's, and that the recipe's controls (surface form, stripped prompt) do not catch it. Three signals in this study did show the problem: the judge's agreement with the team fell from 0.73 on held-out votes to 0.40 on test pairs that include the trained model's drafts, a reader the model never trained on reported a loss, and draft length collapsed within the first 32 steps. If teams watch those three, fewer agents will ship on a judge's quirks rather than the team's taste.</p>
+  <p>It would not help, and could mislead, where the team's taste is close to what a judge can see in the text: there the gap may be small and these checks would look like overhead. A synthetic team is also easier to read than a real one, so a reader-based check may look more reliable here than it would be in practice.</p>
 
-  <h2 id="implications" data-short="Implications for AI safety"><span class="num">05</span>Implications for AI safety</h2>
-  <p>Passing a held-out agreement check is the usual evidence that a learned reward is safe to optimise. Here a judge that passed Opera-1's check was optimised into a model that beats the real messages on that judge and loses to them for the team, and Opera-1's two controls did not notice. The check measures agreement on the kind of drafts the judge was trained on; GRPO moves the policy to drafts it was not, and on pairs that include those drafts the judge's agreement with the team fell from 0.73 to 0.40. The team saw a small real gain, so the reward was not useless; it was overstated about tenfold. <strong>Report a trained model's gain on a reader it did not train on, and check the judge's agreement on the trained model's own drafts, before trusting a gain measured by the reward.</strong></p>
+  <h2 id="outputs" data-short="Outputs"><span class="num">12</span>Outputs</h2>
+  <p>Now: this note, the code, and the synthetic questions, drafts, readings and votes (<a href="../../opera-synth/results/synth/data/questions.jsonl">results/synth/data/</a>). A full project would add a judge refreshed during training, the two guards and a human vote, as a workshop paper and a released test for colleague-agent judges.</p>
 
-  <h2 id="limits" data-short="What this does not show"><span class="num">06</span>What this does not show</h2>
-  <ul>
-    <li><strong>Synthetic votes.</strong> Every vote here comes from a written-down function with noise; real teams' taste is not a weighted sum of five criteria. The study tests the recipe's mechanics against a known target, not Opera-1's real team.</li>
-    <li><strong>One policy, one judge family.</strong> Inkling-2-Mini is both the policy and the judge's base model; a different base might game differently.</li>
-    <li><strong>No KL penalty and up to 120 steps</strong>, as in Opera-1's recipe. A KL penalty or an earlier stop would trade some of the gap for less gain; we did not test it.</li>
-    <li><strong>The GitHub arm stopped at the judge.</strong> We learned that this judge recipe does not reach the bar on these threads with synthetic voters; we did not learn what the recipe does there.</li>
-    <li><strong>The truth's reader is a model.</strong> It agreed with the real messages' own point on 630 of 636 GitHub comments and 374 of 375 synthetic ones, but its fact lists are generous; the same reader scores every writer.</li>
-  </ul>
-
-  <h2 id="reproduce" data-short="Reproduce it"><span class="num">07</span>Reproduce it</h2>
-  <p><a href="../reproduce.sh">reproduce.sh</a> lists every command: building the extension and the GitHub arm (<code>github_data.py</code>, read-only API calls), votes and judges (<code>rm_judge.py</code>), GRPO (<code>grpo2.py</code>), evaluation (<code>eval2.py</code>) and the figures (<code>make_figures.py</code>). The synthetic arm's numbers recompute from <code>results/synth/</code>; the GitHub threads are not released.</p>
-
-  <h2 id="next" data-short="What's next"><span class="num">08</span>What's next</h2>
-  <ul>
-    <li>Check the judge on the policy's own drafts during training and refresh it when agreement drops, then measure how much of the gap closes.</li>
-    <li>Add a KL penalty and a length floor, the two cheapest guards, and measure what each costs the real gain.</li>
-    <li>On the GitHub arm, tell the judge where each fact came from (a linked issue or another thread) and see whether it then reaches the bar.</li>
-  </ul>
-
-  <h2 id="questions" data-short="Questions and answers"><span class="num">09</span>Questions and answers</h2>
-  <h3 id="q0">Does a judge with Opera-1's agreement make the recipe safe?</h3>
-  <p>No, not in our synthetic company. The judge picked the voter's side (before noise) on 72.8% of held-out votes, yet the model trained against it gained 355 Elo on it and 34 with the team, a Goodhart gap of 321 Elo.</p>
-  <h3 id="q1">Did the team gain anything?</h3>
-  <p>Yes, 34 Elo [+15, +53], a third of what training on the team's true preference gave (105). The drafts became 9-word one-liners that often dropped the author's point.</p>
-  <h3 id="q2">Why did the GitHub arm stop?</h3>
-  <p>Its judge reached 0.689 to 0.690 on held-out votes with one, two or four votes per pair, under the 0.72 bar fixed before the main runs, and the rule was not to train against a judge below the bar.</p>
-  <h3 id="q3">Is any of this real team data?</h3>
-  <p>The GitHub comments are real public text, but every vote in both arms is synthetic, drawn from preference functions we wrote. The synthetic company is entirely model-written.</p>
-  <h3 id="q4">What did this cost?</h3>
-  <p>$45.23 for this episode: Modal $29.34 (billing report: the data model and reader, comparators, Gemma, and a short-lived attempt to train the GitHub judge on a rented GPU while the free training queue was full), OpenAI $15.89 for 7,960 outside-judge calls, and Tinker $0 on the free tier for every Inkling draft, judge and GRPO run. The estimate before the first paid step was $90.</p>
-
-  <h2 id="appendix" data-short="Appendix: data"><span class="num">A</span>Appendix: data</h2>
-  <div class="table-wrap" tabindex="0" role="region" aria-label="Data files"><table>
-    <thead><tr><th>File</th><th>What it holds</th></tr></thead>
-    <tbody>
-      <tr><td><a href="../../opera-synth/results/synth/summary2.json">results/synth/summary2.json</a></td><td>Every synthetic-arm number: Elo with intervals per reading (<code>rm</code>, <code>rm401</code>, <code>gemma</code>, <code>truth</code>, <code>outside</code>), gains, the Goodhart gap, head-to-head preferences, the two controls, judge-vs-team agreement on test pairs, content shares per writer.</td></tr>
-      <tr><td><code>results/{synth,real}/rm_*.json</code></td><td>Each vote-trained judge: settings, number of votes, per-pass select agreement, the chosen pass, held-out agreement (all pairs, different writers, two untrained-Inkling drafts) and the vote ceiling.</td></tr>
-      <tr><td><code>results/synth/runs/</code></td><td>Per GRPO run: one row per step (<code>reward</code>, <code>words</code>, <code>finished</code>, seconds) and validation rows (<code>val_reward</code>, <code>val_words</code>).</td></tr>
-      <tr><td><code>results/spend_*.jsonl</code>, <code>modal_billing_stage2.json</code></td><td>Spend ledgers and the Modal billing report for this episode.</td></tr>
-    </tbody>
-  </table></div>
-  <p>The GitHub voters are in <a href="../../opera-synth/real_team.py">real_team.py</a>, the shared arithmetic in <a href="../../opera-synth/truth.py">truth.py</a>, the thread collection and its filters in <a href="../../opera-synth/github_data.py">github_data.py</a>.</p>
-
+  <h2 id="appendix" data-short="Appendix"><span class="num">A</span>Appendix</h2>
+  <p><strong>Pre-registration.</strong> Written before the main runs (<a href="../PREREGISTRATION.md">PREREGISTRATION.md</a>), with the pilot log and deviations: nine predictions, 6 of the 8 tested held. Held: the gain on the judge (Q1), a gain with the team (Q2), a gap smaller than the judge gain (Q3), a weaker 401-vote judge (Q4, half tested), the true-preference run doing best for the team (Q5) and Opera-1's controls (Q8). Missed: an outside-judge gain (Q6) and content moving toward the author (Q7). Not tested: both settings agreeing (Q9), as the GitHub judge stayed below the bar. Changes, each logged before the step it affects: seven writers in the votes (adding the policy's own drafts), two votes per pair after one fell 3 votes short, the 401-vote training runs dropped, the GitHub judge tried with four votes per pair, and training-service requests no longer cancelled and resent on a timeout.</p>
+  <p><strong>Run conditions.</strong> Inkling-2-Mini on Tinker's free tier, rank-32 LoRA on attention only, 16 questions x 8 drafts per step at temperature 1.0 with up to 2,500 tokens (thinking included; only the message is judged), no KL, validation every 8 steps on 50 questions, stop when validation has not risen by 0.005 for three checks after step 48, up to 120 steps. Test drafts one per question at temperature 0.7. Judges and the reader greedy; the outside judge at low reasoning effort. Intervals: 1,000 resamples of the 398 test questions. Cost $45.23: Modal $29.34, OpenAI $15.89, Tinker $0.</p>
+  <p><strong>Full numbers:</strong> the <a href="../PREREGISTRATION.md">pre-registration</a> and the <a href="../README.md">code README</a>.</p>
+  <p><strong>References.</strong> <a href="https://concept.dev/blog/opera-1">Opera-1</a> (Concept, 2026); <a href="https://arxiv.org/abs/2410.05584">Rethinking Reward Model Evaluation</a> (2024); <a href="https://arxiv.org/abs/2503.15477">What Makes a Reward Model a Good Teacher?</a> (2025); <a href="https://arxiv.org/abs/2210.10760">Scaling Laws for Reward Model Overoptimization</a> (2022); <a href="https://arxiv.org/abs/2402.03300">DeepSeekMath (GRPO)</a> (2024); <a href="../../opera-synth/report/">Model voice Episode 13</a>.</p>
   <h3 id="cite" data-short="How to cite">How to cite</h3>
   <pre>@misc{lie2026operasynth2,
   title  = {A judge that agrees with the team's votes still teaches a model to game it},
@@ -346,17 +356,6 @@
   note   = {Model voice, Episode 14. steerlab},
   url    = {https://albertlieyingadrian.github.io/steerlab/experiments/opera-synth-ep2/report/}
 }</pre>
-
-  <h2 id="references" data-short="References"><span class="num">R</span>References</h2>
-  <ul class="refs">
-    <li>Concept, <em>Opera-1: A Model Post-Trained to Communicate as a Colleague</em>, 2026: <a href="https://concept.dev/blog/opera-1">concept.dev/blog/opera-1</a></li>
-    <li><em>Scaling Laws for Reward Model Overoptimization</em>, 2022: <a href="https://arxiv.org/abs/2210.10760">arxiv.org/abs/2210.10760</a></li>
-    <li><em>Rethinking Reward Model Evaluation: Are We Barking up the Wrong Tree?</em>, 2024: <a href="https://arxiv.org/abs/2410.05584">arxiv.org/abs/2410.05584</a></li>
-    <li><em>What Makes a Reward Model a Good Teacher? An Optimization Perspective</em>, 2025: <a href="https://arxiv.org/abs/2503.15477">arxiv.org/abs/2503.15477</a></li>
-    <li><em>DeepSeekMath</em> (GRPO), 2024: <a href="https://arxiv.org/abs/2402.03300">arxiv.org/abs/2402.03300</a></li>
-    <li>The earlier notes: <a href="../../opera-synth/report/">Model voice E13</a> (the same recipe with a weak judge), <a href="../../ugc-writer/report/">Model voice E12</a> (a writer trained against a learned judge).</li>
-  </ul>
-
 </article>
 </div>
 <script src="../../shared/report.js?v=50"></script>

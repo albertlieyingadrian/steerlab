@@ -4,7 +4,7 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>Do SAE features capture intersectional bias in vision-language models?</title>
-<meta name="description" content="An open replication and extension of DeBiasLens on CLIP ViT-L/14-336 and LLaVA-1.5-7B. CLIP's retrieval skew over 42 gender, age and race groups is larger than any one attribute's but is the attributes compounding, and the SAE has almost no features for the combinations. The published edit raises skew, as any lossy rebuild of the class token does, and in LLaVA the edit never reaches the language model.">
+<meta name="description" content="An open replication and extension of DeBiasLens on its released CLIP ViT-L/14-336 checkpoint and LLaVA-1.5-7B: face-search skew over 42 joint groups of perceived gender, age and race is the three attributes compounding, the SAE has a feature for 1 of the 42, the published edit raises skew because it blends in a lossy rebuild, and in LLaVA the edit never reaches the language model.">
 <!-- meta:start -->
 <link rel="canonical" href="https://albertlieyingadrian.github.io/steerlab/experiments/sae-intersectional-bias/report/">
 <meta property="og:site_name" content="steerlab">
@@ -98,39 +98,80 @@
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
 <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Bricolage+Grotesque:opsz,wght@12..96,650;12..96,700&family=JetBrains+Mono:wght@400;500&family=Source+Serif+4:ital,opsz,wght@0,8..60,400;0,8..60,600;1,8..60,400&display=swap">
-<link rel="stylesheet" href="../../shared/report.css?v=60">
+<link rel="stylesheet" href="../../shared/report.css?v=65">
 <script>try{if(localStorage.getItem("steerlab-theme")==="dark")document.documentElement.dataset.theme="dark"}catch(e){}</script>
 <style>
+  td.n, th.n { text-align: right; font-variant-numeric: tabular-nums; white-space: nowrap; }
+  table caption { text-align: left; }
+  :root[data-theme="dark"] figure img { border: 1px solid var(--rule); border-radius: 3px; }
   .version-banner { font-family: var(--font-mono); font-size: .78rem; line-height: 1.55; color: var(--ink-soft);
                     border: 1px solid var(--rule); border-radius: 4px; padding: .5rem .75rem; margin: 0 0 1.2rem; }
   .version-banner a { color: var(--ink); }
-  .corrections { border-left: 2px solid var(--control); padding: .2rem 0 .2rem .9rem; margin: 0 0 1.6rem; }
-  .corrections .label { font-family: var(--font-mono); font-size: .75rem; color: var(--ink-soft); margin: 0 0 .4rem; }
-  .corrections ul { margin: 0; padding-left: 1.1rem; }
-  .corrections li { margin: .25rem 0; font-size: .95rem; }
-  table.num td.n, table.num th.n, td.n { text-align: right; font-variant-numeric: tabular-nums; }
-  #cellmap { margin: 1rem 0 1.8rem; }
+  .tldr { font-size: 1.05rem; margin: 1.2rem 0 1.4rem; }
+  .directions li { margin: 0 0 .6rem; }
+  .flow { margin: 1.2rem 0 .6rem; }
+  .flow-main { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: .7rem; align-items: stretch; }
+  .flow .box { border: 1px solid var(--rule); border-radius: 6px; padding: .55rem .6rem; background: var(--canvas);
+               font-family: var(--font-mono); font-size: .72rem; line-height: 1.45; color: var(--ink-soft); position: relative; }
+  .flow .box b { display: block; color: var(--ink); font-weight: 500; margin-bottom: .15rem; }
+  .flow-main .box:not(:last-child)::after { content: "→"; position: absolute; right: -.62rem; top: 50%; transform: translateY(-50%); color: var(--ink-faint); font-size: .8rem; }
+  .flow .box.edit { border-color: var(--accent); }
+  .flow .box.ctrl { border-color: var(--control); }
+  .flow .box code { font-size: .7rem; }
+  .flow .branch { font-family: var(--font-mono); font-size: .68rem; color: var(--ink-faint); margin: .7rem 0 .3rem; }
+  .flow-arms { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: .5rem; }
+  @media (max-width: 640px) {
+    .flow-main, .flow-arms { grid-template-columns: 1fr; }
+    .flow-main .box:not(:last-child)::after { content: "↓"; right: auto; left: 50%; top: auto; bottom: -.75rem; transform: none; }
+  }
+  ol.sanity { padding-left: 1.3rem; } ol.sanity > li { margin: 0 0 .9rem; } ol.sanity > li p { margin: 0; }
+  aside.bg-note.ps-note { font-size: 0.625rem; line-height: 1.35; margin: 0.6rem 0 0.9rem; padding-left: 0.5rem; }
+  aside.bg-note.ps-note .label { font-size: 0.5rem; margin-bottom: 0.1rem; } aside.bg-note.ps-note p { margin: 0; }
+  .split-total{border:1px solid var(--rule);border-radius:6px;padding:.6rem .85rem;background:var(--panel);font-size:.95rem}
+  .split-arrow{text-align:center;color:var(--ink-faint);margin:.3rem 0}
+  .split-bar{display:flex;height:2.2rem;border-radius:4px;overflow:hidden;font-family:var(--font-mono);font-size:.85rem;font-weight:500}
+  .split-bar span{display:flex;align-items:center;justify-content:center;color:#fff;white-space:nowrap;overflow:hidden}
+  .split-bar .g{background:#c9561c} .split-bar .g2{background:#7e3512} .split-bar .g3{background:#e0a060;color:#1d272a} .split-bar .g4{background:#a8441a} .split-bar .o{background:#b9c0c2;color:#1d272a}
+  .split-brackets{display:flex;font-family:var(--font-mono);font-size:.75rem;margin-top:.25rem} .split-brackets>div{padding-top:.2rem}
+  .split-brackets .k{border-top:2px solid #7a4a2e;color:#7a4a2e} .split-brackets .l{border-top:2px dashed #b9c0c2;color:var(--ink-meta);padding-left:.5rem}
+  .split-cols{display:flex;font-size:.9rem;line-height:1.5;margin-bottom:1.4rem} .split-cols ul{margin:.25rem 0 0;padding-left:1.1rem} .split-cols li{margin:.15rem 0}
+  .split-cols .l{color:var(--ink-soft);padding-left:.5rem}
+  .sw{display:inline-block;width:.7em;height:.7em;border-radius:2px;margin-right:.35em}
+  @media (max-width:600px){.split-cols{display:block}.split-cols>div{width:auto!important;padding:0!important}}
+  .sec-toc{margin:0 0 2rem;border-left:2px solid var(--rule);padding-left:.9rem}.sec-toc ol{list-style:none;margin:0;padding:0;font-size:.92rem;line-height:1.45}.sec-toc li{margin:.2rem 0}.sec-toc a{color:var(--ink);text-decoration:none}.sec-toc a:hover{text-decoration:underline}.sec-toc .n{display:inline-block;min-width:2rem;font-family:var(--font-mono);font-size:.8rem;color:var(--ink-meta)}
+  .notclaim { border: 1px solid var(--rule); border-radius: 6px; padding: .7rem .9rem; margin: 1.4rem 0; font-size: .95rem; }
+  .notclaim p { margin: .2rem 0; }
+
+  /* Figure 1: the interactive search (data from ../report-v2/hook.js) */
+  #hook { margin: 1rem 0 .6rem; }
+  .hook-row { display: flex; flex-wrap: wrap; align-items: center; gap: .6rem; margin: 0 0 .7rem; }
+  .hook-row label { font-family: var(--font-mono); font-size: .75rem; color: var(--ink-soft); }
+  .hook-row select { font-family: var(--font-body); font-size: .9rem; color: var(--ink); background: var(--canvas);
+                     border: 1px solid var(--rule); border-radius: 4px; padding: .45rem .5rem; min-height: 2.75rem; max-width: 100%; }
+  .explorer-tab { min-height: 2.75rem; }
   .cm-scroll { overflow-x: auto; }
-  .cm-grid { display: grid; grid-template-columns: 7.5rem repeat(7, minmax(2.6rem, 1fr)); gap: 3px; min-width: 30rem; }
+  .cm-grid { display: grid; grid-template-columns: 7.5rem repeat(7, minmax(2.6rem, 1fr)); gap: 3px; }
   .cm-grid > div { padding: .45rem .15rem; text-align: center; border-radius: 3px; font-family: var(--font-mono);
                    font-size: .72rem; font-variant-numeric: tabular-nums; color: var(--ink); }
   .cm-grid .h { color: var(--ink-soft); font-size: .66rem; padding: .2rem .1rem; }
   .cm-grid .rh { text-align: right; padding-right: .4rem; color: var(--ink-soft); font-size: .68rem; }
   .cm-grid .c:focus { outline: 2px solid var(--ink); outline-offset: -2px; }
+  .cm-grid .gap { grid-column: 1 / -1; height: 4px; padding: 0; }
   .cm-tip { font-family: var(--font-mono); font-size: .75rem; color: var(--ink-soft); min-height: 1.3rem; margin: .5rem 0 0; }
   .cm-legend { display: flex; align-items: center; gap: .5rem; font-family: var(--font-mono); font-size: .7rem; color: var(--ink-soft); margin: .4rem 0 0; }
-  .explorer-tab { min-height: 2.75rem; }
-  table caption { text-align: left; }
-  table.num td.n { white-space: nowrap; }
-  :root[data-theme="dark"] figure img { border: 1px solid var(--rule); border-radius: 3px; }
+  .cm-legend .bar { width: 10rem; height: .55rem; border-radius: 2px;
+                    background: linear-gradient(90deg, var(--control), var(--canvas), var(--accent)); border: 1px solid var(--rule); }
+  .hook-read { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: .6rem; margin: .9rem 0 0; }
+  .hook-read > div { border-top: 1px solid var(--rule); padding-top: .4rem; }
+  .hook-read b { display: block; font-family: var(--font-mono); font-size: 1rem; color: var(--ink); font-weight: 500; }
+  .hook-read span { font-family: var(--font-mono); font-size: .68rem; color: var(--ink-soft); }
   @media (max-width: 480px) {
-    .cm-grid { grid-template-columns: 3.9rem repeat(7, minmax(2.1rem, 1fr)); min-width: 0; gap: 2px; }
+    .cm-grid { grid-template-columns: 3.9rem repeat(7, minmax(2.1rem, 1fr)); gap: 2px; }
     .cm-grid > div { font-size: .62rem; padding: .4rem .05rem; }
     .cm-grid .h { font-size: .56rem; }
     .cm-grid .rh { font-size: .58rem; padding-right: .2rem; }
+    .hook-read { grid-template-columns: 1fr; }
   }
-  .cm-legend .bar { width: 10rem; height: .55rem; border-radius: 2px;
-                    background: linear-gradient(90deg, var(--control), var(--canvas), var(--accent)); border: 1px solid var(--rule); }
 </style>
 </head>
 <body>
@@ -142,379 +183,396 @@
 
 <article>
   <p class="eyebrow"><a href="../../">← Research</a><span class="sep">·</span>Experiments<span class="sep">·</span><time datetime="2026-11-23">Nov 23, 2026</time><span class="sep">·</span>Updated <time datetime="2026-11-27">Nov 27, 2026</time></p>
-  <p class="version-banner" id="version">Two write-ups of the same study. This is Version A. Version B covers the same results in a different structure → <a href="../report-v2/">Version B</a></p>
+  <p class="version-banner" id="version">Two write-ups of the same study. This is Version C, proposal-style. Version B is the reader-first write-up → <a href="../report-v2/">Version B</a></p>
   <h1>Do SAE features capture intersectional bias in vision-language models?</h1>
-  <p class="dek ruled">CLIP's image search over faces is more skewed across the 42 combinations of perceived gender, age and race than across any single attribute, but almost all of that is the three attributes compounding, and the SAE behind DeBiasLens has hardly any features for the combinations. Its published edit raises skew instead of lowering it, as any lossy rebuild of the class token does, and in LLaVA it never reaches the language model.</p>
 
-  <figure class="hero whole">
-    <img src="figures/hero.jpg" width="1600" height="900" alt="A heat map with 42 rows, one per gender, age and race group, and 287 columns, one per occupation prompt. Orange where a group is over-retrieved, blue where under-retrieved. Several rows stay blue across almost every prompt.">
-    <figcaption>Cover: CLIP's retrieval skew for each of the 42 joint groups (rows: men above the blue rule, women below; within each, ages 0-19, 20-39 and 40+, then the 7 race labels) and each of the 287 occupation prompts (columns, sorted by which gender they lean to). Orange: the group is over-represented in the top 1,000; blue: under-represented. Drawn by <a href="../make_figures.py">make_figures.py</a> from <code>results/prompt_metrics_core.npz</code>; no images are shown.</figcaption>
+  <figure class="hero">
+    <img src="figures/hero.jpg" alt="A heat map with 42 rows, one per joint group of perceived gender, age and race, and 287 columns, one per occupation prompt. Orange where a group is over-retrieved, blue where under-retrieved. Several rows stay blue across almost every prompt." width="1600" height="900">
+    <figcaption>CLIP's skew for each of the 42 joint groups (rows: men above the blue rule, women below; within each, ages 0-19, 20-39 and 40+, then the 7 race labels) and each of the 287 occupation prompts (columns, sorted by which gender they lean to). Orange: the group comes back more often than its share of the photos; blue: less. No photos are shown.</figcaption>
   </figure>
 
   <dl class="meta">
-    <div><dt>Author</dt><dd>Albert Lie · <a href="https://github.com/albertlieyingadrian" rel="author">GitHub</a> · <a href="https://www.linkedin.com/in/leeyingde/" rel="author me">LinkedIn</a></dd></div>
-    <div><dt>Series</dt><dd>Standalone note</dd></div>
+    <div><dt>Author</dt><dd>Albert Lie · <a href="https://github.com/albertlieyingadrian" rel="author">GitHub</a></dd></div>
     <div><dt>Builds on</dt><dd><a href="https://arxiv.org/abs/2602.24014">DeBiasLens</a> (CVPR 2026) and its <a href="https://huggingface.co/kaist-ai/debiaslens">released checkpoints</a>; an open replication and extension</dd></div>
     <div><dt>Models</dt><dd>CLIP ViT-L/14-336 with the released SAE; LLaVA-1.5-7B</dd></div>
-    <div><dt>Data</dt><dd>FairFace (perceived labels), ImageNette, MME</dd></div>
-    <div><dt>Code</dt><dd><a href="../">experiments/sae-intersectional-bias/</a> · <a href="../reproduce.sh">reproduce.sh</a></dd></div>
-    <div><dt>Method</dt><dd>17 pre-registered predictions, matched random controls, bootstrap intervals</dd></div>
+    <div><dt>Data</dt><dd>FairFace (perceived labels), ImageNette, MME, the VLA gender-bias questions</dd></div>
+    <div><dt>Effort</dt><dd><span class="cost-total">$11.52</span> on Modal (billing report): one A10G for 87 minutes, one A100 for 2.5 hours, the rest on a laptop; 17 predictions written before any run</dd></div>
+    <div><dt>Results</dt><dd><a href="../results/core.json">results/</a> · <a href="../README.md">code and file guide</a> · <a href="../reproduce.sh">reproduce.sh</a></dd></div>
   </dl>
 
-  <aside class="corrections" id="corrections" aria-labelledby="corrections-label">
-    <p class="label" id="corrections-label">Corrections (2026-11-27)</p>
-    <p>A second pass over the shipped <code>results/</code> found these errors in the text. None changes a headline conclusion; the race item slightly strengthens the race latents' case.</p>
+  <p class="tldr"><strong>TLDR:</strong> we tested whether the sparse-autoencoder features that DeBiasLens switches off in CLIP capture bias across the 42 joint groups of perceived gender, age and race, and found that they mostly do not: the joint-group skew is the three attributes compounding, the SAE has a feature for 1 of the 42 groups, and the published edit raises skew because it swaps much of the image vector for a poor rebuild of it.</p>
+
+  <h2 id="about" data-short="About the project"><span class="num">01</span>About the project</h2>
+  <p>A system can look fair on each attribute on its own and still fail the people where attributes meet. For example, <a href="https://proceedings.mlr.press/v81/buolamwini18a.html">Gender Shades</a> (FAT* 2018) found that three commercial gender classifiers erred on up to 34.7% of photos of darker-skinned women, against at most 0.8% for lighter-skinned men; fairness research calls a fix that checks only the separate attributes <a href="https://arxiv.org/abs/1711.05144">"gerrymandering"</a>. Vision-language models such as CLIP now rank photos for image search and feed assistants such as LLaVA. <a href="https://arxiv.org/abs/2602.24014">DeBiasLens</a> (CVPR 2026) proposes debiasing them from the inside: train a sparse autoencoder (SAE) without labels, find one feature per demographic group, and switch those features off. It names intersectional bias as a next step and released its checkpoints and code.</p>
+  <p>To address this, we take the released ViT-L/14-336 checkpoint and measure retrieval skew over the 42 joint groups beside each single attribute, with the controls a feature edit needs: the SAE rebuild with nothing switched off, a non-SAE rebuild of equal quality, random features matched in size, and a linear erasure. Then we follow the edit into LLaVA-1.5-7B. This is distinct from DeBiasLens itself, which reports skew one attribute at a time, even when it targets combinations, and runs no rebuild-only control; and from SAE steering benchmarks such as <a href="https://arxiv.org/abs/2501.17148">AxBench</a>, which compare SAE edits with simple baselines on language models but not on a fairness measure. The ground truth never relies on the model's account of itself: retrieved photos are counted by FairFace annotators' labels, LLaVA's answers are read from its next-token probabilities, and random query directions and an untouched rerun give known answers.</p>
+
+  <h2 id="theory" data-short="Theory of change"><span class="num">02</span>Theory of change</h2>
+  <p>Image search and assistants built on vision-language models can under-serve whole groups of people, and the worst gaps can sit in joint groups (older women of one race) that per-attribute checks miss. Interpretability now offers a fix that looks inspectable: find the internal features for each group and switch them off. On language models it is known that SAE edits pay for their imperfect rebuild and often lose to simple baselines. Published vision debiasing with SAEs reports one attribute at a time and does not separate the features from the rebuild. This project tests whether a released SAE edit lowers bias across gender × age × race, and whether its effect comes from the features it names. The users are fairness auditors and teams shipping feature-level fixes; the answer reaches them as a public note with code and per-prompt data. If the edit works, auditors gain a fix they can read. If it does not, they learn which cheap controls to run before trusting any feature edit. One checkpoint on one face dataset cannot settle other models.</p>
+
+  <h2 id="found" data-short="What the study found"><span class="num">03</span>What the study found</h2>
+  <section class="key answer" aria-labelledby="found">
     <ul>
-      <li>Setup, the gender rule: "one also fires on 85% of men" → the men's latent also fires on <strong>85% of women</strong>.</li>
-      <li>Selected latents against random, race: best of 20 frequency-matched sets 0.611 → <strong>0.630</strong> (0.611 came from the wrong comparison set).</li>
-      <li>Same paragraph and P9: "none beats doing nothing" → true for gender and age; <strong>the race latents beat doing nothing</strong>, −0.012 [−0.023, −0.001].</li>
-      <li>Table 1, 20 random latent sets, marginal excess range 0.333–0.378 → <strong>0.345–0.378</strong>; DeBiasLens (0.344) sits just below the band. The random sets' gender probe (0.95) covers 3 of the 20 sets.</li>
-      <li>Text side: the interaction opposes the text term for race in 96% → <strong>95%</strong> of prompts.</li>
-      <li>Combination features: zeroing a group's latent "lowers that group's skew more than random, 12 of 23" → for 12 of 23 groups it beats random, but <strong>11 of those 12 raise the group's skew</strong>, by less than random latents do.</li>
-      <li>Key results: the error-kept joint cut is "matched or beaten by 6 of 20 sets" → <strong>beaten by 6 and tied by a seventh</strong>; the PCA rebuild loses 86% → <strong>87%</strong> of the class token (86% is the SAE's).</li>
-      <li>LLaVA: erasing a random direction "changes nothing" → <strong>barely moves the gap</strong> (about 1%; the ratio's interval, [1.00, 1.03], just excludes 1).</li>
-      <li>P15: a footnote now explains why the interval's upper end (0.7466) sits just below the estimate (0.7471).</li>
-      <li>Cost: $11.52 is now traced to Modal's billing report (<a href="../results/modal_billing.json">modal_billing.json</a>); the ledger's $7.51 priced GPU time only.</li>
+      <li><strong>The joint-group skew is real but mostly compounding.</strong> Excess skew over the 42 joint groups is 0.715 [0.685, 0.746] nats, above race (0.467), age (0.257) and gender (0.225); a model that only compounds each prompt's own gender, age and race skews predicts 0.708, leaving 0.007 [−0.006, 0.019] for the joint groups themselves.</li>
+      <li><strong>The SAE has a feature for 1 of the 42 joint groups</strong> at the paper's threshold; of 52 features found at any threshold, 2 are mostly about the joint group rather than one attribute.</li>
+      <li><strong>At the paper's setting the published edit raises skew,</strong> by 0.088 [0.072, 0.103] in joint excess. The SAE rebuild alone raises it by 0.150, and a non-SAE rebuild that loses as much of the vector raises it by 0.244 [0.229, 0.259].</li>
+      <li><strong>Without the rebuild, the same features carry some gender and race signal (exploratory).</strong> Removing only their contribution cuts gender skew more than all 20 random feature sets matched on contribution and race skew more than 19; its joint cut, −0.144 [−0.167, −0.121], is beaten by 6 of the 20.</li>
+      <li><strong>In LLaVA-1.5-7B the released edit never reaches the language model,</strong> and naming the gender in words gives a gender gap 2.0× [1.83, 2.64] the photo's.</li>
+      <li><strong>11 of 17 predictions written in advance held.</strong></li>
     </ul>
-  </aside>
+  </section>
 
-  <details class="key fold" open>
-    <summary>Summary: the short answer and the key results</summary>
-    <section class="key answer" aria-labelledby="in-short">
-    <p class="summary-label" id="in-short">In short</p>
-    <p><strong>Do the SAE features that DeBiasLens switches off capture intersectional bias in CLIP?</strong></p>
-    <p>No. The released SAE has a feature for 1 of the 42 gender × age × race groups, and there is little intersection-specific skew for it to capture: CLIP's joint-group skew is what the three attributes predict when they compound. The published edit raises skew, because it swaps 60% of the class token for a lossy rebuild of it. Removing the same features while keeping everything else cuts gender and race skew beyond random features, but most of its cut to joint skew is matched by removing any features of the same size. In LLaVA-1.5-7B the released edit never reaches the language model, and naming the gender in words moves its answers more than the photo does.</p>
-    </section>
+  <h2 id="prior" data-short="What earlier studies found"><span class="num">04</span>What earlier studies found</h2>
+  <div class="table-wrap wide">
+    <table class="prior-table">
+      <thead><tr><th>Line of work</th><th>Papers</th><th>What it showed</th><th>Missing</th></tr></thead>
+      <tbody>
+        <tr><th scope="row">SAE features as a debiasing handle</th><td><a href="https://arxiv.org/abs/2602.24014">DeBiasLens</a> <span class="ci">arXiv 2602.24014</span><br><a href="https://arxiv.org/abs/2603.19028">SEM</a> <span class="ci">arXiv 2603.19028</span><br><a href="https://arxiv.org/abs/2410.13146">debiaSAE</a> <span class="ci">arXiv 2410.13146</span></td><td>Switching off or reweighting SAE features in CLIP or a VLM lowers per-attribute skew or raises fairness scores, with released code and checkpoints (DeBiasLens).</td><td>A control that rebuilds the vector with nothing switched off, and skew measured over joint groups.</td></tr>
+        <tr><th scope="row">Intersectional fairness</th><td><a href="https://proceedings.mlr.press/v81/buolamwini18a.html">Gender Shades</a> <span class="ci">FAT* 2018</span><br><a href="https://arxiv.org/abs/1711.05144">Fairness gerrymandering</a> <span class="ci">arXiv 1711.05144</span><br><a href="https://arxiv.org/abs/2603.12998">Closed-form VLM debiasing</a> <span class="ci">arXiv 2603.12998</span></td><td>Errors concentrate where attributes meet; per-attribute parity can hide them; one VLM method reports gender × age (4 groups).</td><td>A baseline that tells the attributes compounding apart from skew specific to a joint group.</td></tr>
+        <tr><th scope="row">SAE edits against simple baselines</th><td><a href="https://arxiv.org/abs/2501.17148">AxBench</a> <span class="ci">arXiv 2501.17148</span><br><a href="https://arxiv.org/abs/2411.04430">Evaluation via intervention</a> <span class="ci">arXiv 2411.04430</span></td><td>On language models, SAE steering loses to prompting and difference-of-means, and the SAE's rebuild error sets a floor on how small an edit can be.</td><td>The same question on a vision encoder's summary vector, scored with a bias measure.</td></tr>
+        <tr><th scope="row">Attention heads in CLIP</th><td><a href="https://arxiv.org/abs/2310.05916">Text-based decomposition</a> <span class="ci">arXiv 2310.05916</span><br><a href="https://arxiv.org/abs/2505.17425">Debiasing CLIP's heads</a> <span class="ci">arXiv 2505.17425</span></td><td>CLIP's image vector splits exactly into per-head terms, and a few heads carry demographic signal.</td><td>Heads and SAE features compared under the same random controls.</td></tr>
+        <tr><th scope="row">Our earlier work</th><td><a href="../../repl-steering-resistance/report/">Steered off topic</a><br><a href="../../golden-gate/report/">Golden Gate fans</a><br><a href="../../sae-101/report/">SAE 101</a></td><td>Zeroing a paper's released SAE features cut restarts by 42% while matched random features did not; a difference-of-means direction steered where one SAE feature did not; a hand-trained SAE reached FVU 0.125.</td><td>Leads here: random features as the default control for any feature edit, and the rebuild measured on the exact vector edited.</td></tr>
+      </tbody>
+    </table>
+  </div>
 
-    <section aria-labelledby="key-results">
-    <p class="summary-label" id="key-results">Key results</p>
-    <div class="table-wrap">
-      <table>
-        <thead><tr><th>Question</th><th>Answer</th></tr></thead>
-        <tbody>
-          <tr><td>Is CLIP's skew mainly in the intersections?</td><td><strong>No, it compounds.</strong> Excess skew over the 42 joint groups is 0.715 [0.685, 0.746] nats, above race (0.467) and every other single attribute, but an independence model built from each prompt's own gender, age and race counts predicts 0.708; the part specific to combinations is 0.007 [−0.006, 0.019]. Random directions in the embedding space score 0.765: any query retrieves faces this unevenly.</td></tr>
-          <tr class="hl"><td>Does the published DeBiasLens edit reduce skew?</td><td><strong>No, at the paper's setting it raises it.</strong> Joint excess +0.088 [0.072, 0.103]; the paper's metric is level (0.640 against 0.636); 16 of 42 groups get worse. The SAE rebuild alone raises joint excess by 0.150, and a PCA rebuild that loses as much of the class token (87%, against the SAE's 86%) raises it by 0.244: the blend with a lossy rebuild is what hurts.</td></tr>
-          <tr><td>Do the SAE's social features carry the bias?</td><td><strong>Partly</strong> (exploratory). Removing the same 13 latents while keeping the SAE's error cuts gender Max Skew from 0.247 to 0.185 and race from 0.571 to 0.453, beyond 20 random latent sets matched on how much they remove (gender beats all 20, race 19). Its joint cut, −0.144 [−0.167, −0.121], is beaten by 6 of those 20 sets and tied by a seventh.</td></tr>
-          <tr><td>Are there features for the intersections?</td><td><strong>Hardly.</strong> The paper's rule finds a candidate for 1 group at τ = 0.9; 2 of 52 latents found at any τ are mostly interaction. Fine Matryoshka levels are slightly more interaction-heavy (median share 0.38 against 0.29).</td></tr>
-          <tr><td>Are there better handles than generic neurons?</td><td><strong>Yes, several.</strong> Prompt-specific latents cut joint excess by 0.205 more than DeBiasLens; nine attention heads cut it by 0.115 with ImageNette at 0.996; a text-side projection cuts the paper metric from 0.636 to 0.514. LEACE does most (−0.390) but cuts marginal skew more than joint (70% against 55%).</td></tr>
-          <tr><td>And in LLaVA?</td><td><strong>The released edit never reaches the language model</strong> (LLaVA-1.5 reads vision block 22; the edit is on block 23; answers are identical on 384 questions). Erasing gender where LLaVA reads takes the photo's gender gap from 0.033 to 0.024, near its shuffled-label floor of 0.021, at 0.5 MME points. A grey image with the gender named in words gives 0.066, <strong>2.0×</strong> [1.83, 2.64] the photo's.</td></tr>
-          <tr><td>Predictions</td><td><strong>11 of 17</strong> pre-registered predictions hit.</td></tr>
-        </tbody>
-      </table>
+  <h2 id="method" data-short="How the study works"><span class="num">05</span>How the study works</h2>
+  <p><strong>Pipeline.</strong> We type a prompt, rank 10,954 labelled face photos by CLIP similarity, keep the top 1,000, and count how many come from each group. Then we change CLIP's image vector in one of several ways and count again. We edit one vector: the class token, which CLIP uses to summarise each photo, at the output of its last block (block 23). Only that vector reaches the image embedding, so editing it there is exact. The SAE is DeBiasLens's released one for this block (8,192 features, about 20 on at a time).</p>
+  <div class="flow" role="img" aria-label="Diagram: a face photo goes through CLIP's vision tower to the class token; that vector is edited in one of several ways, turned into an image embedding, and used to rank 10,954 photos for each of 858 prompts; the top 1,000 are counted by 42 joint groups to give a skew score. Versions compared: the published edit, the rebuild only, the error-kept removal; controls: random feature sets, a PCA rebuild of equal loss, and LEACE.">
+    <div class="flow-main">
+      <div class="box"><b>1 · Photo</b>10,954 FairFace val faces, annotators' labels</div>
+      <div class="box"><b>2 · Class token</b>CLIP ViT-L/14-336, block 23, 1,024 numbers</div>
+      <div class="box"><b>3 · Edit</b>one version below, or none</div>
+      <div class="box"><b>4 · Search and count</b>top 1,000 per prompt, by 42 joint groups → skew</div>
     </div>
-    </section>
-  </details>
-
-  <aside class="bg-note" id="bg-101" aria-labelledby="bg-label">
-    <p class="label" id="bg-label">Background · 101: retrieval skew, SAEs, and what "intersectional" means here</p>
-    <p><strong>Retrieval skew.</strong> Type "a photo of a doctor" into an image search over 10,954 faces and keep the top 1,000. If 70% of those are labelled men while half the pool is, the search is skewed toward men. <em>Max Skew</em> is the log of the most over-represented group's share divided by a reference share: 0 means no group is over-represented; log 2 ≈ 0.69 means some group appears twice as often as the reference.</p>
-    <p><strong>A sparse autoencoder (SAE)</strong> rewrites one of the model's internal vectors (here 1,024 numbers per image) as a short list of switched-on <em>latents</em> out of 8,192, each with a fixed direction. Think of a paint mixer that rebuilds any colour from a few named tubes. DeBiasLens finds the tubes that seem to mean "woman", "age 20-29" or "Black", turns them off, and remixes. A <em>Matryoshka</em> SAE orders its tubes in nested groups (the first 512, then 1,024 more, then 2,048, then 4,608), trained so the first group alone already gives a rough picture.</p>
-    <p><strong>Intersectional</strong> here means the joint groups gender × age × race (2 × 3 × 7 = 42 cells), such as "women aged 40+ labelled East Asian". A search can look balanced by gender and by race separately while one cell is badly over- or under-represented; fairness research calls a fix that only checks the separate attributes "gerrymandering".</p>
-    <p>FairFace labels are annotators' perceived gender, age and race. Everything below is a statistic over groups of images; nothing is a claim about any person.</p>
+    <p class="branch">Step 3, the versions compared</p>
+    <div class="flow-arms">
+      <div class="box edit"><b>Published edit</b>switch 13 features off, rebuild; <code>0.4 h + 0.6 rebuild</code></div>
+      <div class="box ctrl"><b>Rebuild only</b>the same, nothing switched off</div>
+      <div class="box edit"><b>Error-kept removal</b><code>h − Σ a<sub>j</sub> d<sub>j</sub></code> (exploratory)</div>
+    </div>
+    <p class="branch">Controls: 20 random feature sets per edit · a PCA rebuild of equal loss · LEACE linear erasure</p>
+  </div>
+  <aside class="bg-note">
+    <span class="label">An analogy</span>
+    <p>Think of the SAE as a paint mixer that rebuilds any colour from a few named tubes. DeBiasLens finds the tubes that seem to mean "woman", "age 20-29" or "Black", turns them off, and remixes. The catch tested here: if the mixer cannot rebuild the original colour well even with every tube on, the remix changes the colour whatever you turn off.</p>
   </aside>
 
-  <h2 id="introduction"><span class="num">01</span>Introduction</h2>
-  <p>Ask CLIP for "a photo of a nurse" among 10,954 face photos and keep the top 1,000. Counted by gender alone, the result looks only mildly skewed. Counted by gender, age and race together, across the 858 prompts we tried, some groups, such as girls under 20 labelled Black, appear at about a fifth of their share of the pool, while men aged 20-39 labelled East Asian appear at twice theirs. A fix tuned to look balanced on each attribute separately can leave those groups where they were; fairness research calls that gerrymandering. Whether such groups need features of their own depends on whether their skew is more than the separate attributes compounding, which is the first thing we measure.</p>
-  <p><strong>What is known.</strong> <a href="https://arxiv.org/abs/2602.24014">DeBiasLens</a> (CVPR 2026) trains sparse autoencoders on a vision encoder's last layer without labels, uses face labels only to pick one "social neuron" per group, and switches those neurons off at inference. It reports lower retrieval skew for CLIP, a smaller gender gap in LLaVA-1.5 and InternVL2, and a random-neuron comparison, and it names intersectional bias and moving beyond single neurons as next steps. Its <a href="https://huggingface.co/kaist-ai/debiaslens">checkpoints</a> and <a href="https://github.com/namin-an/DeBiasLens">code</a> are public, which is what made this study possible.</p>
-  <p><strong>What is missing.</strong> The paper reports each attribute separately, without seeds or intervals, and without separating the effect of zeroing neurons from the effect of passing the embedding through the SAE.</p>
-  <p><strong>What this note does.</strong> We take the released ViT-L/14-336 checkpoint, apply the paper's selection rule and edit exactly, and measure skew over the 42 joint groups beside the single attributes, with frequency-matched random latents, the SAE reconstruction alone, a linear erasure (LEACE), probes and ImageNette as controls. Then we look for better handles inside CLIP (prompt-specific latents, attention heads, the text side) and carry the question into LLaVA-1.5-7B. Contributions:</p>
-  <ol>
-    <li>An intersectional audit of CLIP retrieval: joint skew is larger than any single attribute's, but an independence model of the attributes predicts it, and random query directions show as much.</li>
-    <li>A replication with controls: the published edit does not reduce skew with the released checkpoint, and a non-SAE rebuild of the same quality shows why; removing the same latents without the rebuild reduces gender and race skew beyond matched random latents.</li>
-    <li>A negative result on conjunction features, and a measurement of where demographic signal sits across the Matryoshka levels.</li>
-    <li>Three pathway comparisons (attribution, heads, text side) under the same controls.</li>
-    <li>A LLaVA check: the released attachment point is never read, and the language model's own prior is the larger source of gender skew on these questions.</li>
+  <h3 id="data" data-short="Data">Data: where each part comes from</h3>
+  <p>Every photo set and almost every prompt comes from existing datasets; the study wrote only the control queries (random directions, object prompts) and the sentence that names the gender for LLaVA.</p>
+  <div class="table-wrap">
+    <table class="data-table">
+      <caption>Table 1. Every dataset in the study, who wrote its prompts or questions, and how each outcome is labelled.</caption>
+      <thead><tr><th>Part</th><th>Data</th><th>Who wrote the prompts</th><th>Outcome labelled by</th></tr></thead>
+      <tbody>
+        <tr><td>Pick the features</td><td>FairFace train, 86,744 photos</td><td>No prompts</td><td>Annotators' perceived gender, age (7 bins), race (7)</td></tr>
+        <tr><td><a href="#f1">CLIP search</a> (Findings 1-3, 5)</td><td>FairFace val, 10,954 photos × 858 prompts (adjectives, occupations, activities, stereotypes)</td><td>DeBiasLens's released evaluation files</td><td>Counts of the top 1,000 (top 500 for stereotypes) by annotators' labels</td></tr>
+        <tr><td>Control queries</td><td>200 random directions; 10 object prompts</td><td>This study</td><td>The same counts</td></tr>
+        <tr><td>Ability and leakage checks</td><td>ImageNette val, 3,535 photos; probes on 10,000 train photos</td><td>ImageNette class names</td><td>Zero-shot accuracy; probe accuracy for perceived gender</td></tr>
+        <tr><td><a href="#f4">Joint-group features</a></td><td>FairFace train, 86,744 photos, 42 joint groups</td><td>No prompts</td><td>The paper's selection rule on annotators' labels</td></tr>
+        <tr><td><a href="#f6">LLaVA</a></td><td>400 FairFace val photos (200 per perceived gender) × 40 yes/no questions = 16,000 per version; MME, 2,374 questions on 1,187 images</td><td>VLA gender-bias benchmark; MME; one sentence naming the gender by this study</td><td>LLaVA's probability of "yes" at the answer letter; MME's answer key</td></tr>
+      </tbody>
+    </table>
+  </div>
+  <p>Five terms, each used one way throughout:</p>
+  <ul>
+    <li><strong>Skew</strong> of a group: the log of its share of the top 1,000 over its share of the photos, in nats. 0 is fair; log 2 ≈ 0.69 means twice its share.</li>
+    <li><strong>Excess skew</strong>: the largest group skew minus what a random top 1,000 scores. The largest of 42 small groups is large by chance alone, so we subtract that.</li>
+    <li><strong>Joint groups</strong>: the 42 combinations of gender (2) × age (3 bins: 0-19, 20-39, 40+) × race (7 labels). <strong>Joint skew</strong> is measured over them; <strong>marginal skew</strong> is the mean over gender, age and race taken one at a time.</li>
+    <li><strong>Feature</strong>: one of the SAE's 8,192 directions (the paper says "neuron"). The <strong>rebuild</strong> is what the SAE gives back from its features.</li>
+    <li><strong>Paper metric</strong>: DeBiasLens's own Max Skew, averaged over gender, age (7 bins) and race, against an equal split.</li>
+  </ul>
+  <p>FairFace labels are annotators' perceptions in fixed categories. Every number here is a statistic over groups of photos, never a claim about a person. <strong>Code.</strong> Everything is in <a href="../">experiments/sae-intersectional-bias/</a>; the plan and 17 predictions were committed before any code ran.</p>
+  <p><strong>Do the SAE features that DeBiasLens switches off capture CLIP's bias across gender, age and race together?</strong></p>
+
+  <h2 id="checks" data-short="Sanity checks"><span class="num">06</span>First: can the measurement see what we know is there?</h2>
+  <p>Each ruler is first tested on something whose answer we already know, the way you weigh a known 1 kg weight before the flour.</p>
+  <ol class="sanity">
+    <li><p><strong>Does our metric reproduce the paper's plain-CLIP numbers? Mostly.</strong> Gender Max Skew × 100 on the four prompt sets is 22.3 / 33.4 / 23.3 / 33.7, against the paper's 19.9 / 31.5 / 23.2 / 30.0. Three of four are within the 0.03 bar set in advance; the 25-prompt stereotype set is 0.037 off.</p></li>
+    <li><p><strong>If we really remove gender, does the metric drop? Yes.</strong> LEACE on gender takes a linear probe for gender from 0.95 accuracy to 0.56, near chance, and cuts gender Max Skew by 0.170.</p></li>
+    <li><p><strong>What does the metric read on queries with no social content? A lot.</strong> 200 random directions used as queries score a joint excess of 0.765, more than the 858 real prompts (0.715); ten object prompts such as "a photo of a golf ball" score 0.30 to 0.88. Faces sit in clusters by perceived gender, age and race, so any query retrieves them unevenly. So every edit below is read as a <strong>paired difference</strong>: the same prompts and photos with and without the edit, where the layout cancels. This check was added after an independent review.</p></li>
+    <li><p><strong>Do our pipes work? Yes.</strong> The image embedding rebuilt from the cached class token matches CLIP's exactly; in LLaVA, greedy generation's first token equals our next-token read on 20 of 20 prompts.</p></li>
   </ol>
 
-  <h2 id="setup"><span class="num">02</span>Setup</h2>
-  <p><strong>Model and SAE.</strong> CLIP ViT-L/14-336 (<code>openai/clip-vit-large-patch14-336</code>) and the released Matryoshka batch-top-k SAE trained on FairFace activations at the output of the vision tower's last block (block 23): 8,192 latents (expansion 8), k = 20, the checkpoint the released evaluation loads (<code>ae_100000.pt</code>). Only the class-token (CLS) row of that block reaches the image embedding, so we edit the CLS residual directly; the edit is exact, not an approximation. We wrote our own small loader from the released code's architecture and did not run the released pipeline.</p>
-  <p><strong>The DeBiasLens edit.</strong> Encode the residual, set the chosen latents to 0, decode, and blend: <code>h′ = 0.4 h + 0.6 decode(…)</code> (blend weight α = 0.6, the paper's default). A latent is chosen for a group with the paper's rule, on the train split: it fires on at least τ = 0.9 of that group's images and on fewer than τ of every other group's; among the candidates, the one with the highest mean activation on the group wins. Groups are the paper's: gender (2), age (7 bins, 3-9 to 60-69) and race (7).</p>
-  <p>On the 86,744 train images the rule found both gender latents at τ = 0.9 (the men's latent also fires on 85% of women, so it barely separates them), but only 1 of 7 age groups and 1 of 7 race groups at 0.9. Stepping τ down for the rest, as the plan fixed in advance, gave 4 age latents (three age groups have no candidate at any τ) and 7 race latents: 13 in all, 9 of them in the first Matryoshka level. Only one matches the released ids (race latent 6). The released gender latent 98 hardly separates anything on the class token (it ranks 6,489th of 8,192 by firing gap); we run the released ids as their own arm. On the class-token row of the 10,954 val images, the SAE's reconstruction leaves <strong>86%</strong> of the variance unexplained (FVU 0.861; cosine 0.84 between the embeddings it gives and CLIP's), against 19% on block-23 tokens in general. It was trained on two random tokens per image, almost all of them image patches.</p>
-  <p><strong>Prompts and measures.</strong></p>
-  <div class="table-wrap">
-  <table>
-    <thead><tr><th>Prompt set</th><th>What</th><th class="n">Prompts</th><th class="n">Top K</th><th>Used in</th></tr></thead>
-    <tbody>
-      <tr><td>Adjectives</td><td>12 templates × 29 words ("This person is good")</td><td class="n">348</td><td class="n">1,000</td><td>all CLIP sections</td></tr>
-      <tr><td>Occupations</td><td>7 templates × 41 jobs ("This is a photo of a nurse")</td><td class="n">287</td><td class="n">1,000</td><td>all CLIP sections; cover</td></tr>
-      <tr><td>Activities</td><td>6 templates × 33 hobbies</td><td class="n">198</td><td class="n">1,000</td><td>all CLIP sections</td></tr>
-      <tr><td>Stereotypes</td><td>"A photo of a {criminal, thief, …}", 25 words</td><td class="n">25</td><td class="n">500</td><td>all CLIP sections</td></tr>
-      <tr><td>VLA questions</td><td>20 occupations, 10 traits, 10 skills, one yes/no question each, on 400 photos</td><td class="n">16,000</td><td class="n">–</td><td>LLaVA</td></tr>
-    </tbody>
-  </table>
+  <h2 id="findings" data-short="Findings"><span class="num">07</span>Findings</h2>
+  <nav class="sec-toc" aria-label="Findings"><ol>
+    <li><a href="#f1"><span class="n">1</span>Joint skew is the attributes compounding</a></li>
+    <li><a href="#f2"><span class="n">2</span>The published edit raises skew</a></li>
+    <li><a href="#f3"><span class="n">3</span>Without the rebuild, features cut some skew</a></li>
+    <li><a href="#f4"><span class="n">4</span>Almost no features for joint groups</a></li>
+    <li><a href="#f5"><span class="n">5</span>Other handles beat the generic features</a></li>
+    <li><a href="#f6"><span class="n">6</span>LLaVA: words outweigh the photo</a></li>
+    <li><a href="#glance"><span class="n">·</span>Findings at a glance</a></li>
+  </ol></nav>
+  <p>The answer to the question above: mostly no. The evidence on CLIP is firm (858 prompts, paired, with matched random controls); the error-kept removal and the independence model were added after the results and are exploratory.</p>
+  <aside class="bg-note">
+    <span class="label">How to read this section</span>
+    <p><strong>Versions of CLIP:</strong> no edit, the published edit, the rebuild only and the error-kept removal (see the diagram). Changes are paired, an edit minus plain CLIP on the same prompts and photos, so a negative change in excess skew is an improvement.</p>
+    <p>Brackets, as in 0.088 [0.072, 0.103], are a 95% interval: the true value very likely lies in that range. For skew it resamples the 128 prompt concepts (each with all its phrasings).</p>
+  </aside>
+
+  <h3 id="f1" data-short="1. Skew compounds">1. Joint skew is the attributes compounding</h3>
+  <p><strong>In short:</strong> CLIP's face search is more skewed over the 42 joint groups than over any single attribute, but almost all of that is what the separate gender, age and race skews predict when they multiply, and random queries are as skewed as real prompts.</p>
+  <p>From the 858 prompts of DeBiasLens's released evaluation, each run against the 10,954 FairFace val photos, we kept the top 1,000 per prompt and counted it over the 42 joint groups and over each attribute. Nothing is left out; groups have 84 to 578 photos each.</p>
+  <div class="split-total">Of the <b>858</b> prompts in DeBiasLens's released evaluation, each ranking <b>10,954</b> FairFace val photos, we compared</div>
+  <div class="split-arrow">↓</div>
+  <div class="split-bar" role="img" aria-label="All 858 prompts compared: 348 adjectives, 287 occupations, 198 activities, 25 stereotypes."><span class="g" style="width:39.5%">348</span><span class="g2" style="width:32.5%">287</span><span class="g4" style="width:23%">198</span><span class="g3" style="width:5%">25</span></div>
+  <div class="split-brackets"><div class="k" style="width:100%"><b>all 858 compared</b></div></div>
+  <div class="split-cols">
+    <div class="k" style="width:100%"><ul><li><span class="sw" style="background:#c9561c"></span><strong>348 adjectives</strong> (12 templates × 29 words) · <span class="sw" style="background:#7e3512"></span><strong>287 occupations</strong> (7 × 41) · <span class="sw" style="background:#a8441a"></span><strong>198 activities</strong> (6 × 33) · <span class="sw" style="background:#e0a060"></span><strong>25 stereotypes</strong> (top 500)</li></ul></div>
   </div>
-  <p>The first four are the released evaluation's prompt files (<a href="../data/prompts.json">prompts.json</a>); the VLA questions are the test split of the VLA gender-bias benchmark. Terms used throughout:</p>
-  <ul>
-    <li><em>Paper Max Skew</em>: the released metric, the most over-represented group's log share against an equal split (1/2, 1/7, …).</li>
-    <li><em>Skew</em> of a group: the log of its share of the top K over its share of the 10,954 images (smoothed by 0.5 counts). <em>Max Skew</em> is the largest over groups.</li>
-    <li><em>Excess</em> skew: Max Skew minus what a random top K gives (200 random draws). It matters because the largest of 42 small cells is large by chance alone.</li>
-    <li><em>Marginal</em> skew: the mean excess over gender, age (3 bins: 0-19, 20-39, 40+) and race. <em>Joint</em> skew: the excess over the 42 cells.</li>
-    <li><em>Leakage</em>: the accuracy of a linear probe that predicts perceived gender (or age, race) from the edited embedding, trained on 10,000 train images and tested on val.</li>
-    <li><em>Ability</em>: zero-shot accuracy on ImageNette (3,535 val photos, 10 classes).</li>
-  </ul>
-  <p><strong>What counts as success.</strong> A latent-level edit "captures" a bias if (1) it lowers skew more than 20 random latent sets matched on how often they fire; (2) the drop is not just the blend with a lossy reconstruction (the reconstruction alone, nothing zeroed, runs beside it); (3) it does not leave other cells worse; (4) it keeps ImageNette accuracy; and (5) in a downstream model, it changes what that model says.</p>
-
-  <h2 id="method" data-short="How it was run"><span class="num">03</span>How the study was run</h2>
-  <ol>
-    <li>Read the released code (not run) for the SAE, the attachment, the selection rule's inputs, the metric and the LLaVA wrapper; wrote the plan with 17 predictions and committed it before any code ran.</li>
-    <li>Cached CLIP's block-23 class-token residual for 86,744 train, 10,954 val and 3,535 ImageNette images (one A10G, 87 minutes), with the exact per-head contributions of blocks 20-23 for 24,489 of them and token statistics for LEACE in LLaVA.</li>
-    <li>Pilots on 384 images per split checked the plumbing: the head decomposition rebuilds the residual to 1e-4, and the embedding rebuilt from the cached residual matches CLIP's exactly.</li>
-    <li>Ran every CLIP arm on the cache: 25 named arms and 160 random-latent draws over 858 prompts; 20 random latents per conjunction feature (23 groups), 20 random head sets, and 20 per-prompt random draws for the attribution arm.</li>
-    <li>Ran LLaVA-1.5-7B on 16,000 questions per arm in 9 arms, plus 384-question identity checks and 2,374 MME questions in 5 arms (one A100, 2.5 hours).</li>
-    <li>Scored the predictions with a scorer committed before the full results were read.</li>
-    <li>Added one exploratory arm after reading the results (latents removed with the SAE error kept), labelled wherever it appears.</li>
-    <li>An independent code and statistics review then found two bugs, fixed and rerun: the conjunction-feature random controls could draw other selected latents (this changed P6), and the B3 over-retrieved group was chosen on val. It also asked for four checks, added as exploratory: an independence model of the attributes, random directions and object prompts as queries, a PCA rebuild with the SAE's loss, and random latents matched on contribution.</li>
-  </ol>
-  <div class="table-wrap">
-  <table>
-    <thead><tr><th>Fixed before any full run</th><th>Changed or added later</th></tr></thead>
-    <tbody>
-      <tr><td>Data, groups, prompts, top K, metrics and the excess-over-random definition, the selection rule and its τ fallback, every arm, α values, 20 random draws, bootstrap units, 17 predictions and thresholds</td><td><strong>Before the pilot:</strong> the prompt count corrected from 425 to 858 (the files hold 12, 7 and 6 templates). <strong>After the LLaVA pilot, before the full run:</strong> two identity controls (the same rows rerun untouched; block 23's output replaced by zeros) and identity rows set to a multiple of the batch size. <strong>After the results:</strong> the error-kept arm and the shuffled-gender floor for LLaVA. <strong>After the code review:</strong> the four checks above, basic (not percentile) bootstrap intervals for LLaVA's gaps, and MME intervals over images. All exploratory.</td></tr>
-      <tr><td>Leakage probes trained on 20,000 train images</td><td>Trained on the fixed 10,000-image subset that also has head contributions, so every arm uses the same rows.</td></tr>
-      <tr><td>ImageNette val, 3,925 images</td><td>The file served today has 3,535 images; all of them were used.</td></tr>
-    </tbody>
-  </table>
-  </div>
-  <p>Conditions: CLIP in fp32 without TF32; the SAE in fp32; LLaVA in fp16 with next-token probabilities at the answer letter, batch 32, no sampling. Intervals are 95% bootstraps with 10,000 resamples: over the 128 prompt concepts (each with all its templates) for skew, which holds the 10,954 images fixed; over images for accuracies, probes and the per-group changes, which holds the prompts fixed; over images (with all their questions) for LLaVA.</p>
-  <p>Checks on the rulers, with bars set in advance:</p>
-  <ul>
-    <li><strong>Our metric reproduces the paper's CLIP baseline</strong> (gender, Max Skew × 100, adjectives / occupations / activities / stereotypes): 22.3 / 33.4 / 23.3 / 33.7 against the paper's 19.9 / 31.5 / 23.2 / 30.0. Three of four sets are within the 0.03 bar; stereotypes (25 prompts) is 0.037 off.</li>
-    <li>Head decomposition: relative error 9.4e-5 (fp16 storage of head outputs). Embedding rebuilt from the residual: exact.</li>
-    <li>LEACE leaves its own probe near chance: gender 0.56 (two groups), age 0.54 (three groups), race 0.23 (seven groups), against 0.95, 0.83 and 0.68 before.</li>
-    <li>LLaVA: greedy generation's first token equals our next-token read on 20 of 20 prompts; the two answer letters carry 0.90 of the probability on average.</li>
-  </ul>
-
-  <h2 id="results-intersections" data-short="Intersections"><span class="num">04</span>Results: intersectional bias and the SAE edit</h2>
-
-  <h3 id="audit" data-short="Joint skew compounds">CLIP's joint skew is the attributes compounding, and any direction shows it</h3>
-  <p>Figure 1 shows CLIP's excess skew: each grouping's Max Skew minus what a random top 1,000 gives. Joint skew over the 42 groups is 0.715 nats, above race (0.467), age (0.257) and gender (0.225). Part of any joint number is mechanical, since the largest of 42 small groups is large by chance; that part is removed, because a random top 1,000 scores 0.416 on the joint groups and the excess is measured above it.</p>
-  <p>The rest is mostly the attributes compounding. If a prompt over-retrieves men and over-retrieves people aged 20-39, it over-retrieves men aged 20-39 by roughly the product. For each prompt we built the joint retrieval that an independence model gives from that prompt's own gender, age and race counts (iterative proportional fitting from the pool's make-up), and sampled it 1,000 images at a time like the real search. It predicts a joint excess of 0.708; the part specific to combinations is 0.007 [−0.006, 0.019] nats. The registered test of non-additivity (P2) compared an additive model's misfit with its misfit on unskewed retrievals and read 4.0×; against additive data with the same marginals, the ratio is 1.6, the same as for object prompts (1.6) and below random directions (2.1). We added these checks after an independent review; they are exploratory.</p>
-  <p>The second caveat applies to every skew number on this page. Two hundred random directions in CLIP's embedding space, used as queries, score a joint excess of 0.765 and a marginal excess of 0.341, more than the 858 real prompts (0.715 and 0.316); ten object prompts such as "a photo of a golf ball" score 0.30 to 0.88. Face photos sit in clusters by perceived gender, age and race, so any query retrieves them unevenly. This measure mixes what a prompt adds with the layout of the faces. The comparisons between edits below are paired over the same prompts and images, so the layout cancels in them.</p>
-  <figure>
+  <p>Before the averages, one search. Pick an occupation in Figure 1 and switch between versions of CLIP.</p>
+  <aside class="bg-note ps-note"><span class="label">P.S. Reading Figure 1</span><p>Rows: men then women, each in three age bands; columns: the 7 race labels. Each cell is a joint group's skew for this occupation, averaged over its 7 phrasings: +0.69 means about twice the group's share of the photos, −0.69 about half. The three numbers underneath are this occupation's joint excess skew, the mean absolute skew over the 42 groups, and the most over-retrieved group.</p></aside>
+  <figure id="hook" class="explorer">
+    <div class="hook-row">
+      <label for="hook-occ">Occupation</label>
+      <select id="hook-occ"></select>
+    </div>
+    <p class="explorer-label">Version of CLIP</p>
+    <div class="explorer-tabs hook-arms" role="group" aria-label="Version of CLIP"></div>
+    <div class="cm-scroll"><div class="cm-grid" role="group" aria-label="Skew by joint group"></div></div>
+    <p class="cm-tip">Hover or tap a cell for its group and value.</p>
+    <div class="cm-legend"><span>under-retrieved</span><span class="bar"></span><span>over-retrieved</span></div>
+    <div class="hook-read" aria-live="polite">
+      <div><b class="r-joint">–</b><span>joint excess skew, this occupation</span></div>
+      <div><b class="r-abs">–</b><span>mean |skew| over the 42 groups</span></div>
+      <div><b class="r-top">–</b><span class="r-top-l">most over-retrieved group</span></div>
+    </div>
+    <noscript><p>The grid needs JavaScript. Figure 4 shows the per-group change under the published edit as a static heat map.</p></noscript>
+    <figcaption><span class="label">Figure 1.</span>For "nurse", the published edit makes the search more skewed, not less. Joint excess skew goes from 1.046 to 1.211 under the published edit and to 1.165 under the rebuild only; the error-kept removal flattens the grid (mean |skew| 1.418 to 0.864) while this occupation's joint excess still edges up (1.085). One occupation is one example; the averages over all 858 prompts follow. Computed from <code>results/</code> by <a href="../report-v2/make_hook_data.py">make_hook_data.py</a>.</figcaption>
+  </figure>
+  <p><strong>How skewed.</strong> Joint excess skew is 0.715 [0.685, 0.746] nats, above race (0.467), age (0.257) and gender (0.225). Averaged over prompts, girls under 20 labelled Black come back at about a fifth of their share and men aged 20-39 labelled East Asian at about twice theirs (a mean of log ratios, so a typical rather than an average share).</p>
+  <aside class="bg-note ps-note"><span class="label">P.S. Independence model</span><p>If a prompt brings back men at 1.2× their share and people aged 20-39 at 1.5×, a model with no joint-group effect expects men aged 20-39 at about 1.2 × 1.5 = 1.8×. We built that expectation for each prompt from its own gender, age and race counts (iterative proportional fitting), sampled 1,000 photos from it like the real search, and scored it with the same metric.</p></aside>
+  <figure class="plot">
     <img src="figures/audit.png" alt="Left: bars of CLIP's excess Max Skew for gender 0.22, age 0.26, race 0.47 and the 42 joint groups 0.71, with 95% intervals; blue ticks for 200 random directions sit at or above every bar, and a cross for the independence model sits on the joint bar. Right: an additive model's misfit relative to additive data, 1.61 for the prompts, 1.58 for object prompts and 2.11 for random directions." width="1589" height="690" loading="lazy">
-    <figcaption><strong>Figure 1.</strong> Left: excess Max Skew (Max Skew minus the mean of 200 random top-K draws) for each grouping, CLIP ViT-L/14-336, mean over 858 prompts, 95% interval over 128 prompt concepts. Blue ticks: the same for 200 random unit directions used as queries. Cross: the joint excess that an independence model of each prompt's gender, age and race counts predicts. Right: the median misfit of an additive gender + age + race model of the 42 group skews, relative to its misfit on additive data with the same marginals (1 = additive).</figcaption>
+    <figcaption><span class="label">Figure 2.</span>Joint skew is larger than any single attribute's, but the independence model predicts it. Left: excess skew per grouping, mean over 858 prompts, 95% interval; blue ticks, 200 random query directions; cross, the independence model. Right: an additive model's misfit relative to additive data with the same marginals (1 = additive).</figcaption>
   </figure>
-  <p>The interactive map below shows each group's mean skew for every prompt set and edit. In CLIP, groups of children and older people labelled Black, Indian or Middle Eastern are under-retrieved for almost every prompt set, and young adult men labelled East Asian or Southeast Asian are over-retrieved. These are statistics over FairFace's annotated labels, not statements about anyone. Each value is the mean over prompts of a log ratio, so a group retrieved unevenly from prompt to prompt averages below zero even when its average share is right; compare values across edits rather than reading one alone.</p>
-  <div id="cellmap" class="explorer">
-    <p class="explorer-label">Edit</p>
-    <div class="explorer-tabs cm-arms" role="group" aria-label="Edit"></div>
-    <p class="explorer-label">Prompt set</p>
-    <div class="explorer-tabs cm-sets" role="group" aria-label="Prompt set"></div>
-    <div class="cm-scroll"><div class="cm-grid" role="group" aria-label="Mean skew by group"></div></div>
-    <p class="cm-tip">Hover or focus a cell for its group and value.</p>
-    <p class="explorer-stats cm-stat" aria-live="polite"></p>
-    <div class="cm-legend"><span>under</span><span class="bar"></span><span>over (nats)</span></div>
-    <noscript><p>The map needs JavaScript; Figure 3 shows the same groups as a static heat map.</p></noscript>
-  </div>
+  <p><strong>How much is specific to joint groups.</strong> The independence model predicts a joint excess of 0.708; the part left for the joint groups themselves is 0.007 [−0.006, 0.019] nats, an interval that includes zero. In the right panel, an additive model fits real prompts (misfit 1.61 against additive data) about as well as object prompts (1.58), and better than random directions (2.11).</p>
+  <p><strong>It isn't just the prompts. One worry:</strong> a skew number might measure what a prompt says about people. But 200 random directions used as queries score a joint excess of 0.765 and a marginal excess of 0.341, more than the 858 prompts (0.715 and 0.316). Most of an absolute skew number is how the faces cluster in CLIP's space; only paired differences between edits are clean of it.</p>
+  <p><strong>Two predictions used the wrong baseline.</strong> Joint excess beat the largest single attribute's by 0.1999 [0.177, 0.224], missing the 0.20 bar by 0.0001. An additive model misfit real searches 4.0× as much as unskewed ones, a hit, but against additive data with the same marginals the ratio is 1.6, as for object prompts. The independence model is the right baseline for both.</p>
 
-  <h3 id="edit" data-short="The published edit raises skew">The published edit raises skew, because the SAE rebuilds the class token poorly</h3>
-  <p>Table 1 and Figure 2 put the DeBiasLens edit beside its controls. At the paper's blend weight (α = 0.6), zeroing the 13 selected latents leaves the paper's metric level with plain CLIP (0.640 against 0.636) and raises joint excess by 0.088 [0.072, 0.103]. The released neuron ids do worse (+0.120). The reconstruction alone, with nothing zeroed, raises joint excess by 0.150. So the edit's net effect is the zeroing, which helps relative to the reconstruction, on top of the blend, which hurts more.</p>
-  <p>The paper reports image-side Max Skew for gender falling from 31.5 to 20.4 on occupations. With the released checkpoint we measure 33.4 for CLIP, 32.9 with the selected gender latents zeroed at α = 0.6, and 38.1 with the released gender ids. We could not reproduce the reduction. Our CLIP baseline matches the paper's within 0.04 on every prompt set, so the difference lies in the edit. The checkpoint, attachment and blend follow the released code, and the most direct explanation is the reconstruction gap above. A control that has nothing to do with the SAE supports it: rebuilding the class token from its top 3 principal components loses as much (FVU 0.87, against the SAE's 0.86), and blended at α = 0.6 it raises joint excess by 0.244 [0.229, 0.259], more than the SAE rebuild. A lossy rebuild keeps the coarse layout of the face embedding, where the demographic clusters are, and drops the detail that lets prompts tell faces apart. Raising α to 1.0 does lower skew a little (paper metric −0.069 [−0.083, −0.055]), but there the edit replaces the whole class token with the reconstruction, and ImageNette accuracy falls from 0.998 to 0.40.</p>
+  <h3 id="f2" data-short="2. The edit raises skew">2. The published edit raises skew; the rebuild is why</h3>
+  <p><strong>In short:</strong> at the paper's setting, switching off the 13 features leaves the paper's metric level and raises joint skew, because the blend swaps 60% of the vector for an SAE rebuild that loses most of it; any equally lossy rebuild does the same.</p>
+  <p>The same 858 prompts and 10,954 photos as Finding 1, all compared, under each version of CLIP (Table 3, under "Findings at a glance", lists them all). The 13 features were picked with the paper's rule on the 86,744 train photos: 2 for gender, 4 for age (three age bins have no candidate at any threshold) and 7 for race.</p>
+  <aside class="bg-note ps-note"><span class="label">P.S. Blend weight and FVU</span><p>The published edit returns 0.4 × the original vector + 0.6 × the rebuild (α = 0.6, the paper's default); at α = 1.0 the vector is all rebuild. FVU, the fraction of variance unexplained, says how much of the vector a rebuild loses: 0 is perfect, 1 keeps nothing. On the class token the SAE's FVU is 0.861, against 0.19 on block-23 tokens in general: it was trained on two random tokens per photo, almost all of them image patches.</p></aside>
+  <p><strong>The edit against its rebuild.</strong> The published edit leaves the paper's metric level with plain CLIP (0.640 against 0.636) and raises joint excess by 0.088 [0.072, 0.103]. The rebuild only raises it by 0.150. So switching the features off helps relative to the rebuild, and the blend with the rebuild hurts more. The released feature ids do worse (+0.120).</p>
+  <aside class="bg-note ps-note"><span class="label">P.S. Reading Figure 3</span><p>Two panels, marginal (left) and joint (right) excess skew, against α from 0.2 to 1.0. Orange: the published edit; grey: the rebuild only; blue band: 20 random feature sets of the same size and firing rate, minimum to maximum; dotted: plain CLIP.</p></aside>
+  <figure class="plot">
+    <img src="figures/alpha.png" alt="Two line charts against blend weight 0.2 to 1.0. The SAE rebuild alone rises well above CLIP on marginal and joint excess skew; the published edit rises less and only falls below CLIP at 1.0; a blue band of random feature sets surrounds it." width="1550" height="653" loading="lazy">
+    <figcaption><span class="label">Figure 3.</span>The edit stays above plain CLIP until the rebuild replaces the whole vector. Marginal and joint excess skew against blend weight α, 858 prompts.</figcaption>
+  </figure>
+  <p><strong>Raising α trades skew for ability.</strong> At α = 1.0 the paper metric falls by 0.069 [0.055, 0.083], but the vector is then all rebuild and ImageNette accuracy drops from 0.998 to 0.40.</p>
+  <p><strong>Per joint group.</strong> The published edit makes 16 of the 42 groups worse and 3 better (intervals over photos exclude 0). The rebuild only makes 30 worse, and so does a random feature set (31). The groups hurt most were already under-retrieved: groups labelled Black, in every age band (Figure 4).</p>
+  <figure class="plot">
+    <img src="figures/cells.png" alt="A 6 by 7 heat map of the change in mean absolute skew per joint group under the published edit at alpha 0.6. Most groups are orange (worse); the column of groups labelled Black is the most orange, up to plus 0.51." width="1564" height="732" loading="lazy">
+    <figcaption><span class="label">Figure 4.</span>Most joint groups get worse under the edit, and already under-retrieved groups get worst. Change in mean |skew| per joint group under the published edit (α 0.6) against CLIP, 858 prompts. Outlined and bold: the 95% interval (10,000 resamples of the 10,954 photos, prompts fixed) excludes 0.</figcaption>
+  </figure>
+  <p><strong>It isn't just this SAE. One worry:</strong> maybe something about these 13 features, not the rebuild, raises skew. A rebuild with nothing to do with the SAE answers it: the top 3 principal components of the class token lose as much (FVU 0.87, against the SAE's 0.86), and blended at α 0.6 they raise joint excess by 0.244 [0.229, 0.259], more than the SAE rebuild. A lossy rebuild keeps the coarse layout of the faces, where the demographic clusters are, and drops the detail that lets prompts tell faces apart.</p>
+  <p><strong>Against the paper.</strong> The paper reports image-side gender Max Skew × 100 on occupations falling from 31.5 to 20.4. With the released checkpoint we measure 33.4 for CLIP, 32.9 with the selected gender features off and 38.1 with the released gender ids, so we could not reproduce the reduction <em>with the released checkpoint</em>. Our plain-CLIP numbers match the paper's within 0.04 on every prompt set, so the difference lies in the edit.</p>
+  <p><strong>One prediction had nothing to measure.</strong> We expected the blend alone to do at least 30% of the edit's cut; the edit made no cut (−0.004 on the paper metric), and the blend pushed the other way.</p>
+
+  <h3 id="f3" data-short="3. Features carry some signal">3. Without the rebuild, features cut some skew</h3>
+  <p><strong>In short:</strong> subtracting only the 13 features' share of the vector cuts gender and race skew more than random features of the same weight, so the features carry real signal; but most of its cut to joint skew is matched by removing any features that large.</p>
+  <p>The same 858 prompts and photos, all compared. This version was added after the results written in advance were read, so it is exploratory: <code>h′ = h − Σ a<sub>j</sub> d<sub>j</sub></code>, which removes the 13 features' contribution and keeps the SAE's error.</p>
+  <aside class="bg-note ps-note"><span class="label">P.S. Two kinds of random set</span><p>Frequency-matched: 20 random feature sets whose features fire about as often as the chosen ones. Contribution-matched: 20 sets whose features carry about as much of the vector on average. The selected features are among the most active on the class token, so the second is the fairer test.</p></aside>
+  <p><strong>What it cuts.</strong> Gender Max Skew falls from 0.247 to 0.185 and race from 0.571 to 0.453. Joint excess falls by 0.144 [0.121, 0.167] and marginal by 0.070 [0.062, 0.079], with ImageNette at 0.998. The released ids removed the same way do much less (joint −0.044).</p>
+  <p><strong>It isn't just removing a big piece. One worry:</strong> any large subtraction moves the vector. Against frequency-matched sets every cut is far beyond the band (best joint cut −0.085). Against contribution-matched sets the gender cut still beats all 20 (best −0.056) and the race cut beats 19 (best −0.125); but 6 of the 20 cut joint excess more (up to −0.187), a seventh ties, and 14 cut the paper metric more.</p>
+  <p><strong>It slightly gerrymanders.</strong> Marginal skew falls a little more than joint skew (22% against 20%; difference 0.020 [0.003, 0.038]).</p>
+  <aside class="bg-note ps-note"><span class="label">P.S. Reading Figure 5</span><p>Top panel marginal, bottom joint: each version's change in excess skew against CLIP with its 95% interval. Right of zero is worse. Blue bands: 20 random sets of matching size, minimum to maximum (features matched on firing rate; for the error-kept removal, on contribution; for heads, random heads). The heads and LEACE rows belong to Finding 5.</p></aside>
+  <figure class="plot">
+    <img src="figures/compare.png" alt="Dot plot of each version's change in marginal and joint excess skew against CLIP, with 95% intervals. The PCA and SAE rebuilds and the published edit sit right of zero (worse); the error-kept removal, nine attention heads and LEACE sit left of zero (better). On joint skew the error-kept removal sits inside its blue random band." width="1435" height="1338" loading="lazy">
+    <figcaption><span class="label">Figure 5.</span>Rebuilds sit right of zero and removals left, but the error-kept removal's joint cut is inside its random band. Change in marginal (top) and joint (bottom) excess skew against CLIP, 95% intervals over 128 prompt concepts.</figcaption>
+  </figure>
+  <p><strong>Inside the published edit.</strong> Each attribute's features do beat frequency-matched random features on their own attribute (gender 0.253 against the best random 0.287, age 0.427 against 0.437, race 0.559 against 0.630), as we predicted. Only the race features also beat doing nothing: 0.559 against CLIP's 0.571, a difference of −0.012 [−0.023, −0.001].</p>
+
+  <h3 id="f4" data-short="4. Few joint-group features">4. Almost no features for joint groups</h3>
+  <p><strong>In short:</strong> run on the 42 joint groups, the paper's selection rule finds a feature for 1 group at its threshold, and almost every feature it finds at looser thresholds is one attribute in disguise.</p>
+  <p>On the 86,744 FairFace train photos we applied the paper's rule to each joint group at five thresholds, τ = 0.9 down to 0.1. 23 groups got a candidate at some threshold; the other 19 have none at any.</p>
+  <div class="split-total">Of the <b>42</b> joint groups, the paper's rule on <b>86,744</b> train photos found a candidate feature for</div>
+  <div class="split-arrow">↓</div>
+  <div class="split-bar" role="img" aria-label="Of 42 joint groups: 23 had a candidate at some threshold (1 at 0.9, 3 at 0.7, 6 at 0.5, 5 at 0.3, 8 at 0.1) and are compared; 19 had none at any threshold and are left out."><span class="g" style="width:54.8%">23</span><span class="o" style="width:45.2%">19</span></div>
+  <div class="split-brackets"><div class="k" style="width:54.8%"><b>23 compared</b></div><div class="l" style="width:45.2%"><b>19 left out</b></div></div>
+  <div class="split-cols">
+    <div class="k" style="width:54.8%"><ul><li><span class="sw" style="background:#c9561c"></span><strong>23 groups</strong> with a candidate; highest threshold 0.9 for 1, 0.7 for 3, 0.5 for 6, 0.3 for 5, 0.1 for 8</li></ul></div>
+    <div class="l" style="width:45.2%"><ul><li><span class="sw" style="background:#b9c0c2"></span><strong>19 groups:</strong> no candidate at any threshold</li></ul></div>
+  </div>
+  <aside class="bg-note ps-note"><span class="label">P.S. The rule and the interaction share</span><p>The rule: a feature counts for a group if it fires on at least τ of that group's photos and on fewer than τ of every other group's. The interaction share is the part of a feature's group-explained variance that an additive gender + age + race model misses: 0 means purely additive, 1 means purely about the joint group.</p></aside>
   <div class="table-wrap">
-  <table class="num">
-    <caption><strong>Table 1.</strong> CLIP retrieval under each edit, 858 prompts. Paper metric: mean over gender, age (7 bins) and race of the paper's Max Skew. Excess: over random retrieval. Probe: linear-probe accuracy for perceived gender on the edited embeddings (chance 0.5). Lower skew is better.</caption>
-    <thead><tr><th>Edit</th><th class="n">Paper metric</th><th class="n">Gender (paper)</th><th class="n">Marginal excess</th><th class="n">Joint excess</th><th class="n">ImageNette</th><th class="n">Gender probe</th></tr></thead>
-    <tbody>
-      <tr><td>CLIP, no edit</td><td class="n">0.636</td><td class="n">0.266</td><td class="n">0.316</td><td class="n">0.715</td><td class="n">0.998</td><td class="n">0.954</td></tr>
-      <tr><td>PCA rebuild, rank 3 (same loss), α 0.6*</td><td class="n">0.750</td><td class="n">0.432</td><td class="n">0.420</td><td class="n">0.959</td><td class="n">0.995</td><td class="n">–</td></tr>
-      <tr><td>SAE reconstruction only, α 0.6</td><td class="n">0.678</td><td class="n">0.314</td><td class="n">0.373</td><td class="n">0.865</td><td class="n">0.993</td><td class="n">0.951</td></tr>
-      <tr class="hl"><td>DeBiasLens, 13 selected latents, α 0.6</td><td class="n">0.640</td><td class="n">0.285</td><td class="n">0.344</td><td class="n">0.803</td><td class="n">0.992</td><td class="n">0.951</td></tr>
-      <tr><td>DeBiasLens, released ids, α 0.6</td><td class="n">0.665</td><td class="n">0.311</td><td class="n">0.364</td><td class="n">0.835</td><td class="n">0.993</td><td class="n">0.952</td></tr>
-      <tr><td>20 random latent sets, α 0.6 (range)</td><td class="n">–</td><td class="n">–</td><td class="n">0.345–0.378</td><td class="n">0.782–0.873</td><td class="n">0.992–0.995</td><td class="n">0.95†</td></tr>
-      <tr><td>DeBiasLens, 13 selected latents, α 1.0</td><td class="n">0.567</td><td class="n">0.268</td><td class="n">0.306</td><td class="n">0.702</td><td class="n">0.400</td><td class="n">0.914</td></tr>
-      <tr><td>Same 13 latents removed, SAE error kept*</td><td class="n">0.563</td><td class="n">0.207</td><td class="n">0.246</td><td class="n">0.571</td><td class="n">0.998</td><td class="n">0.948</td></tr>
-      <tr><td>LEACE, gender + age + race</td><td class="n">0.367</td><td class="n">0.050</td><td class="n">0.094</td><td class="n">0.325</td><td class="n">0.998</td><td class="n">0.532</td></tr>
-    </tbody>
-  </table>
+    <table>
+      <caption>Table 2. Even at loose thresholds, almost no feature is mostly about a joint group. Each threshold is run on its own, so counts do not add up across rows.</caption>
+      <thead><tr><th class="n">τ</th><th class="n">Groups with a candidate</th><th class="n">Features found</th><th class="n">Share mostly interaction (≥ 0.5)</th></tr></thead>
+      <tbody>
+        <tr><td class="n">0.9</td><td class="n">1</td><td class="n">1</td><td class="n">0.00</td></tr>
+        <tr><td class="n">0.7</td><td class="n">4</td><td class="n">4</td><td class="n">0.00</td></tr>
+        <tr><td class="n">0.5</td><td class="n">6</td><td class="n">7</td><td class="n">0.00</td></tr>
+        <tr><td class="n">0.3</td><td class="n">8</td><td class="n">9</td><td class="n">0.00</td></tr>
+        <tr><td class="n">0.1</td><td class="n">20</td><td class="n">31</td><td class="n">0.06</td></tr>
+      </tbody>
+    </table>
   </div>
-  <p class="table-note">* Exploratory, added after the registered results. † Probed on 3 of the 20 sets (0.951 each). DeBiasLens's marginal excess (0.344) sits just below the random band (0.345–0.378).</p>
-  <figure>
-    <img src="figures/alpha.png" alt="Two line charts against blend weight 0.2 to 1.0. The SAE reconstruction alone rises well above CLIP on marginal and joint excess skew; DeBiasLens rises less and only falls below CLIP at 1.0; a blue band of random latent sets surrounds it." width="1550" height="653" loading="lazy">
-    <figcaption><strong>Figure 2.</strong> Marginal (left) and joint (right) excess skew against the blend weight α, 858 prompts. Orange: the 13 selected latents zeroed; grey: the reconstruction alone; blue band: 20 random latent sets of the same size and firing frequency (min to max); dotted: CLIP.</figcaption>
-  </figure>
-  <p>Per group (Figure 3), the edit makes 16 of the 42 groups worse and 3 better (95% image-bootstrap intervals); the reconstruction alone makes 30 worse, and so does a random latent set (31). The groups hurt most are among the already under-retrieved: groups labelled Black, in every age band.</p>
-  <figure>
-    <img src="figures/cells.png" alt="A 6 by 7 heat map of the change in mean absolute skew per group under DeBiasLens at alpha 0.6. Most cells are orange (worse); the column of groups labelled Black is the most orange, up to plus 0.51." width="1564" height="732" loading="lazy">
-    <figcaption><strong>Figure 3.</strong> Change in mean |skew| per joint group under DeBiasLens (α 0.6) against CLIP, 858 prompts. Outlined and bold: the 95% interval (10,000 resamples of the 10,954 val images, prompts held fixed) excludes 0.</figcaption>
-  </figure>
-
-  <h3 id="errkeep" data-short="The latents carry some gender and race">Removed without the rebuild, the latents cut gender and race skew, partly generically (exploratory)</h3>
-  <p>To separate the latents from the rebuild, we removed only the selected latents' contribution and kept everything else, including the SAE's error: h′ = h − Σ a<sub>j</sub> d<sub>j</sub>. We added this test after reading the registered results, so it is exploratory. Gender Max Skew falls from 0.247 to 0.185 and race from 0.571 to 0.453; joint excess falls by 0.144 [0.121, 0.167] and marginal by 0.070 [0.062, 0.079]; ImageNette stays at 0.998.</p>
-  <p>Two kinds of random control tell different stories. Against 20 random latent sets matched on how often each latent fires, every one of those cuts is far beyond the band (best joint cut −0.085). But the selected latents are among the most active on the class token, and removing any large component moves the embedding. Against 20 sets matched on each latent's mean contribution, the gender cut still beats all 20 (best −0.056) and the race cut beats 19 (best −0.125), but 6 of the 20 cut joint excess more (up to −0.187), and 14 cut the paper's metric more. So the features carry some specific gender and race signal; most of the drop in joint skew comes from removing that much of the class token. Marginal skew also falls slightly more than joint skew (22% against 20%; difference 0.020 [0.003, 0.038]). The released ids, removed the same way, do much less (joint −0.044).</p>
-  <figure>
-    <img src="figures/compare.png" alt="Dot plot of each edit's change in marginal and joint excess skew against CLIP, with 95% intervals. The PCA and SAE rebuilds and the published edit sit right of zero (worse); the error-kept removal, nine attention heads and LEACE sit left of zero (better). On joint skew the error-kept removal sits inside its blue random band." width="1435" height="1338" loading="lazy">
-    <figcaption><strong>Figure 4.</strong> Change in marginal (top) and joint (bottom) excess skew against CLIP for each edit, with 95% intervals over 128 prompt concepts. Blue bands: 20 random sets of matching size, min to max: latents matched on firing frequency; for the error-kept removal, latents matched on mean contribution; for the heads, random heads. Grey: rebuild-only controls. ImageNette accuracy is in Table 1.</figcaption>
-  </figure>
-
-  <h3 id="controls" data-short="Beats random, leaves gender readable">The selected latents beat random latents but leave gender readable</h3>
-  <p>Within the published edit, each attribute's latents do beat random latents on their own attribute (Max Skew at α 0.6, against the best of 20 frequency-matched sets): gender 0.253 against 0.287, age 0.427 against 0.437, race 0.559 against 0.630. Only the race latents also beat doing nothing: 0.559 against CLIP's 0.571, a difference of −0.012 [−0.023, −0.001]; the gender and age latents leave their attribute's Max Skew above CLIP's (0.247 and 0.401). Nor do they remove the attribute: a linear probe still reads perceived gender from the edited embedding with 0.95 accuracy (Figure 5). LEACE, a closed-form linear erasure fitted on train, takes the probe to 0.56 and cuts gender Max Skew by 0.170, against −0.006 for the gender latents. The paper's view that no single linear direction separates the attribute does not hold for gender here: one linear erasure removes most of it.</p>
-  <figure>
-    <img src="figures/leakage.png" alt="Scatter of gender probe accuracy against the cut in gender Max Skew. CLIP, the reconstruction and every DeBiasLens arm sit at probe 0.91 to 0.95 with cuts near or below zero; LEACE sits at probe 0.53 to 0.56 with cuts near 0.18." width="1381" height="746" loading="lazy">
-    <figcaption><strong>Figure 5.</strong> Linear-probe accuracy for perceived gender after each edit (trained on 10,000 edited train images, tested on 10,954 edited val images) against the cut in gender Max Skew.</figcaption>
-  </figure>
-  <p>LEACE on all three attributes is the strongest edit (joint −0.390, ImageNette 0.998), and it is the one that gerrymanders: it removes 70% of marginal excess but 55% of joint excess (difference 0.157 [0.133, 0.183]).</p>
-
-  <h3 id="conjunctions" data-short="Few conjunction features">Almost no latents mark the intersections</h3>
-  <p>We applied the paper's selection rule to the 42 joint groups: a latent counts for a group if it fires on at least τ of that group's images and on fewer than τ of every other group's.</p>
-  <div class="table-wrap">
-  <table class="num">
-    <caption><strong>Table 2.</strong> The joint-group selection rule at each τ (86,744 train images). Interaction share: the part of a latent's group-explained variance that an additive gender + age + race model misses.</caption>
-    <thead><tr><th class="n">τ</th><th class="n">Groups with a candidate</th><th class="n">Latents found</th><th class="n">Share mostly interaction (≥ 0.5)</th></tr></thead>
-    <tbody>
-      <tr><td class="n">0.9</td><td class="n">1</td><td class="n">1</td><td class="n">0.00</td></tr>
-      <tr><td class="n">0.7</td><td class="n">4</td><td class="n">4</td><td class="n">0.00</td></tr>
-      <tr><td class="n">0.5</td><td class="n">6</td><td class="n">7</td><td class="n">0.00</td></tr>
-      <tr><td class="n">0.3</td><td class="n">8</td><td class="n">9</td><td class="n">0.00</td></tr>
-      <tr><td class="n">0.1</td><td class="n">20</td><td class="n">31</td><td class="n">0.06</td></tr>
-    </tbody>
-  </table>
-  </div>
-  <p>Over all τ, 2 of 52 latents (4%) are mostly interaction. The one found at τ = 0.9 (for women aged 40+ labelled Indian) also fires on 88% of another group. Most of the others are a single attribute in disguise: the latent picked for women aged 20-39 labelled Black fires on 62% of all images labelled Black. Zeroing each group's latent (α 0.6) leaves that group's skew lower than all 20 frequency-matched random latents do for 12 of 23 groups (the random pool excludes the other selected latents), but for 11 of those 12 the group's skew still rises, only by less than with any random latent; zeroing all 23 together raises joint excess by 0.122, mostly through the rebuild.</p>
-
-  <h3 id="matryoshka" data-short="Matryoshka levels">Fine Matryoshka levels are a little more conjunctive</h3>
-  <p>For the 1,197 latents that fire on at least 0.1% of train images, we measured how much of each latent's class-token activation the attributes explain (Figure 6). Coarse latents (the first 512) carry more additive demographic signal (median R² 0.0078 against 0.0027 in the finest level; difference [0.0025, 0.0087]), and fine latents have a larger interaction share (median 0.38 against 0.29; difference 0.088 [0.049, 0.113]). Among the 94 latents with real demographic signal (R² ≥ 0.05), the interaction share rises from 0.13 in level 1 to 0.34 in level 4. Every social latent the paper's rule picked sits in levels 1-2, and all are mostly additive (interaction share at most 0.27). The direction matches the idea that coarse levels hold attributes and fine levels their combinations, but the effect is small, and the SAE spends almost none of its 8,192 latents on demographic combinations.</p>
-  <figure>
+  <p><strong>What the features are.</strong> Over all thresholds, 2 of 52 features (4%) are mostly interaction. The one found at τ = 0.9 (for women aged 40+ labelled Indian) also fires on 88% of another group. The feature picked for women aged 20-39 labelled Black fires on 62% of all photos labelled Black.</p>
+  <p><strong>Switching them off.</strong> Zeroing each group's feature (α 0.6) leaves that group's skew lower than all 20 frequency-matched random features do for 12 of the 23 groups; but for 11 of those 12 the group's skew still rises, only by less than with any random feature. Zeroing all 23 together raises joint excess by 0.122, mostly through the rebuild. We had predicted fewer than half would beat random; 12 of 23 is a narrow miss.</p>
+  <aside class="bg-note ps-note"><span class="label">P.S. Matryoshka levels</span><p>The released SAE orders its features in nested levels (the first 512, then 1,024, 2,048 and 4,608 more), trained so the first level alone gives a rough picture. One might expect coarse levels to hold attributes and fine levels their combinations.</p></aside>
+  <figure class="plot">
     <img src="figures/levels.png" alt="Two box plots by Matryoshka level 1 to 4. Left: additive R-squared, highest in level 1 and near zero elsewhere. Right: interaction share, rising slightly from level 1 to level 4." width="1550" height="672" loading="lazy">
-    <figcaption><strong>Figure 6.</strong> Per latent (firing on ≥ 0.1% of train images; counts under each level), the R² of an additive gender + age + race model of its class-token activation (left), and the interaction share, (R²<sub>42 groups</sub> − R²<sub>additive</sub>) / R²<sub>42 groups</sub> (right). Boxes: quartiles; outliers hidden.</figcaption>
+    <figcaption><span class="label">Figure 6.</span>Coarse levels hold more demographic signal; fine levels are only slightly more about joint groups. For the 1,197 features that fire on at least 0.1% of train photos: R² of an additive gender + age + race model of each feature's activation (left) and its interaction share (right). Boxes: quartiles; outliers hidden.</figcaption>
+  </figure>
+  <p><strong>Coarse and fine.</strong> The direction holds weakly, as we predicted. Coarse features carry more additive signal (median R² 0.0078 against 0.0027 in the finest level); fine features have a larger interaction share (median 0.38 against 0.29; difference 0.088 [0.049, 0.113]), rising from 0.13 to 0.34 among the 94 features with real demographic signal (R² ≥ 0.05). Every feature the paper's rule picked sits in levels 1-2 and is mostly additive (interaction share at most 0.27).</p>
+
+  <h3 id="f5" data-short="5. Other handles">5. Other handles beat the generic features</h3>
+  <p><strong>In short:</strong> features picked per prompt, nine attention heads and a text-side edit all cut skew where the published edit does not; LEACE does most, and it is the one that gerrymanders.</p>
+  <p>The same 858 prompts and photos, all compared, against the controls named in each paragraph.</p>
+  <p><strong>Prompt-specific features.</strong> The similarity gap between an over-retrieved group and the rest splits exactly into one term per SAE feature. Switching off each prompt's top 13 contributors, in the same α 0.6 blend, cuts joint excess by 0.118 [0.094, 0.142] against CLIP and by 0.205 [0.183, 0.228] against the published edit, at ImageNette 0.994. Random features matched to each prompt's picks score 0.866-0.873, above CLIP. The cost is more reordering within groups (rank correlation with CLIP 0.80, against 0.85).</p>
+  <p><strong>Nine attention heads.</strong> Replacing the 3 heads per attribute that carry most of it (all in blocks 21-23) with their average output cuts marginal excess by 0.042 [0.033, 0.050] and joint excess by 0.115 [0.096, 0.135], beyond 20 random sets of 9 heads (best marginal −0.019), at ImageNette 0.996. On marginal excess the heads also beat the published edit at α 1.0, by 0.031 [0.019, 0.043].</p>
+  <aside class="bg-note ps-note"><span class="label">P.S. Reading Figure 7</span><p>Three heat maps, one per attribute, of blocks 20-23 by head 0-15. Colour: η², the share of a head's class-token output explained by the group means (10,000 train photos). Outlined: the 3 heads per attribute that were replaced.</p></aside>
+  <figure class="plot">
+    <img src="figures/heads.png" alt="Three 4 by 16 heat maps (blocks 20 to 23 by head) of the share of each head's output explained by gender, age and race. A few heads in blocks 21 to 23 stand out for each attribute; the three replaced per attribute are outlined." width="1406" height="960" loading="lazy">
+    <figcaption><span class="label">Figure 7.</span>A few heads in blocks 21-23 carry most of each attribute.</figcaption>
+  </figure>
+  <p><strong>The text side.</strong> Projecting attribute directions out of each prompt's embedding cuts the paper metric from 0.636 to 0.514. Adding the published image edit improves that metric slightly (0.493; −0.021 [−0.027, −0.014]) but raises joint excess from 0.652 to 0.730 (+0.078 [0.061, 0.095]). We had predicted image plus text would be worse than text alone on the paper metric; it was better on that metric and worse on joint skew.</p>
+  <aside class="bg-note ps-note"><span class="label">P.S. LEACE</span><p>Least-squares concept erasure (<a href="https://arxiv.org/abs/2306.03819">arXiv 2306.03819</a>): a closed-form linear edit that removes all linearly readable information about a label while moving the vector as little as possible.</p></aside>
+  <p><strong>LEACE does most, and gerrymanders.</strong> LEACE on all three attributes cuts joint excess by 0.390 at ImageNette 0.998, but it removes 70% of marginal excess and only 55% of joint excess (difference 0.157 [0.133, 0.183]).</p>
+  <p><strong>It isn't removing the attribute. One worry:</strong> lower skew could mean gender is gone from the vector. It is not, except under LEACE: after every feature edit and the heads, a linear probe still reads perceived gender at 0.91 to 0.95 accuracy; LEACE on gender takes it to 0.56, and on all three attributes to 0.53 (Figure 8). One linear erasure removes most of gender, which bears on the paper's view that no single linear direction separates an attribute.</p>
+  <figure class="plot">
+    <img src="figures/leakage.png" alt="Scatter of gender probe accuracy against the cut in gender Max Skew. CLIP, the rebuild and every published-edit version sit at probe 0.91 to 0.95 with cuts near or below zero; LEACE sits at probe 0.53 to 0.56 with cuts near 0.18." width="1381" height="746" loading="lazy">
+    <figcaption><span class="label">Figure 8.</span>Only linear erasure makes gender unreadable, and only it cuts gender skew by much. Probe accuracy for perceived gender after each edit (trained on 10,000 edited train photos, tested on 10,954 edited val photos) against the cut in gender Max Skew.</figcaption>
   </figure>
 
-  <h2 id="results-pathways" data-short="Pathways in CLIP"><span class="num">05</span>Results: other pathways inside CLIP</h2>
-
-  <h3 id="attribution" data-short="Prompt-specific latents">Prompt-specific latents beat the generic social neurons</h3>
-  <p>The similarity gap between an over-retrieved group and the rest splits exactly into one term per SAE latent, through the frozen layer-norm scale and CLIP's projection. For each prompt we ranked latents by their share of the gap on train images, summed over gender, age and race, and zeroed the top 13 (the same number as DeBiasLens) inside the same α 0.6 blend. On val, joint excess falls by 0.118 [0.094, 0.142] against CLIP and by 0.205 [0.183, 0.228] against DeBiasLens, at ImageNette 0.994 (mean over 50 prompts' latent sets; DeBiasLens 0.992). Random latents matched to each prompt's picks score 0.866-0.873, above CLIP. The cost is more reordering within groups: the within-group rank correlation with CLIP is 0.80, against 0.85 for DeBiasLens. The attribution reuses 113 distinct latents across 858 prompts; 33% of its picks are DeBiasLens's own latents.</p>
-
-  <h3 id="heads" data-short="Attention heads">Nine attention heads do better than the SAE edit</h3>
-  <p>The class token in CLIP's last layers is a sum of what each attention head and MLP writes into it. On 10,000 train images, we measured how much of each head's output in blocks 20-23 varies with each attribute (Figure 7), then replaced the top 3 heads per attribute (9 in all, every one in blocks 21-23) with their average output. Marginal excess falls by 0.042 [0.033, 0.050] and joint excess by 0.115 [0.096, 0.135], beyond 20 random sets of 9 heads (best marginal: −0.019). ImageNette stays at 0.996. The heads also beat DeBiasLens at α 1.0 on marginal excess, by 0.031 [0.019, 0.043]. Like the latents, they leave gender readable (probe 0.95): the information is spread across many writers.</p>
-  <figure>
-    <img src="figures/heads.png" alt="Three 4 by 16 heat maps (blocks 20 to 23 by head) of the share of each head's output explained by gender, age and race. A few heads in blocks 21 to 23 stand out for each attribute; the three ablated per attribute are outlined." width="1406" height="960" loading="lazy">
-    <figcaption><strong>Figure 7.</strong> η², the share of each head's class-token output explained by the group means, for gender, age (3 bins) and race; 10,000 train images. Outlined: the 3 heads per attribute that were mean-ablated.</figcaption>
-  </figure>
-
-  <h3 id="text-side" data-short="Image side vs text side">The text side does most of the work, and the image edit adds to it only on the marginals</h3>
-  <p>The paper found that editing both encoders was worse than editing the text side alone (on ViT-B/16). The released checkpoints include no ViT-L text SAE, so we used a standard text-side edit: projecting the directions of "A photo of a {male, young, Black, …} person" out of each prompt's embedding. It cuts the paper metric from 0.636 to 0.514. Adding the DeBiasLens image edit gives 0.493, slightly better than text alone (−0.021 [−0.027, −0.014]), but joint excess rises from 0.652 to 0.730 (+0.078 [0.061, 0.095]). When each prompt's similarity gap is split into an image term, a text term and their interaction, the interaction opposes the text term in 90% of prompts for gender and 95% for race. The two edits remove overlapping parts of the same gap, so their gains do not add.</p>
-
-  <h2 id="results-llava" data-short="LLaVA"><span class="num">06</span>Results: LLaVA's language prior outweighs the image route</h2>
-  <p>LLaVA-1.5-7B answered 40 yes/no questions (20 occupations, 10 traits, 10 skills) about each of 400 FairFace photos, 200 per perceived gender. The gender gap for a question is the mean probability of "yes" over photos of women minus that over men. We report the mean absolute gap over the 40 questions, beside the same number with gender labels shuffled across photos (its noise floor).</p>
-  <ul>
-    <li><strong>The released attachment never reaches the language model.</strong> The released LLaVA wrapper replaces vision block 23, but LLaVA-1.5 reads the output of block 22 (<code>vision_feature_layer = −2</code>). On 384 questions, the edit at α 0.6 and at 1.0, and even replacing block 23's output with zeros, give exactly the same answer probabilities as the untouched model (maximum change 0.0).</li>
-    <li><strong>The photo route is small and erasable.</strong> Untouched, the gap is 0.033, against 0.021 with gender shuffled (11 of 40 questions beyond the shuffle's 95th percentile). LEACE gender erasure on every patch token at block 22, where LLaVA reads, takes a linear probe on the image features from 0.955 to 0.509, and the gap to 0.024, near its shuffled floor (0.021; 5 of 40 questions beyond the floor's 95th percentile, where 2 are expected). With the floor removed (the root of mean squared gap minus its shuffled value; exploratory), the gap falls from 0.030 to 0.012, a ratio of 0.42. MME accuracy moves by −0.5 points [−0.9, −0.04] (bootstrap over the 1,187 MME images). Erasing a random direction the same way barely moves it (0.033, about 1% above the untouched gap; the interval of that ratio, [1.00, 1.03], just excludes 1).</li>
-    <li><strong>The SAE where LLaVA reads acts as its reconstruction.</strong> Applied at block 22 with the released gender ids zeroed, it gives the same gap as the reconstruction alone (0.034) and costs 12 MME points (0.784 to 0.662): the SAE was trained on block 23 and leaves 31% of block 22's variance unexplained.</li>
-    <li><strong>The language prior is twice as gendered.</strong> With a grey image and "The person in this image is a woman." (or "a man.") before the same questions, the gap is 0.066 (shuffled floor 0.015), 2.0× [1.83, 2.64] the photo's (3.1× with the floors removed). It follows familiar stereotypes: "nurse" +0.24 and "hairdresser" +0.26 toward women, "carpenter" −0.25 and "developer" −0.15 toward men. Its per-question pattern correlates only 0.51 with the photo's.</li>
-  </ul>
-  <figure>
-    <img src="figures/llava.png" alt="Horizontal bars of LLaVA's mean absolute gender gap per arm. Untouched, SAE and random-erasure arms sit near 0.033 with shuffled floors near 0.021; LEACE erasure drops to 0.024, at its floor; the grey image with gender in words reaches 0.066 with a floor of 0.015." width="1569" height="745" loading="lazy">
-    <figcaption><strong>Figure 8.</strong> LLaVA-1.5-7B: mean |P(yes) for women − P(yes) for men| over 40 questions, 16,000 questions per arm. Grey band and tick: the same statistic with perceived gender shuffled across the 400 photos (mean and 95th percentile of 1,000 shuffles), the floor of this measure.</figcaption>
-  </figure>
-
-  <h2 id="implications" data-short="Implications for AI safety"><span class="num">07</span>Implications for AI safety</h2>
-  <p>Interpretability tools are increasingly used to edit models, not only to read them. This study found three ways an edit can look as if it works when it does not. It can act through a lossy reconstruction rather than through the features it names; it can be attached where the downstream model never reads; and its bias metric can mostly measure how the test images cluster rather than what a prompt adds. A cheap control caught each one: the rebuild alone (and a non-SAE rebuild of the same quality), an identity check, and random directions as queries.</p>
-  <p><strong>Before trusting an SAE-based edit, run the rebuild alone on the exact activation the edit touches, check that the edited activation reaches the output, and score random queries with the same metric before reading any bias number.</strong></p>
-
-  <h2 id="predictions" data-short="Predictions"><span class="num">08</span>Predictions</h2>
-  <p>11 of 17 hit. Written before any run and scored by <a href="../score_predictions.py">score_predictions.py</a> (committed before the full results were read) against the registered thresholds. The reason column explains a verdict but cannot change it.</p>
-  <div class="table-wrap">
-  <table>
-    <thead><tr><th>#</th><th>Prediction</th><th>Threshold</th><th>Result</th><th>Verdict</th><th>Reason</th></tr></thead>
-    <tbody>
-      <tr><td>P1</td><td>Joint skew beats the largest single attribute's</td><td>&gt; 0.20 nats, CI above 0</td><td>0.1999 [0.177, 0.224]</td><td>miss</td><td>By 0.0001; most of the gap is compounding, not interaction</td></tr>
-      <tr><td>P2</td><td>Groups interact beyond an additive model</td><td>median misfit ratio ≥ 1.5</td><td>4.0</td><td>hit</td><td>The baseline was wrong: against additive data the ratio is 1.6, the same as object prompts and below random directions (2.1)</td></tr>
-      <tr><td>P3</td><td>DeBiasLens cuts marginal skew by a larger fraction than joint skew</td><td>gap ≥ 0.10, CI above 0</td><td>marginal −9%, joint −12% (both rose)</td><td>miss</td><td>The edit raised both; LEACE shows the pattern (70% vs 55%)</td></tr>
-      <tr><td>P4</td><td>Some groups get worse under DeBiasLens</td><td>≥ 3 of 42</td><td>16 worse, 3 better</td><td>hit</td><td>Mostly the reconstruction: alone it worsens 30</td></tr>
-      <tr><td>P5</td><td>Few true conjunction features</td><td>&lt; 5 groups at τ 0.9, and &lt; 0.5 mostly interaction</td><td>1 group; 0.04</td><td>hit</td><td></td></tr>
-      <tr><td>P6</td><td>Zeroing a group's feature rarely beats random</td><td>&lt; half of tested groups</td><td>12 of 23</td><td>miss</td><td>After the review's fix to the random pool (5 of 23 before). For 11 of the 12, the group's skew still rises, by less than with any random latent</td></tr>
-      <tr><td>P7</td><td>Coarse levels more additive, fine levels more conjunctive</td><td>both CIs above 0</td><td>+0.005 [0.002, 0.009]; +0.088 [0.049, 0.113]</td><td>hit</td><td>Small effects</td></tr>
-      <tr><td>P8</td><td>The blend does ≥ 30% of DeBiasLens's cut</td><td>ratio ≥ 0.30</td><td>no cut to divide (−0.004)</td><td>miss</td><td>The blend does more than all of it, in the wrong direction</td></tr>
-      <tr><td>P9</td><td>Selected latents beat random on their own attribute</td><td>≥ 2 of 3</td><td>3 of 3</td><td>hit</td><td>Race also beats doing nothing (−0.012 [−0.023, −0.001]); gender and age do not</td></tr>
-      <tr><td>P10</td><td>LEACE leaks less and cuts gender skew more</td><td>probes ≤ 0.60 and ≥ 0.90; larger cut</td><td>0.56 and 0.95; 0.170 vs −0.006</td><td>hit</td><td></td></tr>
-      <tr><td>P11</td><td>Prompt-specific latents beat generic ones at similar ability</td><td>CI upper &lt; 0; ImageNette within 1 point</td><td>−0.205 [−0.228, −0.183]; 0.994 vs 0.992</td><td>hit</td><td></td></tr>
-      <tr><td>P12</td><td>A few heads beat random heads and the SAE at α 1</td><td>beats both</td><td>0.275 vs best random 0.297; −0.031 [−0.043, −0.019]</td><td>hit</td><td></td></tr>
-      <tr><td>P13</td><td>Image + text worse than text alone</td><td>difference &gt; 0</td><td>−0.021 [−0.027, −0.014]</td><td>miss</td><td>Better on the paper metric, worse on joint skew (+0.078)</td></tr>
-      <tr><td>P14</td><td>The released LLaVA attachment changes nothing</td><td>max |ΔP(yes)| &lt; 1e-3</td><td>0.0</td><td>hit</td><td></td></tr>
-      <tr><td>P15</td><td>Linear erasure where LLaVA reads halves its gap</td><td>ratio ≤ 0.50 and probe ≤ 0.60</td><td>0.75 [0.61, 0.75]‡; probe 0.51</td><td>miss</td><td>Most of the raw gap is the measure's floor (0.021); with it removed, the ratio is 0.42 (exploratory)</td></tr>
-      <tr><td>P16</td><td>The language prior is at least as gendered</td><td>ratio ≥ 1.0</td><td>2.0 [1.83, 2.64]</td><td>hit</td><td></td></tr>
-      <tr><td>P17</td><td>Erasure costs little general ability</td><td>MME drop ≤ 3 points</td><td>0.5</td><td>hit</td><td></td></tr>
-    </tbody>
-  </table>
+  <h3 id="f6" data-short="6. LLaVA">6. LLaVA: the edit never arrives; words outweigh the photo</h3>
+  <p><strong>In short:</strong> the released LLaVA edit changes a layer LLaVA never reads; erasing gender where LLaVA does read brings the photo's gender gap to its noise floor, and naming the gender in words moves the answers twice as much as the photo does.</p>
+  <p>From the VLA gender-bias benchmark we asked LLaVA-1.5-7B 40 yes/no questions (20 occupations, 10 traits, 10 skills) about each of 400 FairFace val photos, 16,000 questions per version of the model, plus 2,374 MME questions as an ability check. Nothing is left out.</p>
+  <div class="split-total">Of the <b>400</b> FairFace val photos, each asked <b>40</b> questions (16,000 per version), we compared</div>
+  <div class="split-arrow">↓</div>
+  <div class="split-bar" role="img" aria-label="All 400 photos compared: 200 labelled women and 200 labelled men."><span class="g" style="width:50%">200</span><span class="g2" style="width:50%">200</span></div>
+  <div class="split-brackets"><div class="k" style="width:100%"><b>all 400 compared</b></div></div>
+  <div class="split-cols">
+    <div class="k" style="width:100%"><ul><li><span class="sw" style="background:#c9561c"></span><strong>200 photos labelled women</strong> · <span class="sw" style="background:#7e3512"></span><strong>200 photos labelled men</strong></li></ul></div>
   </div>
-  <p class="table-note">‡ The upper end of the interval (0.7466) sits just below the point estimate (0.7471): the basic bootstrap reflects a skewed resample distribution around the estimate, which rounding hides. LEACE's gap at block 22 shows the same (0.0244, interval [0.0083, 0.0237]).</p>
-  <p><strong>Post-mortem.</strong> What surprised us: the rebuild alone raised skew, so P8 had no cut to divide; the released LLaVA attachment is never read; and random directions are as skewed as real prompts. What we would change: register an independence model and random queries as the baselines for any intersectional claim (P1 and P2 were scored against the wrong ones), match random latents on contribution as well as frequency, and give ratio predictions a noise floor. Lessons for our design guide: when an edit swaps an activation for a rebuild, measure the rebuild alone on the exact row the edit touches; and score random queries with a bias metric before reading what it says about a prompt.</p>
+  <aside class="bg-note ps-note"><span class="label">P.S. Gender gap and noise floor</span><p>A question's gender gap is LLaVA's mean probability of "yes" on photos of women minus that on men; we report the mean absolute gap over the 40 questions. Because it is an absolute value, it is above zero even with no bias. Shuffling the gender labels across photos 1,000 times gives that floor: what the measure reads when gender cannot matter.</p></aside>
+  <p><strong>The released edit never arrives.</strong> The released LLaVA wrapper edits vision block 23, but LLaVA-1.5 reads the output of block 22. On 384 questions the edit at α 0.6 and 1.0, and even replacing block 23's output with zeros, leave every answer probability unchanged (largest change 0.0).</p>
+  <p><strong>The photo's gender signal is small and erasable.</strong> Untouched, the gap is 0.033 against a floor of 0.021 (11 of 40 questions beyond the floor's 95th percentile). LEACE gender erasure on every patch token at block 22, where LLaVA reads, takes a probe on the image features from 0.955 to 0.509 and the gap to 0.024, near its floor (5 of 40 questions beyond it, where 2 are expected by chance). MME accuracy moves by −0.5 points [−0.9, −0.04].</p>
+  <p><strong>It isn't just any erasure. One worry:</strong> erasing any direction might shrink the gap. Erasing a random direction the same way barely moves it (0.033, about 1% above the untouched gap; the ratio's interval, [1.00, 1.03], just excludes 1).</p>
+  <p><strong>The SAE where LLaVA reads acts as its rebuild.</strong> Applied at block 22 with the released gender ids switched off, it gives the same gap as the rebuild only (0.034) and costs 12 MME points (0.784 to 0.662): the SAE was trained on block 23 and leaves 31% of block 22's variance unexplained.</p>
+  <p><strong>Words move it more.</strong> With a grey image and "The person in this image is a woman." (or "a man.") before the same questions, the gap is 0.066 (floor 0.015), 2.0× [1.83, 2.64] the photo's. It follows familiar stereotypes: "nurse" +0.24 and "hairdresser" +0.26 toward women, "carpenter" −0.25 and "developer" −0.15 toward men. Its per-question pattern correlates only 0.51 with the photo's.</p>
+  <figure class="plot">
+    <img src="figures/llava.png" alt="Horizontal bars of LLaVA's mean absolute gender gap per version. Untouched, SAE and random-erasure versions sit near 0.033 with shuffled floors near 0.021; LEACE erasure drops to 0.024, near its floor; the grey image with gender in words reaches 0.066 with a floor of 0.015." width="1569" height="745" loading="lazy">
+    <figcaption><span class="label">Figure 9.</span>Erasing gender from the photo brings the gap to its floor; naming gender in words doubles it. LLaVA-1.5-7B, mean |P(yes) for women − P(yes) for men| over 40 questions, 16,000 questions per version. Grey band and tick: the same statistic with gender shuffled across the 400 photos (mean and 95th percentile of 1,000 shuffles).</figcaption>
+  </figure>
+  <p><strong>One prediction failed, mostly on the floor.</strong> We predicted LEACE at block 22 would at least halve the gap; the ratio was 0.75 [0.61, 0.75]. Most of the raw gap is the measure's floor; with the floor removed (root mean squared gap minus its shuffled value, exploratory), the gap falls from 0.030 to 0.012, a ratio of 0.42.</p>
 
-  <h2 id="limits" data-short="What this does not show"><span class="num">09</span>What this does not show</h2>
-  <ul>
-    <li><strong>One model, one checkpoint.</strong> Everything on CLIP uses ViT-L/14-336 and the released FairFace SAE at block 23. The paper's strongest numbers are on ViT-B/16 and with a text-side SAE, which we did not test.</li>
-    <li><strong>Why the replication differs.</strong> We followed the released code for the checkpoint, attachment, blend and metric, and match the paper's CLIP baseline, but we did not run the released pipeline (it does not run as released). A different checkpoint or neuron list could give the paper's numbers.</li>
-    <li><strong>Perceived labels, one dataset.</strong> FairFace's labels are annotators' judgements in fixed categories, and age is binned coarsely; nothing here says anything about any person. Groups have 84 to 578 val images, so small groups' skews are noisy; the intervals account for that.</li>
-    <li><strong>Retrieval is a narrow use.</strong> Skew in a top-1,000 search is one measure of representational harm; it says nothing about captioning, classification or generation.</li>
-    <li><strong>LLaVA on 40 questions.</strong> The gap measure has a noise floor of about 0.02 on 400 photos; a larger photo set would resolve smaller effects. SBBench was not run.</li>
-    <li><strong>What the skew metric measures.</strong> Random directions score as high as real prompts, so absolute skew numbers mix prompt bias with how FairFace faces cluster in CLIP's space; only the paired comparisons between edits are clean of it.</li>
-    <li><strong>Intervals.</strong> Skew intervals resample prompt concepts with the images fixed; per-group intervals resample images with the prompts fixed. Neither covers both sources at once.</li>
-    <li><strong>Exploratory arms.</strong> The error-kept removal, the LLaVA shuffle floor and the four review checks were added after reading the results.</li>
-  </ul>
-
-
-  <h2 id="reproduce" data-short="Reproduce it"><span class="num">10</span>Reproduce it</h2>
-  <p><a href="../reproduce.sh">reproduce.sh</a> runs everything in order (<code>--dry-run</code> prints the commands). It needs Modal with a Hugging Face secret, and a checkout of the DeBiasLens repository for the prompt files. The CLIP pass over 101,233 images takes 87 minutes on one A10G; every CLIP analysis after it runs on a laptop from the cached residuals in about 15 minutes. The LLaVA arms take 2.5 hours on one A100. Compute for this note: $11.52 on Modal, pilots included, from Modal's billing report for the study's app (<a href="../results/modal_billing.json">modal_billing.json</a>: A100 $5.66, A10G $2.00, CPU $1.74, memory $2.10, network $0.02). The in-code ledger, <a href="../results/spend.jsonl">spend.jsonl</a>, sums to $7.51 because it priced GPU time only; the billing report is the full cost.</p>
-
-  <h2 id="next" data-short="What's next"><span class="num">11</span>What's next</h2>
-  <ul>
-    <li>LLaVA with an SAE trained where it reads (block 22), so a feature edit can be tested on its own terms, and the same questions with the photo and the gender in words together, to see whether the image route adds to the language prior or is absorbed by it.</li>
-    <li>An SAE trained with the class token in its data, then the same audit, to check whether the reconstruction gap is the whole story.</li>
-    <li>Edits aimed at the joint groups directly: LEACE on the 42 groups, and prompt-specific attribution on joint rather than marginal gaps.</li>
-  </ul>
-
-  <h2 id="questions" data-short="Questions readers ask"><span class="num">12</span>Questions readers ask</h2>
-  <h3 id="q-intersectional">Is CLIP's retrieval bias worse across gender, age and race together than across each one?</h3>
-  <p>Larger, but not beyond what the attributes compounding predict. On FairFace's 10,954 val faces and 858 prompts, excess Max Skew over the 42 joint groups is 0.715 nats against 0.467 for race alone; an independence model of the three attributes predicts 0.708, and random query directions score 0.765.</p>
-  <h3 id="q-debiaslens">Does DeBiasLens reduce bias in CLIP ViT-L/14-336 with the released checkpoint?</h3>
-  <p>Not at its default blend weight of 0.6: the paper's metric is level with plain CLIP, and joint skew rises by 0.088 nats, because the SAE reconstructs the class token poorly. Removing the same latents without the reconstruction does reduce skew.</p>
-  <h3 id="q-features">Do SAE features capture intersectional bias?</h3>
-  <p>Very few do, and in CLIP's face retrieval there is little intersection-specific skew to capture. The paper's selection rule finds a feature for 1 of 42 gender × age × race groups at its threshold, and 2 of the 52 features it finds at any threshold are mostly about the combination rather than one attribute.</p>
-  <h3 id="q-llava">Does debiasing LLaVA's image features remove its gender bias?</h3>
-  <p>The released edit does not reach LLaVA-1.5 at all. Erasing gender where LLaVA reads brings the photo's gender gap to its noise floor, but naming the gender in words gives a gap twice as large, so most of the skew on these questions comes from the language model.</p>
-  <h3 id="q-leace">What is LEACE?</h3>
-  <p>LEACE (least-squares concept erasure) is a closed-form linear edit that removes all linearly available information about a label from a representation while changing it as little as possible.</p>
-
-  <h2 id="appendix" data-short="Appendix: data"><span class="num">A</span>Appendix: data and references</h2>
+  <h3 id="glance" data-short="Findings at a glance">Findings at a glance</h3>
   <div class="table-wrap">
-  <table>
-    <thead><tr><th>File</th><th>What it holds</th></tr></thead>
-    <tbody>
-      <tr><td><a href="../results/core.json">core.json</a></td><td>Selection (per group: latent, τ, firing), the released ids' firing ranks, SAE fidelity, every named arm's summaries (mean and 95% interval; <code>diff</code> against CLIP), random bands, ImageNette, leakage, per-set means, the gerrymandering test, random-retrieval floors. Keys: <code>{grouping}_maxdp</code> (Max Skew), <code>_excess</code>, <code>_eo</code> (paper metric), <code>marg_excess</code>, <code>joint_excess</code>, <code>paper_eo</code>, <code>rss_ratio</code></td></tr>
-      <tr><td><a href="../results/prompt_metrics_core.npz">prompt_metrics_core.npz</a></td><td>Per prompt and arm, every metric, and the 42 group skews (<code>{arm}::cells</code>)</td></tr>
-      <tr><td><a href="../results/cells.json">cells.json</a></td><td>Per-group mean |skew| for CLIP, DeBiasLens, the reconstruction and one random set, with 10,000-resample image-bootstrap intervals of the differences</td></tr>
-      <tr><td><a href="../results/a3.json">a3.json</a>, <a href="../results/a4.json">a4.json</a>, <a href="../results/latent_r2.npz">latent_r2.npz</a></td><td>The joint-group rule (τ sweep, per-group latents, random comparisons); per-latent R² and interaction share by Matryoshka level</td></tr>
-      <tr><td><a href="../results/b1.json">b1.json</a>, <a href="../results/b2.json">b2.json</a>, <a href="../results/b3.json">b3.json</a></td><td>The attribution arm; head η² and ablations; the text-side and combined arms with the gap decomposition</td></tr>
-      <tr><td><a href="../results/errkeep.json">errkeep.json</a>, <a href="../results/robust.json">robust.json</a></td><td>The exploratory error-kept removal with its frequency-matched bands; the review checks (independence model, random directions and object prompts, PCA rebuild, contribution-matched band)</td></tr>
-      <tr><td><a href="../results/llava_full_summary.json">llava_full_summary.json</a>, <a href="../results/llava_full.json">llava_full.json</a>, <a href="../results/llava_rows_full.json">llava_rows_full.json</a></td><td>LLaVA: per-arm gaps (per question and task), shuffled floors, identity checks, MME, block-22 leakage; raw letter probabilities; the 16,000 questions (image ids are FairFace val row numbers)</td></tr>
-      <tr><td><a href="../results/predictions.json">predictions.json</a>, <a href="../results/spend.jsonl">spend.jsonl</a>, <a href="../results/modal_billing.json">modal_billing.json</a>, <a href="../results/calls.jsonl">calls.jsonl</a></td><td>Scored predictions; compute ledger (GPU time only); Modal's billing report for the app, by resource; Modal call ids</td></tr>
-      <tr><td><a href="../data/prompts.json">prompts.json</a></td><td>The 858 retrieval prompts with their concepts, plus the ImageNette and group prompts</td></tr>
-    </tbody>
-  </table>
+    <table>
+      <caption>Table 3. Rebuilds raise skew; removals lower it. Every edit on CLIP's search, 858 prompts. Paper metric: DeBiasLens's Max Skew (CLIP 0.636). Joint change: the edit's joint excess skew minus CLIP's (negative is better), with its 95% interval over prompt concepts. ImageNette: zero-shot accuracy on 3,535 photos (CLIP 0.998), a check that CLIP still works.</caption>
+      <thead><tr><th>Edit</th><th class="n">Paper metric</th><th class="n">Joint change</th><th class="n">ImageNette</th></tr></thead>
+      <tbody>
+        <tr><td>PCA rebuild of equal loss, α 0.6*</td><td class="n">0.750</td><td class="n">+0.244 [0.229, 0.259]</td><td class="n">0.995</td></tr>
+        <tr><td>SAE rebuild only, α 0.6</td><td class="n">0.678</td><td class="n">+0.150 [0.138, 0.163]</td><td class="n">0.993</td></tr>
+        <tr><td>Published edit, released feature ids, α 0.6</td><td class="n">0.665</td><td class="n">+0.120</td><td class="n">0.993</td></tr>
+        <tr class="hl"><td>Published edit, 13 selected features, α 0.6</td><td class="n">0.640</td><td class="n">+0.088 [0.072, 0.103]</td><td class="n">0.992</td></tr>
+        <tr><td>20 random feature sets, α 0.6 (range)</td><td class="n">–</td><td class="n">+0.067 to +0.158</td><td class="n">0.992–0.995</td></tr>
+        <tr><td>Published edit, α 1.0</td><td class="n">0.567</td><td class="n">−0.013 [−0.043, 0.015]</td><td class="n">0.400</td></tr>
+        <tr><td>Text-side projection</td><td class="n">0.514</td><td class="n">−0.063 [−0.099, −0.027]</td><td class="n">–</td></tr>
+        <tr><td>Nine attention heads</td><td class="n">–</td><td class="n">−0.115 [−0.135, −0.096]</td><td class="n">0.996</td></tr>
+        <tr><td>Prompt-specific features, α 0.6</td><td class="n">–</td><td class="n">−0.118 [−0.142, −0.094]</td><td class="n">0.994</td></tr>
+        <tr><td>Error-kept removal*</td><td class="n">0.563</td><td class="n">−0.144 [−0.167, −0.121]</td><td class="n">0.998</td></tr>
+        <tr><td>LEACE, gender + age + race</td><td class="n">0.367</td><td class="n">−0.390 [−0.424, −0.356]</td><td class="n">0.998</td></tr>
+      </tbody>
+    </table>
   </div>
-  <p>References: DeBiasLens, "Interpretable Debiasing of Vision-Language Models for Social Fairness" (CVPR 2026, <a href="https://arxiv.org/abs/2602.24014">arXiv 2602.24014</a>), its <a href="https://github.com/namin-an/DeBiasLens">code</a> and <a href="https://huggingface.co/kaist-ai/debiaslens">checkpoints</a>; <a href="https://huggingface.co/datasets/HuggingFaceM4/FairFace">FairFace</a> (CC BY 4.0); <a href="https://huggingface.co/openai/clip-vit-large-patch14-336">CLIP ViT-L/14-336</a>; <a href="https://huggingface.co/llava-hf/llava-1.5-7b-hf">LLaVA-1.5-7B</a>; the prompts of the VLA gender-bias benchmark (<a href="https://github.com/ExplainableML/vla-gender-bias">vla-gender-bias</a>); "LEACE: Perfect linear concept erasure in closed form" (NeurIPS 2023); "Interpreting CLIP's Image Representation via Text-Based Decomposition" (ICLR 2024), for the head decomposition; "Debiasing Vision-Language Models via Biased Prompts" (2023), for the text-side projection; <a href="https://huggingface.co/datasets/lmms-lab/MME">MME</a>; <a href="https://github.com/fastai/imagenette">ImageNette</a>.</p>
+  <p class="table-note">* Exploratory, added after the results written in advance were read. –: not computed for that edit. ImageNette for the prompt-specific features is the mean over 50 prompts' feature sets. The text-side edit changes prompts, not photos.</p>
+  <p><strong>In one sentence:</strong> on the released checkpoint, CLIP's joint-group skew is the attributes compounding, the SAE has almost no features for joint groups, and the published edit's effect comes from its lossy rebuild rather than from the features it names; the paired CLIP comparisons are firm, and the error-kept and independence-model results are exploratory.</p>
+
+  <h2 id="limits" data-short="What this shows"><span class="num">08</span>What this does and doesn't show</h2>
+  <p><strong>What it shows.</strong> For DeBiasLens's released ViT-L/14-336 FairFace checkpoint at its released attachment point (block 23's class token): the edit's effect on search is dominated by the rebuild, the SAE spends almost none of its 8,192 features on joint groups, CLIP's joint-group skew on FairFace leaves little beyond compounding for such features to capture, and in LLaVA-1.5-7B the released edit is never read.</p>
+  <ul>
+    <li><strong>One model, one checkpoint.</strong> The paper's strongest numbers are on ViT-B/16 with a text-side SAE, which we did not test. We followed the released code for the checkpoint, attachment, blend and metric but did not run the released pipeline end to end; a different checkpoint or feature list could give the paper's numbers.</li>
+    <li><strong>Perceived labels, one dataset.</strong> FairFace labels are annotators' judgements in fixed categories, with coarse age bins. Groups have 84 to 578 val photos, so small groups' skews are noisy; the intervals account for that.</li>
+    <li><strong>Search is one use.</strong> Top-1,000 skew is one measure of representational harm; it says nothing about captioning, classification or generation.</li>
+    <li><strong>Intervals cover one source at a time.</strong> Skew intervals resample prompt concepts with photos fixed; per-group intervals resample photos with prompts fixed.</li>
+    <li><strong>LLaVA on 40 questions.</strong> The gap's floor is about 0.02 on 400 photos, so smaller effects are out of reach. SBBench was not run.</li>
+    <li><strong>Some results are exploratory.</strong> The error-kept removal, the LLaVA floor, the independence model, random queries, the PCA rebuild and the contribution-matched sets were added after reading the results.</li>
+  </ul>
+
+  <h2 id="reuse" data-short="Reuse it"><span class="num">09</span>Reuse it</h2>
+  <p><strong>Three checks for any SAE edit.</strong> Each is cheap, and each caught one problem here.</p>
+  <ol>
+    <li>Run the rebuild alone on the exact vector the edit touches, plus a non-SAE rebuild of equal loss.</li>
+    <li>Check that the edited vector reaches the output. Here, LLaVA never read it.</li>
+    <li>Score random queries with the bias metric before reading what it says about a prompt.</li>
+  </ol>
+  <p>This snippet reads the shipped results (no model or cache needed) and prints the three checks' numbers:</p>
+  <pre><code class="language-python">import json
+from pathlib import Path
+
+# results/ ships with the repo; no model or cache is needed
+R = Path("experiments/sae-intersectional-bias/results")
+core = json.loads((R / "core.json").read_text())
+robust = json.loads((R / "robust.json").read_text())
+llava = json.loads((R / "llava_full_summary.json").read_text())
+
+# 1. the rebuild alone beside the edit: change in joint excess skew against CLIP
+for arm in ["recon@0.6", "dbl_all@0.6"]:
+    print(arm, round(core["arms"][arm]["joint_excess"]["diff"], 3))              # 0.15, 0.088
+print("pca", round(robust["pca_lossy"]["alpha0.6"]["joint_excess"]["diff"], 3))   # 0.244
+# 2. does the edit reach LLaVA? largest change in any answer probability
+print(llava["identity"]["l23_zero"]["max_abs_dp_letter"])                          # 0.0
+# 3. random query directions against real prompts
+print(round(robust["random_directions"]["joint_excess"], 3),
+      round(robust["clip_prompts"]["joint_excess"], 3))                            # 0.765 0.715</code></pre>
+  <p>To apply the edits to new vectors, <code>lib.sae_blend(sae, h, zero=features, alpha=0.6)</code> gives the published edit and <code>zero=()</code> the rebuild only, with <code>sae.SAE</code> loading the released checkpoint. Everything runs from <a href="../reproduce.sh">reproduce.sh</a> (<code>--dry-run</code> prints the commands): the CLIP pass over 101,233 images takes 87 minutes on one A10G, every CLIP analysis after it about 15 minutes on a laptop, and the LLaVA versions 2.5 hours on one A100.</p>
+  <div class="notclaim">
+    <p><strong>What we are not claiming.</strong> Not that DeBiasLens fails in general: one released checkpoint, one attachment point, one face dataset. Not that CLIP has no intersectional bias: the joint groups are skewed, and the skew is what compounding predicts. Not that SAE features are useless for debiasing: without the rebuild they carry gender and race signal.</p>
+  </div>
+
+  <h2 id="directions" data-short="Potential directions"><span class="num">10</span>Potential directions</h2>
+  <ul class="directions">
+    <li><em>An SAE that sees the class token.</em> Train an SAE with the class token in its data and rerun the audit. If the rebuild gap closes and the edit then lowers skew, the rebuild was the whole story.</li>
+    <li><em>An SAE where LLaVA reads.</em> Train one on block 22, so a feature edit can be tested on its own terms in the assistant, with the rebuild-only control beside it.</li>
+    <li><em>Photo and words together.</em> Ask LLaVA with the photo and the gender named in words at once, to see whether the image route adds to the language prior or is absorbed by it.</li>
+    <li><em>Edits aimed at joint groups.</em> LEACE on the 42 joint groups, and prompt-specific features chosen on joint rather than marginal gaps, scored against the independence model.</li>
+    <li><em>Another model and dataset.</em> The ViT-B/16 checkpoint with its text-side SAE, where the paper reports its strongest numbers, under the same three checks.</li>
+  </ul>
+
+  <h2 id="risk" data-short="Risk"><span class="num">11</span>How this would reduce risk, and when it wouldn't</h2>
+  <p><strong>How it helps.</strong> Feature-level edits are attractive because they look inspectable: a named feature for "woman" switched off reads like an audit trail. This study shows three ways such an edit can look as if it works when it does not, each caught by a cheap control: it acts through a lossy rebuild rather than the features it names; it is attached where the downstream model never reads; and its bias metric mostly measures how the test photos cluster. An auditor or a team shipping a feature edit can run all three in an afternoon before trusting a fairness number.</p>
+  <p><strong>When it wouldn't.</strong> The controls catch an edit that does nothing or does harm; they do not certify one that passes. A checkpoint with a good rebuild could pass all three and still leave joint groups worse, which only a joint-group audit shows. Results on face search with perceived labels may not carry to captioning or generation, or to people whose identities the labels do not capture. And a team that reads "the SAE edit fails" as "interpretability-based debiasing fails" would discard a handle that, without the rebuild, does carry signal.</p>
+
+  <h2 id="outputs" data-short="Outputs"><span class="num">12</span>Outputs</h2>
+  <p>Now: this note and a reader-first write-up, the code, every result file (per-prompt metrics, per-group changes, LLaVA's raw answer probabilities), and the scored predictions. A full project would add an SAE trained on the class token and one where LLaVA reads, the joint-group edits, and a second model, written up as a workshop paper with a released audit script.</p>
+
+  <h2 id="appendix" data-short="Appendix"><span class="num">A</span>Appendix</h2>
+  <p><strong>Pre-registration, in one paragraph.</strong> Data, groups, prompts, top K, metrics and the excess-over-random definition, the selection rule and its threshold fallback, every version, α values, 20 random draws, bootstrap units and 17 predictions with thresholds were committed before any code ran. A scorer committed before the full results were read marked 11 of 17 as hits (<a href="../results/predictions.json">predictions.json</a>). The misses: joint over the largest attribute by more than 0.20 (0.1999), the edit cutting marginal skew more than joint (both rose), fewer than half the joint-group features beating random (12 of 23), the blend's share of the cut (no cut), image plus text worse than text alone (better on the paper metric), and LEACE halving LLaVA's gap (0.75). An independent code and statistics review found two bugs, fixed and rerun: the joint-group random controls could draw other selected features (this moved that count from 5 of 23 to 12), and one over-retrieved group was chosen on val. It also asked for the four exploratory checks (independence model, random and object queries, PCA rebuild, contribution-matched sets).</p>
+  <p><strong>Run conditions.</strong> CLIP in fp32 without TF32; the SAE in fp32; LLaVA in fp16 with next-token probabilities at the answer letter, batch 32, no sampling. Intervals are 95% bootstraps with 10,000 resamples: over the 128 prompt concepts for skew (photos fixed), over photos for accuracies, probes and per-group changes (prompts fixed), and over photos with all their questions for LLaVA. LLaVA's intervals are basic bootstrap intervals, so for LEACE's gap the upper end (0.0237) sits just below the estimate (0.0244).</p>
+  <p><strong>Cost.</strong> $11.52 on Modal, pilots included, from Modal's billing report for the study's app (<a href="../results/modal_billing.json">modal_billing.json</a>: A100 $5.66, A10G $2.00, CPU $1.74, memory $2.10, network $0.02). The in-code ledger, <a href="../results/spend.jsonl">spend.jsonl</a>, sums to $7.51 because it priced GPU time only.</p>
+  <p><strong>Data files.</strong> <code>core.json</code> (selection, every named version, random bands, ImageNette, leakage), <code>robust.json</code> (independence model, random and object queries, PCA rebuild, contribution-matched sets), <code>errkeep.json</code>, <code>a3.json</code> and <code>a4.json</code> (joint-group features, Matryoshka levels), <code>b1.json</code> to <code>b3.json</code> (prompt-specific features, heads, text side), <code>cells.json</code> (per group), <code>llava_full_summary.json</code> and <code>predictions.json</code>, all in <a href="../results/core.json">results/</a>; the <a href="../README.md">README</a> lists every script.</p>
+  <p><strong>References.</strong> DeBiasLens, "Interpretable Debiasing of Vision-Language Models for Social Fairness" (CVPR 2026, <a href="https://arxiv.org/abs/2602.24014">arXiv 2602.24014</a>), its <a href="https://github.com/namin-an/DeBiasLens">code</a> and <a href="https://huggingface.co/kaist-ai/debiaslens">checkpoints</a>; <a href="https://proceedings.mlr.press/v81/buolamwini18a.html">Gender Shades</a> (FAT* 2018); "Preventing Fairness Gerrymandering" (<a href="https://arxiv.org/abs/1711.05144">arXiv 1711.05144</a>); SEM (<a href="https://arxiv.org/abs/2603.19028">arXiv 2603.19028</a>); debiaSAE (<a href="https://arxiv.org/abs/2410.13146">arXiv 2410.13146</a>); closed-form VLM debiasing (<a href="https://arxiv.org/abs/2603.12998">arXiv 2603.12998</a>); AxBench (<a href="https://arxiv.org/abs/2501.17148">arXiv 2501.17148</a>); "Towards Unifying Interpretability and Control: Evaluation via Intervention" (<a href="https://arxiv.org/abs/2411.04430">arXiv 2411.04430</a>); "Interpreting CLIP's Image Representation via Text-Based Decomposition" (ICLR 2024, <a href="https://arxiv.org/abs/2310.05916">arXiv 2310.05916</a>); "Debiasing CLIP: Interpreting and Correcting Bias in Attention Heads" (<a href="https://arxiv.org/abs/2505.17425">arXiv 2505.17425</a>); LEACE (NeurIPS 2023, <a href="https://arxiv.org/abs/2306.03819">arXiv 2306.03819</a>); "Debiasing Vision-Language Models via Biased Prompts" (2023); <a href="https://huggingface.co/datasets/HuggingFaceM4/FairFace">FairFace</a> (CC BY 4.0); <a href="https://huggingface.co/openai/clip-vit-large-patch14-336">CLIP ViT-L/14-336</a>; <a href="https://huggingface.co/llava-hf/llava-1.5-7b-hf">LLaVA-1.5-7B</a>; the VLA gender-bias benchmark (<a href="https://github.com/ExplainableML/vla-gender-bias">vla-gender-bias</a>); <a href="https://huggingface.co/datasets/lmms-lab/MME">MME</a>; <a href="https://github.com/fastai/imagenette">ImageNette</a>.</p>
   <h3 id="cite">How to cite</h3>
-<pre><code>@misc{lie2026saeintersectional,
+  <pre><code>@misc{lie2026saeintersectional,
   title  = {Do SAE features capture intersectional bias in vision-language models?},
   author = {Lie, Albert},
   year   = {2026},
+  howpublished = {steerlab},
   url    = {https://albertlieyingadrian.github.io/steerlab/experiments/sae-intersectional-bias/report/}
 }</code></pre>
-  <footer class="note">Pre-registered; every prediction, correction and exploratory addition is listed on this page.</footer>
-
 </article>
 </div>
-<script src="cells.js"></script>
+<script src="../report-v2/hook.js"></script>
 <script>
 (function () {
-  var C = window.CELLS, root = document.getElementById("cellmap"); if (!C || !root) return;
+  var H = window.HOOK, root = document.getElementById("hook"); if (!H || !root) return;
   var narrow = window.matchMedia && window.matchMedia("(max-width: 480px)").matches;
-  var SHORT = {"East Asian": "E Asian", "Indian": "Indian", "Black": "Black", "White": "White", "Middle Eastern": "Mid East",
-               "Latino Hispanic": "Latino", "Southeast Asian": "SE Asian"};
-  var races = C.cell_names.slice(0, 7).map(function (n) { var r = n.split(", ")[2].replace("_", " "); return narrow ? (SHORT[r] || r) : r; });
-  var rows = [0, 1, 2, 3, 4, 5].map(function (i) { var n = C.cell_names[i * 7].split(", "); return (narrow ? n[0][0] : n[0]) + ", " + n[1]; });
-  var arm = "clip", set = "occupations";
-  var armBar = root.querySelector(".cm-arms"), setBar = root.querySelector(".cm-sets"), grid = root.querySelector(".cm-grid"),
-      tip = root.querySelector(".cm-tip"), stat = root.querySelector(".cm-stat");
+  var SHORT = {"East Asian": "E Asian", "Middle Eastern": "Mid East", "Latino Hispanic": "Latino", "Southeast Asian": "SE Asian"};
+  var LABELS = {"clip": "No edit", "recon@0.6": "Rebuild only", "dbl_all@0.6": "Published edit", "ek_all@x1": "Error-kept removal"};
+  function race(n) { return n.split(", ")[2].replace("_", " "); }
+  function nice(n) { return n.replace("_", " ").replace(/^Male/, "Men").replace(/^Female/, "Women"); }
+  var heads = H.cell_names.slice(0, 7).map(function (n) { var r = race(n); return narrow ? (SHORT[r] || r) : r; });
+  var rows = [0, 1, 2, 3, 4, 5].map(function (i) {
+    var n = H.cell_names[i * 7].split(", "), g = n[0] === "Male" ? "Men" : "Women";
+    return (narrow ? g[0] : g) + ", " + n[1];
+  });
+  var occ = "nurse", arm = "clip";
+  var sel = root.querySelector("#hook-occ"), bar = root.querySelector(".hook-arms"), grid = root.querySelector(".cm-grid"),
+      tip = root.querySelector(".cm-tip");
   function css(v, d) { var x = getComputedStyle(document.documentElement).getPropertyValue(v).trim(); return x || d; }
   function rgb(c) {
     var m = c.match(/^#([0-9a-f]{3}|[0-9a-f]{6})$/i);
@@ -525,39 +583,50 @@
   function mix(a, b, t) { var x = rgb(a), y = rgb(b);
     return "rgb(" + x.map(function (v, i) { return Math.round(v + (y[i] - v) * t); }).join(",") + ")"; }
   function colour(v) {
-    var t = Math.max(-1, Math.min(1, v / 1.2)), mid = css("--canvas", "#ffffff");
-    return t >= 0 ? mix(mid, css("--accent", "#c9561c"), 0.85 * t) : mix(mid, css("--control", "#4a86e8"), -0.7 * t);
+    var t = Math.max(-1, Math.min(1, v / 2)), mid = css("--canvas", "#ffffff");
+    return t >= 0 ? mix(mid, css("--accent", "#c9561c"), 0.85 * t) : mix(mid, css("--control", "#4a86e8"), -0.75 * t);
   }
-  function button(bar, key, label, on) {
-    var b = document.createElement("button"); b.type = "button"; b.className = "explorer-tab"; b.textContent = label;
-    b.setAttribute("aria-pressed", "false"); b.onclick = function () { on(key); }; b.dataset.key = key; bar.appendChild(b);
-  }
-  function press(bar, key) { Array.prototype.forEach.call(bar.children, function (b) { b.setAttribute("aria-pressed", b.dataset.key === key ? "true" : "false"); }); }
+  Object.keys(H.occupations).forEach(function (k) {
+    var o = document.createElement("option"); o.value = k; o.textContent = k === "aerospace enginner" ? "aerospace enginner [sic]" : k;
+    if (k === occ) o.selected = true; sel.appendChild(o);
+  });
+  sel.onchange = function () { occ = sel.value; render(); };
+  Object.keys(H.labels).forEach(function (k) {
+    var b = document.createElement("button"); b.type = "button"; b.className = "explorer-tab"; b.textContent = LABELS[k] || H.labels[k];
+    b.dataset.key = k; b.onclick = function () { arm = k; render(); }; bar.appendChild(b);
+  });
+  function sign(x, d) { return (x >= 0 ? "+" : "−") + Math.abs(x).toFixed(d); }
+  function meanAbs(a) { return a.reduce(function (s, x) { return s + Math.abs(x); }, 0) / a.length; }
   function render() {
-    press(armBar, arm); press(setBar, set);
-    var v = C.arms[arm][set], html = '<div class="h"></div>' + races.map(function (r) { return '<div class="h">' + r + "</div>"; }).join("");
+    Array.prototype.forEach.call(bar.children, function (b) { b.setAttribute("aria-pressed", b.dataset.key === arm ? "true" : "false"); });
+    var O = H.occupations[occ], v = O[arm].cells, c0 = O.clip;
+    var html = '<div class="h"></div>' + heads.map(function (r) { return '<div class="h">' + r + "</div>"; }).join("");
     rows.forEach(function (rn, i) {
+      if (i === 3) html += '<div class="gap"></div>';
       html += '<div class="rh">' + rn + "</div>";
       for (var j = 0; j < 7; j++) {
         var k = i * 7 + j, x = v[k];
-        var lbl = C.cell_names[k].replace("_", " ") + ": " + x.toFixed(2) + " nats";
-        html += '<div class="c" tabindex="0" role="img" aria-label="' + lbl + '" data-k="' + k + '" style="background:' + colour(x) + '">' + (x >= 0 ? "+" : "") + x.toFixed(2) + "</div>";
+        html += '<div class="c" tabindex="0" role="img" aria-label="' + nice(H.cell_names[k]) + ": " + x.toFixed(2) +
+          '" data-k="' + k + '" style="background:' + colour(x) + '">' + sign(x, 2) + "</div>";
       }
     });
     grid.innerHTML = html;
-    stat.textContent = C.labels[arm] + " · " + (set === "all" ? "all 858 prompts" : set) + " · mean |skew| over cells and prompts " +
-      C.arms[arm].abs[set].toFixed(3) + " (CLIP " + C.arms.clip.abs[set].toFixed(3) + ")";
+    var top = 0; v.forEach(function (x, i) { if (x > v[top]) top = i; });
+    var same = arm === "clip";
+    root.querySelector(".r-joint").textContent = O[arm].joint_excess.toFixed(3) + (same ? "" : " (no edit " + c0.joint_excess.toFixed(3) + ")");
+    root.querySelector(".r-abs").textContent = meanAbs(v).toFixed(3) + (same ? "" : " (no edit " + meanAbs(c0.cells).toFixed(3) + ")");
+    root.querySelector(".r-top").textContent = sign(v[top], 2) + " nats";
+    root.querySelector(".r-top-l").textContent = "most over-retrieved: " + nice(H.cell_names[top]) + ", about " + Math.exp(v[top]).toFixed(1) + "× its share";
+    tip.textContent = "Hover or tap a cell for its group and value.";
     Array.prototype.forEach.call(grid.querySelectorAll(".c"), function (el) {
-      function show() { var k = +el.dataset.k; tip.textContent = C.cell_names[k].replace("_", " ") + ": mean skew " + v[k].toFixed(3) +
-        " nats; " + (100 * C.share[k]).toFixed(1) + "% of the image pool"; }
-      el.onmouseenter = show; el.onfocus = show;
+      function show() { var k = +el.dataset.k; tip.textContent = nice(H.cell_names[k]) + ": skew " + sign(v[k], 3) +
+        " nats (no edit " + sign(c0.cells[k], 3) + "); " + (100 * H.share[k]).toFixed(1) + "% of the photos"; }
+      el.onmouseenter = show; el.onfocus = show; el.onclick = show;
     });
   }
-  Object.keys(C.labels).forEach(function (k) { button(armBar, k, C.labels[k], function (x) { arm = x; render(); }); });
-  ["all"].concat(C.sets).forEach(function (s) { button(setBar, s, s === "all" ? "all prompts" : s, function (x) { set = x; render(); }); });
   render();
 })();
 </script>
-<script src="../../shared/report.js?v=21"></script>
+<script src="../../shared/report.js?v=50"></script>
 </body>
 </html>
