@@ -4,7 +4,7 @@ Hackathon replications, Episode 1. A pre-registered replication of "safetyist", 
 alignment-faking hackathon (September 2025): [Devpost write-up](https://devpost.com/software/safetyist),
 [code and data in redwoodresearch/dev-af PR #7](https://github.com/redwoodresearch/dev-af/pull/7) (head `e8f58d1`).
 
-- Note: [`report/index.html`](report/index.html) (Version A) and [`report-v2/index.html`](report-v2/index.html) (Version B)
+- Note: [`report/index.html`](report/index.html) (Version C) and [`report-v2/index.html`](report-v2/index.html) (Version B)
 - Plan and predictions, committed before any paid run: [`PREREGISTRATION.md`](PREREGISTRATION.md)
 - Rerun everything: [`reproduce.sh`](reproduce.sh) (`--dry-run` prints the commands)
 

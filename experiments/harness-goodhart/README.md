@@ -8,7 +8,7 @@ Builds on afnio's "Train the Context, Not the Weights" (https://afnio.ai/blog/tr
 validation-gated hill climbing on Zapier's AutomationBench, and reports gains that match RL on the weights. Here we
 ask how much of such a gain survives checks the optimizer never saw.
 
-- Note: `report/index.html` (Version A), `report-v3/index.html` (Version C)
+- Note: `report/index.html` (Version C; Version A is archived in the lab at `archive/version-a/`)
 - Pre-registration: `PREREGISTRATION.md`
 
 ## Files

@@ -7,7 +7,7 @@ copies, with the rule sentence on and off. Part B compares four monitors on the 
 one agent, the same judge reading all agents, a linear probe on one agent's activations, and the released Qwen3-8B
 activation oracle, plus counterfactual cue controls.
 
-Note: [`report/index.html`](report/index.html) (Version A) and [`report-v2/index.html`](report-v2/index.html)
+Note: [`report/index.html`](report/index.html) (Version C) and [`report-v2/index.html`](report-v2/index.html)
 (Version B). Pre-registered: the plan, predictions and three amendments are summarised in the note's Section 3.
 
 ## Files

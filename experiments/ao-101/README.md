@@ -12,7 +12,7 @@ one H100 through Modal, on known-answer checks, five wordings of the sandbagging
 Qwen3-8B from the [Qwen-Scope note](../tinker-qwen-scope/) with its clean twin, a near-miss password and a prompted
 sandbagger.
 
-**Read the note:** [Version A](report/index.html) · [Version B](report-v2/index.html) (the same facts, rewritten for
+**Read the note:** [Version C](report/index.html) · [Version B](report-v2/index.html) (the same facts, rewritten for
 the reader). Pre-registration with one dated amendment: [PREREGISTRATION.md](PREREGISTRATION.md).
 
 ## Results
