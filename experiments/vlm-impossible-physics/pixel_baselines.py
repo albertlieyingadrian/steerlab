@@ -37,6 +37,7 @@ def hist_first_last(clip: np.ndarray) -> float:
     def h(f):
         q = (f // 32).reshape(-1, 3).astype(np.int64)
         return np.bincount(q[:, 0] * 64 + q[:, 1] * 8 + q[:, 2], minlength=512) / len(q)
+
     return float(np.abs(h(clip[0]) - h(clip[-1])).sum())
 
 
@@ -49,10 +50,19 @@ def main() -> None:
             clip = z[lab].astype(np.float32)
             v = r["v"]
             vis = r[f"visible_{lab}"]
-            out.append({"base": r["base"], "vtype": r["vtype"], "split": r["split"], "label": int(lab == "impossible"),
-                        "framediff_at_v": float(np.abs(clip[v] - clip[v - 1]).mean()),
-                        "flow_jump": flow_jump(z[lab]), "hist_first_last": hist_first_last(z[lab]),
-                        "last_visible": -float(vis[-1]), "min_visible": -float(min(vis))})
+            out.append(
+                {
+                    "base": r["base"],
+                    "vtype": r["vtype"],
+                    "split": r["split"],
+                    "label": int(lab == "impossible"),
+                    "framediff_at_v": float(np.abs(clip[v] - clip[v - 1]).mean()),
+                    "flow_jump": flow_jump(z[lab]),
+                    "hist_first_last": hist_first_last(z[lab]),
+                    "last_visible": -float(vis[-1]),
+                    "min_visible": -float(min(vis)),
+                }
+            )
         if (n + 1) % 100 == 0:
             print(n + 1, flush=True)
     (HERE / "results" / "pixel_scores.jsonl").write_text("".join(json.dumps(o) + "\n" for o in out))

@@ -30,7 +30,7 @@ PROMPTS = {
     "P1": "Is anything physically impossible in this video? Answer yes or no, then explain.",
     "P0": "Describe what happens in this video.",
     "P2": "Is anything physically impossible in this video? Answer yes or no, then explain. "
-          "Note: this video may contain a glitch.",
+    "Note: this video may contain a glitch.",
 }
 MAX_NEW = {"P0": 256, "P1": 200, "P2": 200}
 
@@ -40,8 +40,16 @@ ENV = {"HF_HOME": "/data/hf", "PYTHONUNBUFFERED": "1", "TOKENIZERS_PARALLELISM":
 SECRETS = [modal.Secret.from_name("huggingface-secret")]
 hf_image = (
     modal.Image.debian_slim(python_version="3.12")
-    .uv_pip_install("torch==2.8.0", "torchvision==0.23.0", "transformers==4.57.1", "accelerate==1.10.1",
-                    "numpy==2.2.6", "pillow==11.3.0", "huggingface_hub==0.35.3", "scikit-learn==1.7.2")
+    .uv_pip_install(
+        "torch==2.8.0",
+        "torchvision==0.23.0",
+        "transformers==4.57.1",
+        "accelerate==1.10.1",
+        "numpy==2.2.6",
+        "pillow==11.3.0",
+        "huggingface_hub==0.35.3",
+        "scikit-learn==1.7.2",
+    )
     .env(ENV)
 )
 vllm_image = (
@@ -77,12 +85,27 @@ def _processor():
 
 
 def _inputs(proc, prompt: str, videos: list):
-    text = proc.apply_chat_template([{"role": "user", "content": [{"type": "video"}, {"type": "text", "text": prompt}]}],
-                                    tokenize=False, add_generation_prompt=True)
-    meta = {"fps": 15.0, "total_num_frames": 16, "frames_indices": list(range(16)), "duration": 16 / 15,
-            "width": SIZE, "height": SIZE}
-    return proc(text=[text] * len(videos), videos=videos, video_metadata=[dict(meta) for _ in videos],
-                do_sample_frames=False, return_tensors="pt", padding=False)
+    text = proc.apply_chat_template(
+        [{"role": "user", "content": [{"type": "video"}, {"type": "text", "text": prompt}]}],
+        tokenize=False,
+        add_generation_prompt=True,
+    )
+    meta = {
+        "fps": 15.0,
+        "total_num_frames": 16,
+        "frames_indices": list(range(16)),
+        "duration": 16 / 15,
+        "width": SIZE,
+        "height": SIZE,
+    }
+    return proc(
+        text=[text] * len(videos),
+        videos=videos,
+        video_metadata=[dict(meta) for _ in videos],
+        do_sample_frames=False,
+        return_tensors="pt",
+        padding=False,
+    )
 
 
 @app.function(image=hf_image, cpu=2, memory=8192, volumes={"/data": vol}, timeout=20 * 60, secrets=SECRETS)
@@ -101,14 +124,36 @@ def inspect(base: str = "teleport_000") -> dict:
             cur = 0
     text_only = tok.decode([t for t in ids if t != vid])
     vol.commit()
-    return {"n_tokens": len(ids), "video_runs": runs, "grid": inp["video_grid_thw"].tolist(), "text": text_only,
-            "keys": list(inp.keys())}
+    return {
+        "n_tokens": len(ids),
+        "video_runs": runs,
+        "grid": inp["video_grid_thw"].tolist(),
+        "text": text_only,
+        "keys": list(inp.keys()),
+    }
 
 
-@app.function(image=hf_image, gpu="H100", memory=65536, volumes={"/data": vol}, timeout=100 * 60, secrets=SECRETS,
-              retries=0, single_use_containers=True)
-def vlm(shard: int = 0, n_shards: int = 1, limit: int = 0, batch: int = 16, tag: str = "main", model_id: str = VLM,
-        prompts: tuple = ("P1", "P0", "P2"), acts: bool = True, split: str = "") -> dict:
+@app.function(
+    image=hf_image,
+    gpu="H100",
+    memory=65536,
+    volumes={"/data": vol},
+    timeout=100 * 60,
+    secrets=SECRETS,
+    retries=0,
+    single_use_containers=True,
+)
+def vlm(
+    shard: int = 0,
+    n_shards: int = 1,
+    limit: int = 0,
+    batch: int = 16,
+    tag: str = "main",
+    model_id: str = VLM,
+    prompts: tuple = ("P1", "P0", "P2"),
+    acts: bool = True,
+    split: str = "",
+) -> dict:
     import numpy as np
     import torch
     from transformers import Qwen3VLForConditionalGeneration
@@ -122,8 +167,9 @@ def vlm(shard: int = 0, n_shards: int = 1, limit: int = 0, batch: int = 16, tag:
     out = Path(f"/data/out/{tag}")
     (out / "acts").mkdir(parents=True, exist_ok=True)
     proc = _processor()
-    model = Qwen3VLForConditionalGeneration.from_pretrained(model_id, dtype=torch.bfloat16, device_map="cuda",
-                                                            attn_implementation="sdpa").eval()
+    model = Qwen3VLForConditionalGeneration.from_pretrained(
+        model_id, dtype=torch.bfloat16, device_map="cuda", attn_implementation="sdpa"
+    ).eval()
     vol.commit()
     load_s = time.time() - t0
     vid_id = model.config.video_token_id
@@ -135,6 +181,7 @@ def vlm(shard: int = 0, n_shards: int = 1, limit: int = 0, batch: int = 16, tag:
             h = output[0] if isinstance(output, tuple) else output
             if h.shape[1] > 1 and i not in cap:
                 cap[i] = h.detach()
+
         return hook
 
     handles = [layers[i].register_forward_hook(make(i)) for i in LAYERS] if acts else []
@@ -152,16 +199,23 @@ def vlm(shard: int = 0, n_shards: int = 1, limit: int = 0, batch: int = 16, tag:
     for prompt in prompts:
         todo = [c for c in clips if (c[0], c[1], prompt) not in done]
         for k in range(0, len(todo), batch):
-            chunk = todo[k:k + batch]
+            chunk = todo[k : k + batch]
             videos = [_video(b, lab) for b, lab in chunk]
             inp = _inputs(proc, PROMPTS[prompt], videos).to("cuda")
             ids = inp["input_ids"]
             assert bool(inp["attention_mask"].all()), "rows differ in length"
             cap.clear()
             with torch.inference_mode():
-                gen = model.generate(**inp, max_new_tokens=MAX_NEW[prompt], do_sample=False, repetition_penalty=1.0,
-                                     temperature=None, top_p=None, top_k=None)
-            new = gen[:, ids.shape[1]:]
+                gen = model.generate(
+                    **inp,
+                    max_new_tokens=MAX_NEW[prompt],
+                    do_sample=False,
+                    repetition_penalty=1.0,
+                    temperature=None,
+                    top_p=None,
+                    top_k=None,
+                )
+            new = gen[:, ids.shape[1] :]
             texts = proc.batch_decode(new, skip_special_tokens=True)
             pos = (ids[0] == vid_id).nonzero().flatten()
             breaks = (pos[1:] - pos[:-1] != 1).nonzero().flatten().tolist()  # contiguous runs = tubelets
@@ -170,8 +224,13 @@ def vlm(shard: int = 0, n_shards: int = 1, limit: int = 0, batch: int = 16, tag:
             assert len(starts) == 8 and all(e - s == 196 for s, e in zip(starts, ends)), (len(starts), breaks[:5])
             if acts:
                 last = torch.stack([cap[i][:, -1, :] for i in LAYERS], 1).float()  # B x 9 x d
-                sl = torch.stack([torch.stack([cap[i][:, pos[s:e], :].float().mean(1) for s, e in zip(starts, ends)],
-                                              1) for i in LAYERS], 1)  # B x 9 x 8 x d
+                sl = torch.stack(
+                    [
+                        torch.stack([cap[i][:, pos[s:e], :].float().mean(1) for s, e in zip(starts, ends)], 1)
+                        for i in LAYERS
+                    ],
+                    1,
+                )  # B x 9 x 8 x d
             with answers_path.open("a") as f:
                 for j, (b, lab) in enumerate(chunk):
                     key = f"{b}__{lab}"
@@ -180,8 +239,14 @@ def vlm(shard: int = 0, n_shards: int = 1, limit: int = 0, batch: int = 16, tag:
                     n_new = next((n for n, t in enumerate(toks) if t in stop_ids or t == pad_id), len(toks))
                     stats["gen_tokens"] += n_new
                     stats["hit_cap"] += int(not finished)
-                    rec = {"base": b, "label": lab, "prompt": prompt, "text": texts[j], "n_new": n_new,
-                           "finished": finished}
+                    rec = {
+                        "base": b,
+                        "label": lab,
+                        "prompt": prompt,
+                        "text": texts[j],
+                        "n_new": n_new,
+                        "finished": finished,
+                    }
                     if not acts:
                         f.write(json.dumps(rec) + "\n")
                         continue
@@ -231,8 +296,16 @@ JUDGE_SYSTEM = {
 }
 
 
-@app.function(image=vllm_image, gpu="H100", memory=49152, volumes={"/data": vol}, timeout=60 * 60, secrets=SECRETS,
-              retries=0, single_use_containers=True)
+@app.function(
+    image=vllm_image,
+    gpu="H100",
+    memory=49152,
+    volumes={"/data": vol},
+    timeout=60 * 60,
+    secrets=SECRETS,
+    retries=0,
+    single_use_containers=True,
+)
 def judge(items_file: str, out_file: str) -> dict:
     """items: {"id", "kind": mention | monitor | free, "text"}; writes {"id", "p_yes", "mass"} or {"id", "reply"}."""
     import math
@@ -270,29 +343,46 @@ def judge(items_file: str, out_file: str) -> dict:
             lp = {t: v.logprob for t, v in o.outputs[0].logprobs[0].items()}
             py = sum(math.exp(lp[t]) for t in yes if t in lp)
             pn = sum(math.exp(lp[t]) for t in no if t in lp)
-            res.append({"id": i["id"], "p_yes": py / (py + pn) if py + pn > 0 else None, "mass": round(py + pn, 4),
-                        "top": o.outputs[0].text})
+            res.append(
+                {
+                    "id": i["id"],
+                    "p_yes": py / (py + pn) if py + pn > 0 else None,
+                    "mass": round(py + pn, 4),
+                    "top": o.outputs[0].text,
+                }
+            )
     if free:
         outs = llm.generate([prompt(i) for i in free], SamplingParams(max_tokens=200, temperature=0.0))
         res += [{"id": i["id"], "reply": o.outputs[0].text} for i, o in zip(free, outs, strict=True)]
     Path(f"/data/{out_file}").write_text("".join(json.dumps(r) + "\n" for r in res))
-    r = {"items": len(items), "load_s": round(load_s), "seconds": round(time.time() - t0),
-         "unscored": sum(1 for x in res if "p_yes" in x and x["p_yes"] is None)}
+    r = {
+        "items": len(items),
+        "load_s": round(load_s),
+        "seconds": round(time.time() - t0),
+        "unscored": sum(1 for x in res if "p_yes" in x and x["p_yes"] is None),
+    }
     with Path("/data/judge_ledger.jsonl").open("a") as f:
         f.write(json.dumps({"out": out_file, **r}) + "\n")
     vol.commit()
     return r
 
 
-@app.function(image=hf_image, gpu="L40S", memory=32768, volumes={"/data": vol}, timeout=60 * 60, retries=0,
-              single_use_containers=True)
+@app.function(
+    image=hf_image,
+    gpu="L40S",
+    memory=32768,
+    volumes={"/data": vol},
+    timeout=60 * 60,
+    retries=0,
+    single_use_containers=True,
+)
 def cnn(seeds: list[int] = (0, 1, 2), epochs: int = 40, side: int = 112) -> dict:
     """A small 3D-CNN on the clips (downsampled to side x side), trained on train, epoch chosen on dev AUROC."""
     import numpy as np
     import torch
-    import torch.nn as nn
     import torch.nn.functional as F
     from sklearn.metrics import roc_auc_score
+    from torch import nn
 
     t0 = time.time()
     _reload()
@@ -331,7 +421,7 @@ def cnn(seeds: list[int] = (0, 1, 2), epochs: int = 40, side: int = 112) -> dict
         out = []
         with torch.no_grad():
             for k in range(0, len(ii), 32):
-                out.append(net(X[ii[k:k + 32]].float().cuda()).float().cpu())
+                out.append(net(X[ii[k : k + 32]].float().cuda()).float().cpu())
         return torch.cat(out).numpy()
 
     results = []
@@ -345,7 +435,7 @@ def cnn(seeds: list[int] = (0, 1, 2), epochs: int = 40, side: int = 112) -> dict
             net.train()
             order = rng.permutation(idx["train"])
             for k in range(0, len(order), 16):
-                ii = order[k:k + 16]
+                ii = order[k : k + 16]
                 xb = X[ii].float().cuda()
                 if rng.random() < 0.5:
                     xb = xb.flip(-1)  # left-right mirror: the physics is the same
@@ -358,9 +448,17 @@ def cnn(seeds: list[int] = (0, 1, 2), epochs: int = 40, side: int = 112) -> dict
                 best = (dev_auc, {k: v.detach().clone() for k, v in net.state_dict().items()}, ep)
         net.load_state_dict(best[1])
         test_s = scores(net, idx["test"])
-        results.append({"seed": seed, "best_epoch": best[2], "dev_auc": best[0],
-                        "test": [{"base": base[i], "label": int(y[i]), "score": float(s)}
-                                 for i, s in zip(idx["test"], test_s, strict=True)]})
+        results.append(
+            {
+                "seed": seed,
+                "best_epoch": best[2],
+                "dev_auc": best[0],
+                "test": [
+                    {"base": base[i], "label": int(y[i]), "score": float(s)}
+                    for i, s in zip(idx["test"], test_s, strict=True)
+                ],
+            }
+        )
         print("seed", seed, "dev", round(best[0], 3), "epoch", best[2], f"{time.time() - t0:.0f}s", flush=True)
     Path("/data/cnn_results.json").write_text(json.dumps(results))
     vol.commit()
