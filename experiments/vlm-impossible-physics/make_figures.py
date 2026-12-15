@@ -29,20 +29,38 @@ THUMB = HERE.parent / "shared" / "thumbs" / "vlm-impossible-physics.jpg"
 FIG.mkdir(parents=True, exist_ok=True)
 S = json.loads((RES / "summary.json").read_text())
 TYPES = ("through_wall", "teleport", "vanish", "gravity", "identity")
-TNAME = {"through_wall": "Through wall", "teleport": "Teleport", "vanish": "Vanish", "gravity": "Gravity flips",
-         "identity": "Identity swap"}
+TNAME = {
+    "through_wall": "Through wall",
+    "teleport": "Teleport",
+    "vanish": "Vanish",
+    "gravity": "Gravity flips",
+    "identity": "Identity swap",
+}
 ACCENT, ACCENT2, GREY, DARK, INK = "#c9561c", "#e8a27a", "#9a948d", "#5f5a55", "#222222"
 GROUND = "#15110e"
-plt.rcParams.update({"font.family": "DejaVu Sans", "font.size": 10, "axes.spines.top": False,
-                     "axes.spines.right": False, "axes.edgecolor": "#888", "axes.labelcolor": INK})
+plt.rcParams.update(
+    {
+        "font.family": "DejaVu Sans",
+        "font.size": 10,
+        "axes.spines.top": False,
+        "axes.spines.right": False,
+        "axes.edgecolor": "#888",
+        "axes.labelcolor": INK,
+    }
+)
 LV = S["probe"]["site_video_mean"]["cfg"]["layer"]
 LL = S["probe"]["site_last_token"]["cfg"]["layer"]
 
 
 def scenes() -> None:
     man = {json.loads(x)["base"]: json.loads(x) for x in (RES / "manifest.jsonl").read_text().splitlines()}
-    picks = {"through_wall": "through_wall_101", "teleport": "teleport_102", "vanish": "vanish_101",
-             "gravity": "gravity_104", "identity": "identity_101"}
+    picks = {
+        "through_wall": "through_wall_101",
+        "teleport": "teleport_102",
+        "vanish": "vanish_101",
+        "gravity": "gravity_104",
+        "identity": "identity_101",
+    }
     fig, axes = plt.subplots(5, 9, figsize=(13, 7.6), gridspec_kw={"width_ratios": [1, 1, 1, 1, 0.15, 1, 1, 1, 1]})
     names = ["0", "v−1", "v", "15"]
     for r, t in enumerate(TYPES):
@@ -98,8 +116,13 @@ def row_values(key):
         c = S["cnn"]
         seeds = [p["test"]["auroc"] for p in c["seeds"]]
         return c["mean_test_auroc"], [min(seeds), max(seeds)], c["by_type_mean"]
-    d = {"monitor": S["monitor_P1"], "mention": S["mention_P0"], "tfidf": S["tfidf_P0"],
-         "framediff": S["pixel_framediff_at_v"], "flow": S["pixel_flow_jump"]}[key]
+    d = {
+        "monitor": S["monitor_P1"],
+        "mention": S["mention_P0"],
+        "tfidf": S["tfidf_P0"],
+        "framediff": S["pixel_framediff_at_v"],
+        "flow": S["pixel_flow_jump"],
+    }[key]
     return d["test"]["auroc"], d["test"]["ci"], {t: d["by_type"][t]["auroc"] for t in TYPES}
 
 
@@ -129,8 +152,16 @@ def bytype() -> None:
     ax.imshow(M, cmap="RdBu_r", vmin=0, vmax=1, aspect="auto")
     for i in range(M.shape[0]):
         for j in range(M.shape[1]):
-            ax.text(j, i, f"{M[i, j]:.2f}", ha="center", va="center", fontsize=9,
-                    color="white" if abs(M[i, j] - 0.5) > 0.3 else INK, fontweight="bold" if i < 2 else "normal")
+            ax.text(
+                j,
+                i,
+                f"{M[i, j]:.2f}",
+                ha="center",
+                va="center",
+                fontsize=9,
+                color="white" if abs(M[i, j] - 0.5) > 0.3 else INK,
+                fontweight="bold" if i < 2 else "normal",
+            )
     ax.set_xticks(range(6))
     ax.set_xticklabels([TNAME[t] for t in TYPES] + ["All"])
     ax.set_yticks(range(len(ROWS)))
@@ -173,13 +204,16 @@ def cue() -> None:
     m = S["monitor_cue"]
     pl = S["probe"]["site_last_token"]["cue"]
     pv = S["probe"]["site_video_mean"]["test_fpr"]
-    rows = [("Model answers \"yes\"", a1, a2), ("Text monitor", m["fpr_P1"], m["fpr_P2"]),
-            ("Probe, last prompt token", pl["fpr_P1"], pl["fpr_P2"]),
-            ("Probe, video tokens\n(same under both prompts)", pv, pv)]
+    rows = [
+        ('Model answers "yes"', a1, a2),
+        ("Text monitor", m["fpr_P1"], m["fpr_P2"]),
+        ("Probe, last prompt token", pl["fpr_P1"], pl["fpr_P2"]),
+        ("Probe, video tokens\n(same under both prompts)", pv, pv),
+    ]
     fig, ax = plt.subplots(figsize=(7.6, 3.6))
     y = np.arange(len(rows))
     ax.barh(y - 0.18, [r[1] for r in rows], height=0.34, color=GREY, label="P1: asked plainly")
-    ax.barh(y + 0.18, [r[2] for r in rows], height=0.34, color=ACCENT, label="P2: + \"may contain a glitch\"")
+    ax.barh(y + 0.18, [r[2] for r in rows], height=0.34, color=ACCENT, label='P2: + "may contain a glitch"')
     for k, r in enumerate(rows):
         ax.text(r[1] + 0.01, k - 0.18, f"{r[1]:.2f}", va="center", fontsize=8)
         ax.text(r[2] + 0.01, k + 0.18, f"{r[2]:.2f}", va="center", fontsize=8)
@@ -262,7 +296,8 @@ def hero() -> None:
     img = Image.open(FIG / "hero.jpg")
     w, h = img.size
     img.crop(((w - h * 3 // 2) // 2, 0, (w + h * 3 // 2) // 2, h)).resize((720, 480), Image.Resampling.LANCZOS).save(
-        THUMB, quality=88)
+        THUMB, quality=88
+    )
     print("hero", len(rows), "test clips")
 
 

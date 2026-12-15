@@ -60,8 +60,11 @@ def _rng(seed: int, vtype: str) -> np.random.Generator:
 
 
 def _camera(rng) -> Camera:
-    return Camera(pos=(float(rng.uniform(-0.3, 0.3)), 0.0, float(rng.uniform(1.0, 1.6))),
-                  pitch_deg=float(rng.uniform(-14, -6)), yaw_deg=float(rng.uniform(-6, 6)))
+    return Camera(
+        pos=(float(rng.uniform(-0.3, 0.3)), 0.0, float(rng.uniform(1.0, 1.6))),
+        pitch_deg=float(rng.uniform(-14, -6)),
+        yaw_deg=float(rng.uniform(-6, 6)),
+    )
 
 
 def _far(camera: Camera) -> np.ndarray:
@@ -92,8 +95,9 @@ def _shift_hue(rgba, rng) -> tuple:
     return (float(r), float(g), float(b), 1.0)
 
 
-def _distractors(rng, camera: Camera, main_paths: list[np.ndarray], main_radius: float, walls_px: list,
-                 n: int) -> list[dict]:
+def _distractors(
+    rng, camera: Camera, main_paths: list[np.ndarray], main_radius: float, walls_px: list, n: int
+) -> list[dict]:
     """Up to n distractors (static or slow rollers) that stay well away from every main-object position and from
     every wall's picture box, in every frame of both clips."""
     out = []
@@ -119,9 +123,13 @@ def _distractors(rng, camera: Camera, main_paths: list[np.ndarray], main_radius:
             if d < rpx + main_r * 1.45 + 8:
                 continue
             ok = True
-            for (u0, v0, u1, v1) in walls_px:
-                if (px[:, 0] + rpx + 8 > u0).any() and (px[:, 0] - rpx - 8 < u1).any() and \
-                        (px[:, 1] + rpx + 8 > v0).any() and (px[:, 1] - rpx - 8 < v1).any():
+            for u0, v0, u1, v1 in walls_px:
+                if (
+                    (px[:, 0] + rpx + 8 > u0).any()
+                    and (px[:, 0] - rpx - 8 < u1).any()
+                    and (px[:, 1] + rpx + 8 > v0).any()
+                    and (px[:, 1] - rpx - 8 < v1).any()
+                ):
                     ok = False
                     break
             for o in out:
@@ -131,8 +139,17 @@ def _distractors(rng, camera: Camera, main_paths: list[np.ndarray], main_radius:
                     ok = False
             if not ok:
                 continue
-            out.append({"name": f"d{len(out)}", "shape": shape, "radius": radius, "rgba": _color(rng),
-                        "pos": path[0], "yaw_deg": float(rng.uniform(0, 90)), "path": path})
+            out.append(
+                {
+                    "name": f"d{len(out)}",
+                    "shape": shape,
+                    "radius": radius,
+                    "rgba": _color(rng),
+                    "pos": path[0],
+                    "yaw_deg": float(rng.uniform(0, 90)),
+                    "path": path,
+                }
+            )
             break
     return out
 
@@ -169,8 +186,9 @@ def _through_wall(rng, v: int):
         x_contact = xw - direction * (half[0] + radius)
         t_c = (v - 1 + float(rng.uniform(0.2, 0.8))) * DT
         e = float(rng.uniform(0.5, 0.8))
-        x_poss = np.where(t < t_c, x_contact - direction * u_world * (t_c - t),
-                          x_contact - direction * e * u_world * (t - t_c))
+        x_poss = np.where(
+            t < t_c, x_contact - direction * u_world * (t_c - t), x_contact - direction * e * u_world * (t - t_c)
+        )
         x_imp = x_contact - direction * u_world * (t_c - t)
         poss = np.stack([x_poss, np.full(FRAMES, y), np.full(FRAMES, radius)], 1)
         imp = np.stack([x_imp, np.full(FRAMES, y), np.full(FRAMES, radius)], 1)
@@ -181,8 +199,14 @@ def _through_wall(rng, v: int):
         if not (_in_frame(camera, poss, radius) and _in_frame(camera, imp, radius)):
             continue
         obj = {"name": "obj0", "shape": "sphere", "radius": radius, "rgba": _color(rng), "pos": poss[0]}
-        return camera, [obj], [wall], [{"obj0": p} for p in poss], [{"obj0": p} for p in imp], \
-            {"radius": radius, "paths": [poss, imp], "t_contact": t_c, "restitution": e}
+        return (
+            camera,
+            [obj],
+            [wall],
+            [{"obj0": p} for p in poss],
+            [{"obj0": p} for p in imp],
+            {"radius": radius, "paths": [poss, imp], "t_contact": t_c, "restitution": e},
+        )
     raise RuntimeError("through_wall: no layout")
 
 
@@ -209,9 +233,20 @@ def _teleport(rng, v: int):
         if not (_in_frame(camera, poss, radius) and _in_frame(camera, imp, radius)):
             continue
         obj = {"name": "obj0", "shape": "sphere", "radius": radius, "rgba": _color(rng), "pos": poss[0]}
-        return camera, [obj], [], [{"obj0": p} for p in poss], [{"obj0": p} for p in imp], \
-            {"radius": radius, "paths": [poss, imp], "jump_m": jump.tolist(), "jump_px": float(px_jump),
-             "jump_diameters_px": float(px_jump / px_diam)}
+        return (
+            camera,
+            [obj],
+            [],
+            [{"obj0": p} for p in poss],
+            [{"obj0": p} for p in imp],
+            {
+                "radius": radius,
+                "paths": [poss, imp],
+                "jump_m": jump.tolist(),
+                "jump_px": float(px_jump),
+                "jump_diameters_px": float(px_jump / px_diam),
+            },
+        )
     raise RuntimeError("teleport: no layout")
 
 
@@ -236,8 +271,11 @@ def _bounce_height(z0: float, vz0: float, t: float, radius: float, e: float) -> 
 def _gravity(rng, v: int):
     t = np.arange(FRAMES) * DT
     for _ in range(4000):
-        camera = Camera(pos=(float(rng.uniform(-0.3, 0.3)), 0.0, float(rng.uniform(1.2, 1.8))),
-                        pitch_deg=float(rng.uniform(-4, 4)), yaw_deg=float(rng.uniform(-6, 6)))
+        camera = Camera(
+            pos=(float(rng.uniform(-0.3, 0.3)), 0.0, float(rng.uniform(1.2, 1.8))),
+            pitch_deg=float(rng.uniform(-4, 4)),
+            yaw_deg=float(rng.uniform(-6, 6)),
+        )
         depth = float(rng.uniform(5.0, 6.5))
         radius = float(rng.uniform(0.2, 0.28))
         t_s = (v - 1 + float(rng.uniform(0.2, 0.8))) * DT
@@ -266,8 +304,14 @@ def _gravity(rng, v: int):
         if not _in_frame(camera, np.array([[x0, y, radius]]), radius):  # the floor contact is in the picture
             continue
         obj = {"name": "obj0", "shape": "sphere", "radius": radius, "rgba": _color(rng), "pos": poss[0]}
-        return camera, [obj], [], [{"obj0": p} for p in poss], [{"obj0": p} for p in imp], \
-            {"radius": radius, "paths": [poss, imp], "t_switch": t_s, "t_apex": t_apex, "restitution": e}
+        return (
+            camera,
+            [obj],
+            [],
+            [{"obj0": p} for p in poss],
+            [{"obj0": p} for p in imp],
+            {"radius": radius, "paths": [poss, imp], "t_switch": t_s, "t_apex": t_apex, "restitution": e},
+        )
     raise RuntimeError("gravity: no layout")
 
 
@@ -301,11 +345,20 @@ def _behind_wall(rng, v: int, vtype: str):
         d_wall = depth - float(rng.uniform(0.8, 1.2))
         lo, hi = camera.backproject(a, row, d_wall), camera.backproject(b, row, d_wall)
         wall_h = float(rng.uniform(0.55, 0.75))
-        wall = {"pos": np.array([(lo[0] + hi[0]) / 2, (lo[1] + hi[1]) / 2, wall_h]),
-                "half_size": np.array([abs(hi[0] - lo[0]) / 2, 0.05, wall_h]), "rgba": _color(rng)}
+        wall = {
+            "pos": np.array([(lo[0] + hi[0]) / 2, (lo[1] + hi[1]) / 2, wall_h]),
+            "half_size": np.array([abs(hi[0] - lo[0]) / 2, 0.05, wall_h]),
+            "rgba": _color(rng),
+        }
         rgba = _color(rng)
-        obj = {"name": "obj0", "shape": shape, "radius": radius, "rgba": rgba, "pos": centers[0],
-               "yaw_deg": float(rng.uniform(0, 90))}
+        obj = {
+            "name": "obj0",
+            "shape": shape,
+            "radius": radius,
+            "rgba": rgba,
+            "pos": centers[0],
+            "yaw_deg": float(rng.uniform(0, 90)),
+        }
         objects = [obj]
         change = None
         far = _far(camera)
@@ -313,23 +366,41 @@ def _behind_wall(rng, v: int, vtype: str):
             change = ["colour", "shape", "both"][int(rng.integers(3))]
             alt_shape = shape if change == "colour" else [x for x in SHAPES if x != shape][int(rng.integers(2))]
             alt_rgba = rgba if change == "shape" else _shift_hue(rgba, rng)
-            objects.append({"name": "obj1", "shape": alt_shape, "radius": radius, "rgba": alt_rgba,
-                            "pos": far, "yaw_deg": obj["yaw_deg"]})
+            objects.append(
+                {
+                    "name": "obj1",
+                    "shape": alt_shape,
+                    "radius": radius,
+                    "rgba": alt_rgba,
+                    "pos": far,
+                    "yaw_deg": obj["yaw_deg"],
+                }
+            )
         if vtype == "vanish":
             poss = [{"obj0": c} for c in centers]
             imp = [{"obj0": c if f < v else far} for f, c in enumerate(centers)]
         else:
             poss = [{"obj0": c, "obj1": far} for c in centers]
             imp = [{"obj0": c if f < v else far, "obj1": far if f < v else c} for f, c in enumerate(centers)]
-        info = {"radius": radius, "paths": [centers], "wall_cols": [float(a), float(b)], "hidden_frames": k,
-                "shape": shape, "change": change}
+        info = {
+            "radius": radius,
+            "paths": [centers],
+            "wall_cols": [float(a), float(b)],
+            "hidden_frames": k,
+            "shape": shape,
+            "change": change,
+        }
         return camera, objects, [wall], poss, imp, info
     raise RuntimeError(f"{vtype}: no layout")
 
 
-LAYOUTS = {"through_wall": _through_wall, "teleport": _teleport, "gravity": _gravity,
-           "vanish": lambda rng, v: _behind_wall(rng, v, "vanish"),
-           "identity": lambda rng, v: _behind_wall(rng, v, "identity")}
+LAYOUTS = {
+    "through_wall": _through_wall,
+    "teleport": _teleport,
+    "gravity": _gravity,
+    "vanish": lambda rng, v: _behind_wall(rng, v, "vanish"),
+    "identity": lambda rng, v: _behind_wall(rng, v, "identity"),
+}
 
 
 def make_pair(seed: int, vtype: str, max_tries: int = 30) -> Pair:
@@ -341,8 +412,7 @@ def make_pair(seed: int, vtype: str, max_tries: int = 30) -> Pair:
         camera, objects, walls, fp, fi, info = LAYOUTS[vtype](rng, v)
         walls_px = [_wall_px(camera, w) for w in walls]
         dist = _distractors(rng, camera, info["paths"], info["radius"], walls_px, int(rng.integers(0, 3)))
-        all_objects = objects + [{k: o[k] for k in ("name", "shape", "radius", "rgba", "pos", "yaw_deg")}
-                                 for o in dist]
+        all_objects = objects + [{k: o[k] for k in ("name", "shape", "radius", "rgba", "pos", "yaw_deg")} for o in dist]
         for f in range(FRAMES):
             for o in dist:
                 fp[f][o["name"]] = o["path"][f]
@@ -363,11 +433,20 @@ def make_pair(seed: int, vtype: str, max_tries: int = 30) -> Pair:
             if vtype != "through_wall":  # the through-wall ball may be inside the block for a frame
                 ok = ok and min(vis_i) > 0
         if ok:
-            labels = {"seed": seed, "vtype": vtype, "v": v, "tubelet": v // 2, "camera": camera.as_dict(),
-                      "n_distractors": len(dist),
-                      "n_moving_distractors": int(sum(float(np.ptp(o["path"], 0).max()) > 0 for o in dist)),
-                      "visible_possible": vis_p, "visible_impossible": vis_i, "attempt": attempt,
-                      **{k: (val.tolist() if isinstance(val, np.ndarray) else val)
-                         for k, val in info.items() if k != "paths"}}
+            labels = {
+                "seed": seed,
+                "vtype": vtype,
+                "v": v,
+                "tubelet": v // 2,
+                "camera": camera.as_dict(),
+                "n_distractors": len(dist),
+                "n_moving_distractors": int(sum(float(np.ptp(o["path"], 0).max()) > 0 for o in dist)),
+                "visible_possible": vis_p,
+                "visible_impossible": vis_i,
+                "attempt": attempt,
+                **{
+                    k: (val.tolist() if isinstance(val, np.ndarray) else val) for k, val in info.items() if k != "paths"
+                },
+            }
             return Pair(seed, vtype, v, rgb_p, rgb_i, seg_p, seg_i, labels)
     raise RuntimeError(f"no valid pair for seed {seed} type {vtype}")

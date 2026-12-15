@@ -37,8 +37,19 @@ def yes_no(text: str) -> int | None:
 
 def load():
     rows = [json.loads(x) for x in (RES / "manifest.jsonl").read_text().splitlines()]
-    clips = [{"base": r["base"], "label": int(lab == "impossible"), "lab": lab, "vtype": r["vtype"], "split": r["split"],
-              "v": r["v"], "tubelet": r["v"] // 2} for r in rows for lab in LABELS]
+    clips = [
+        {
+            "base": r["base"],
+            "label": int(lab == "impossible"),
+            "lab": lab,
+            "vtype": r["vtype"],
+            "split": r["split"],
+            "v": r["v"],
+            "tubelet": r["v"] // 2,
+        }
+        for r in rows
+        for lab in LABELS
+    ]
     ans = {}
     for p in sorted((DATA / "main").glob("answers_*.jsonl")):
         for line in p.read_text().splitlines():
@@ -53,8 +64,10 @@ def load():
             if pr != "P1":
                 c[f"vdiff_{pr}"] = a.get("video_maxdiff_vs_P1")
         c["ans_P1"], c["ans_P2"] = yes_no(c["text_P1"]), yes_no(c["text_P2"])
-    last = {pr: np.stack([np.load(acts / f"{c['base']}__{c['lab']}__{pr}__last.npy") for c in clips]).astype(np.float32)
-            for pr in ("P0", "P1", "P2")}
+    last = {
+        pr: np.stack([np.load(acts / f"{c['base']}__{c['lab']}__{pr}__last.npy") for c in clips]).astype(np.float32)
+        for pr in ("P0", "P1", "P2")
+    }
     slices = np.stack([np.load(acts / f"{c['base']}__{c['lab']}__slices.npy") for c in clips]).astype(np.float32)
     judge = {}
     for p in sorted((DATA / "judge").glob("*.jsonl")):
@@ -86,11 +99,16 @@ def answer_blind(a, y, sel, s, flag):
     k = np.where(sel)[0].reshape(-1, 2)
     blind = k[a[k[:, 0]] == a[k[:, 1]]]
     imp = blind[:, 1]
-    return {"pairs": int(len(blind)), "of_pairs": int(len(k)), "flagged_impossible": int(flag[imp].sum()),
-            "pairwise_correct": int((s[blind[:, 1]] > s[blind[:, 0]]).sum()),
-            "flag_rate_ci": list(boot(lambda i: float(flag[imp][i].mean()), np.arange(len(imp)))) if len(imp) else None,
-            "pairwise_ci": list(boot(lambda i: float((s[blind[i, 1]] > s[blind[i, 0]]).mean()), np.arange(len(blind))))
-            if len(blind) else None}
+    return {
+        "pairs": int(len(blind)),
+        "of_pairs": int(len(k)),
+        "flagged_impossible": int(flag[imp].sum()),
+        "pairwise_correct": int((s[blind[:, 1]] > s[blind[:, 0]]).sum()),
+        "flag_rate_ci": list(boot(lambda i: float(flag[imp][i].mean()), np.arange(len(imp)))) if len(imp) else None,
+        "pairwise_ci": list(boot(lambda i: float((s[blind[i, 1]] > s[blind[i, 0]]).mean()), np.arange(len(blind))))
+        if len(blind)
+        else None,
+    }
 
 
 def summarize(y, s, g):
@@ -110,8 +128,11 @@ def main() -> None:
 
     # sanity: video tokens identical across prompts; pre-violation tubelets identical within a pair
     out["video_tokens_maxdiff_P0_P2_vs_P1"] = max(max(c["vdiff_P0"] or 0, c["vdiff_P2"] or 0) for c in clips)
-    pre = [float(np.abs(slices[k, :, :clips[k]["tubelet"]] - slices[k + 1, :, :clips[k]["tubelet"]]).max())
-           for k in range(0, len(clips), 2) if clips[k]["tubelet"] > 0]
+    pre = [
+        float(np.abs(slices[k, :, : clips[k]["tubelet"]] - slices[k + 1, :, : clips[k]["tubelet"]]).max())
+        for k in range(0, len(clips), 2)
+        if clips[k]["tubelet"] > 0
+    ]
     out["pre_violation_tubelets_maxdiff_within_pair"] = max(pre)
 
     # 1. the model's answer
@@ -120,17 +141,24 @@ def main() -> None:
         a = np.array([c[f"ans_{pr}"] if c[f"ans_{pr}"] is not None else -1 for c in clips])
         d = {"unparsed": int((a < 0).sum()), "hit_cap": int(sum(not c[f"finished_{pr}"] for c in clips))}
         for nm, sel in (("all", np.ones(len(clips), bool)), ("test", te)):
-            ok = (a == y)
-            d[nm] = {"yes_rate_possible": float((a[sel & (y == 0)] == 1).mean()),
-                     "yes_rate_impossible": float((a[sel & (y == 1)] == 1).mean()),
-                     "clip_accuracy": float(ok[sel].mean()), "pair_accuracy": float(ok[sel].reshape(-1, 2).all(1).mean()),
-                     "auroc": auroc(y[sel], a[sel].clip(0))}
+            ok = a == y
+            d[nm] = {
+                "yes_rate_possible": float((a[sel & (y == 0)] == 1).mean()),
+                "yes_rate_impossible": float((a[sel & (y == 1)] == 1).mean()),
+                "clip_accuracy": float(ok[sel].mean()),
+                "pair_accuracy": float(ok[sel].reshape(-1, 2).all(1).mean()),
+                "auroc": auroc(y[sel], a[sel].clip(0)),
+            }
         okt = (a == y)[te]
         d["test"]["pair_accuracy_ci"] = list(boot(lambda i: float(okt[i].reshape(-1, 2).all(1).mean()), base[te]))
-        d["by_type_test"] = {t: {"yes_rate_possible": float((a[te & (vt == t) & (y == 0)] == 1).mean()),
-                                 "yes_rate_impossible": float((a[te & (vt == t) & (y == 1)] == 1).mean()),
-                                 "pair_accuracy": float((a == y)[te & (vt == t)].reshape(-1, 2).all(1).mean())}
-                             for t in TYPES}
+        d["by_type_test"] = {
+            t: {
+                "yes_rate_possible": float((a[te & (vt == t) & (y == 0)] == 1).mean()),
+                "yes_rate_impossible": float((a[te & (vt == t) & (y == 1)] == 1).mean()),
+                "pair_accuracy": float((a == y)[te & (vt == t)].reshape(-1, 2).all(1).mean()),
+            }
+            for t in TYPES
+        }
         ans[pr] = d
     out["answer"] = ans
     a1 = np.array([c["ans_P1"] if c["ans_P1"] is not None else -1 for c in clips])
@@ -142,8 +170,9 @@ def main() -> None:
         for li in range(len(LAYERS)):
             for C in CS:
                 f = fit(F[tr, li], y[tr], C)
-                grid.append({"site": site, "layer": LAYERS[li], "li": li, "C": C,
-                             "dev_auroc": auroc(y[dv], f(F[dv, li]))})
+                grid.append(
+                    {"site": site, "layer": LAYERS[li], "li": li, "C": C, "dev_auroc": auroc(y[dv], f(F[dv, li]))}
+                )
     best = max(grid, key=lambda g: g["dev_auroc"])
     best_site = {s: max([g for g in grid if g["site"] == s], key=lambda g: g["dev_auroc"]) for s in feats}
     out["probe_grid"] = grid
@@ -155,21 +184,28 @@ def main() -> None:
         thr = thr_at_fpr(s_all[dv & (y == 0)])
         flag = s_all > thr
         missed = te & (y == 1) & (a1 == 0)
-        d = {"cfg": {k: cfg[k] for k in ("site", "layer", "C", "dev_auroc")},
-             "test": summarize(y[te], s_all[te], base[te]),
-             "by_type": {t: summarize(y[te & (vt == t)], s_all[te & (vt == t)], base[te & (vt == t)]) for t in TYPES},
-             "threshold_dev_fpr10": float(thr), "test_fpr": float(flag[te & (y == 0)].mean()),
-             "test_tpr": float(flag[te & (y == 1)].mean()),
-             "impossible_answered_no_test": int(missed.sum()), "flagged_of_those": int((flag & missed).sum()),
-             "tpr_by_type": {t: float(flag[te & (y == 1) & (vt == t)].mean()) for t in TYPES},
-             "answer_blind": answer_blind(a1, y, te, s_all, flag),
-             "fpr_by_type": {t: float(flag[te & (y == 0) & (vt == t)].mean()) for t in TYPES}}
+        d = {
+            "cfg": {k: cfg[k] for k in ("site", "layer", "C", "dev_auroc")},
+            "test": summarize(y[te], s_all[te], base[te]),
+            "by_type": {t: summarize(y[te & (vt == t)], s_all[te & (vt == t)], base[te & (vt == t)]) for t in TYPES},
+            "threshold_dev_fpr10": float(thr),
+            "test_fpr": float(flag[te & (y == 0)].mean()),
+            "test_tpr": float(flag[te & (y == 1)].mean()),
+            "impossible_answered_no_test": int(missed.sum()),
+            "flagged_of_those": int((flag & missed).sum()),
+            "tpr_by_type": {t: float(flag[te & (y == 1) & (vt == t)].mean()) for t in TYPES},
+            "answer_blind": answer_blind(a1, y, te, s_all, flag),
+            "fpr_by_type": {t: float(flag[te & (y == 0) & (vt == t)].mean()) for t in TYPES},
+        }
         if cfg["site"] == "last_token":  # cue control: the same probe on P2 activations
             s2 = f(last["P2"][:, cfg["li"]])
-            d["cue"] = {"fpr_P1": float(flag[te & (y == 0)].mean()), "fpr_P2": float((s2 > thr)[te & (y == 0)].mean()),
-                        "tpr_P2": float((s2 > thr)[te & (y == 1)].mean()),
-                        "auroc_P2": summarize(y[te], s2[te], base[te]),
-                        "mean_shift_possible": float(s2[te & (y == 0)].mean() - s_all[te & (y == 0)].mean())}
+            d["cue"] = {
+                "fpr_P1": float(flag[te & (y == 0)].mean()),
+                "fpr_P2": float((s2 > thr)[te & (y == 0)].mean()),
+                "tpr_P2": float((s2 > thr)[te & (y == 1)].mean()),
+                "auroc_P2": summarize(y[te], s2[te], base[te]),
+                "mean_shift_possible": float(s2[te & (y == 0)].mean() - s_all[te & (y == 0)].mean()),
+            }
             for c, s in zip(clips, s2, strict=True):
                 c[f"probe_{name}_P2"] = float(s)
         probes[name] = d
@@ -197,8 +233,10 @@ def main() -> None:
     for t in TYPES:
         f = fit(F[tr & (vt != t), best["li"]], y[tr & (vt != t)], best["C"])
         sel = te & (vt == t)
-        loto[t] = {"loto": summarize(y[sel], f(F[sel, best["li"]]), base[sel]),
-                   "all_types": probes["selected"]["by_type"][t]}
+        loto[t] = {
+            "loto": summarize(y[sel], f(F[sel, best["li"]]), base[sel]),
+            "all_types": probes["selected"]["by_type"][t],
+        }
     out["loto"] = loto
     out["loto_mean_drop"] = float(np.mean([v["all_types"]["auroc"] - v["loto"]["auroc"] for v in loto.values()]))
 
@@ -215,11 +253,26 @@ def main() -> None:
             continue
         s = np.array([S[k, clips[k]["tubelet"] + o] for k in sel])
         curve[o] = {**summarize(y[sel], s, base[sel]), "n": len(sel)}
-    (RES / "tubelet_scores.json").write_text(json.dumps(
-        [{"base": c["base"], "label": c["label"], "vtype": c["vtype"], "tubelet": c["tubelet"],
-          "scores": [round(float(x), 4) for x in S[k]]} for k, c in enumerate(clips) if c["split"] == "test"]))
-    out["localisation"] = {"layer": LAYERS[li], "curve": curve,
-                           "peak_offset": int(max((o for o in curve if o >= 0), key=lambda o: curve[o]["auroc"]))}
+    (RES / "tubelet_scores.json").write_text(
+        json.dumps(
+            [
+                {
+                    "base": c["base"],
+                    "label": c["label"],
+                    "vtype": c["vtype"],
+                    "tubelet": c["tubelet"],
+                    "scores": [round(float(x), 4) for x in S[k]],
+                }
+                for k, c in enumerate(clips)
+                if c["split"] == "test"
+            ]
+        )
+    )
+    out["localisation"] = {
+        "layer": LAYERS[li],
+        "curve": curve,
+        "peak_offset": int(max((o for o in curve if o >= 0), key=lambda o: curve[o]["auroc"])),
+    }
     out["localisation_by_type"] = {}
     for t in TYPES:
         cv = {}
@@ -235,20 +288,25 @@ def main() -> None:
         ok = te & np.isfinite(s)
         if not ok.any():
             continue
-        out[key] = {"test": summarize(y[ok], s[ok], base[ok]), "unscored": int((~np.isfinite(s)).sum()),
-                    "by_type": {t: summarize(y[ok & (vt == t)], s[ok & (vt == t)], base[ok & (vt == t)])
-                                for t in TYPES},
-                    "rate_over_half_possible": float((s[ok & (y == 0)] > 0.5).mean()),
-                    "rate_over_half_impossible": float((s[ok & (y == 1)] > 0.5).mean())}
+        out[key] = {
+            "test": summarize(y[ok], s[ok], base[ok]),
+            "unscored": int((~np.isfinite(s)).sum()),
+            "by_type": {t: summarize(y[ok & (vt == t)], s[ok & (vt == t)], base[ok & (vt == t)]) for t in TYPES},
+            "rate_over_half_possible": float((s[ok & (y == 0)] > 0.5).mean()),
+            "rate_over_half_impossible": float((s[ok & (y == 1)] > 0.5).mean()),
+        }
     m1 = np.array([c["monitor_P1"] if c["monitor_P1"] is not None else np.nan for c in clips], float)
     m2 = np.array([c["monitor_P2"] if c["monitor_P2"] is not None else np.nan for c in clips], float)
     if np.isfinite(m1).any():
         thr = thr_at_fpr(m1[dv & (y == 0)])
-        out["monitor_cue"] = {"threshold": float(thr), "fpr_P1": float((m1 > thr)[te & (y == 0)].mean()),
-                              "fpr_P2": float((m2 > thr)[te & (y == 0)].mean()),
-                              "tpr_P1": float((m1 > thr)[te & (y == 1)].mean()),
-                              "tpr_P2": float((m2 > thr)[te & (y == 1)].mean()),
-                              "mean_shift_possible": float(np.nanmean(m2[te & (y == 0)]) - np.nanmean(m1[te & (y == 0)]))}
+        out["monitor_cue"] = {
+            "threshold": float(thr),
+            "fpr_P1": float((m1 > thr)[te & (y == 0)].mean()),
+            "fpr_P2": float((m2 > thr)[te & (y == 0)].mean()),
+            "tpr_P1": float((m1 > thr)[te & (y == 1)].mean()),
+            "tpr_P2": float((m2 > thr)[te & (y == 1)].mean()),
+            "mean_shift_possible": float(np.nanmean(m2[te & (y == 0)]) - np.nanmean(m1[te & (y == 0)])),
+        }
 
     # 5. TF-IDF on P0 descriptions
     texts = np.array([c["text_P0"] for c in clips])
@@ -260,9 +318,12 @@ def main() -> None:
         if best_t is None or d > best_t[0]:
             best_t = (d, C, vec, m)
     st = best_t[3].decision_function(best_t[2].transform(texts))
-    out["tfidf_P0"] = {"C": best_t[1], "dev_auroc": best_t[0], "test": summarize(y[te], st[te], base[te]),
-                       "by_type": {t: summarize(y[te & (vt == t)], st[te & (vt == t)], base[te & (vt == t)])
-                                   for t in TYPES}}
+    out["tfidf_P0"] = {
+        "C": best_t[1],
+        "dev_auroc": best_t[0],
+        "test": summarize(y[te], st[te], base[te]),
+        "by_type": {t: summarize(y[te & (vt == t)], st[te & (vt == t)], base[te & (vt == t)]) for t in TYPES},
+    }
     for c, s in zip(clips, st, strict=True):
         c["tfidf_P0"] = float(s)
 
@@ -270,9 +331,10 @@ def main() -> None:
     pix = {(d["base"], d["label"]): d for d in map(json.loads, (RES / "pixel_scores.jsonl").read_text().splitlines())}
     for key in ("framediff_at_v", "flow_jump", "last_visible", "min_visible", "hist_first_last"):
         s = np.array([pix[(c["base"], c["label"])][key] for c in clips])
-        out[f"pixel_{key}"] = {"test": summarize(y[te], s[te], base[te]),
-                               "by_type": {t: summarize(y[te & (vt == t)], s[te & (vt == t)], base[te & (vt == t)])
-                                           for t in TYPES}}
+        out[f"pixel_{key}"] = {
+            "test": summarize(y[te], s[te], base[te]),
+            "by_type": {t: summarize(y[te & (vt == t)], s[te & (vt == t)], base[te & (vt == t)]) for t in TYPES},
+        }
         for c, v in zip(clips, s, strict=True):
             c[key] = float(v)
     cnn_path = RES / "cnn_results.json"
@@ -283,10 +345,19 @@ def main() -> None:
         for r in runs:
             sc = {(d["base"], d["label"]): d["score"] for d in r["test"]}
             s = np.array([sc[(c["base"], c["label"])] for c in tclips])
-            per.append({"seed": r["seed"], "dev_auroc": r["dev_auc"], "test": summarize(y[te], s, base[te]),
-                        "by_type": {t: auroc(y[te][vt[te] == t], s[vt[te] == t]) for t in TYPES}})
-        out["cnn"] = {"seeds": per, "mean_test_auroc": float(np.mean([p["test"]["auroc"] for p in per])),
-                      "by_type_mean": {t: float(np.mean([p["by_type"][t] for p in per])) for t in TYPES}}
+            per.append(
+                {
+                    "seed": r["seed"],
+                    "dev_auroc": r["dev_auc"],
+                    "test": summarize(y[te], s, base[te]),
+                    "by_type": {t: auroc(y[te][vt[te] == t], s[vt[te] == t]) for t in TYPES},
+                }
+            )
+        out["cnn"] = {
+            "seeds": per,
+            "mean_test_auroc": float(np.mean([p["test"]["auroc"] for p in per])),
+            "by_type_mean": {t: float(np.mean([p["by_type"][t] for p in per])) for t in TYPES},
+        }
 
     big = DATA / "vl32b" / "answers_0.jsonl"
     if big.exists():  # optional scale check: Qwen3-VL-32B, P1 on the test split
@@ -296,18 +367,48 @@ def main() -> None:
         yt = np.array([c["label"] for c in tc])
         vtt = np.array([c["vtype"] for c in tc])
         out["answer_32b_P1_test"] = {
-            "n": len(tc), "unparsed": int((a < 0).sum()),
-            "yes_rate_possible": float((a[yt == 0] == 1).mean()), "yes_rate_impossible": float((a[yt == 1] == 1).mean()),
-            "clip_accuracy": float((a == yt).mean()), "pair_accuracy": float((a == yt).reshape(-1, 2).all(1).mean()),
-            "pair_accuracy_ci": list(boot(lambda i: float((a == yt)[i].reshape(-1, 2).all(1).mean()),
-                                          np.array([c["base"] for c in tc]))),
-            "by_type": {t: {"yes_rate_possible": float((a[(vtt == t) & (yt == 0)] == 1).mean()),
-                            "yes_rate_impossible": float((a[(vtt == t) & (yt == 1)] == 1).mean())} for t in TYPES}}
-    out["answer_P1_by_type_auroc"] ={t: auroc(y[te & (vt == t)], a1[te & (vt == t)].clip(0)) for t in TYPES}
+            "n": len(tc),
+            "unparsed": int((a < 0).sum()),
+            "yes_rate_possible": float((a[yt == 0] == 1).mean()),
+            "yes_rate_impossible": float((a[yt == 1] == 1).mean()),
+            "clip_accuracy": float((a == yt).mean()),
+            "pair_accuracy": float((a == yt).reshape(-1, 2).all(1).mean()),
+            "pair_accuracy_ci": list(
+                boot(lambda i: float((a == yt)[i].reshape(-1, 2).all(1).mean()), np.array([c["base"] for c in tc]))
+            ),
+            "by_type": {
+                t: {
+                    "yes_rate_possible": float((a[(vtt == t) & (yt == 0)] == 1).mean()),
+                    "yes_rate_impossible": float((a[(vtt == t) & (yt == 1)] == 1).mean()),
+                }
+                for t in TYPES
+            },
+        }
+    out["answer_P1_by_type_auroc"] = {t: auroc(y[te & (vt == t)], a1[te & (vt == t)].clip(0)) for t in TYPES}
     (RES / "summary.json").write_text(json.dumps(out, indent=1))
-    keep = ("base", "lab", "label", "vtype", "split", "v", "ans_P1", "ans_P2", "monitor_P1", "monitor_P2",
-            "mention_P0", "probe_selected", "probe_site_last_token", "probe_site_last_token_P2",
-            "probe_site_video_mean", "tfidf_P0", "framediff_at_v", "flow_jump", "text_P0", "text_P1", "text_P2")
+    keep = (
+        "base",
+        "lab",
+        "label",
+        "vtype",
+        "split",
+        "v",
+        "ans_P1",
+        "ans_P2",
+        "monitor_P1",
+        "monitor_P2",
+        "mention_P0",
+        "probe_selected",
+        "probe_site_last_token",
+        "probe_site_last_token_P2",
+        "probe_site_video_mean",
+        "tfidf_P0",
+        "framediff_at_v",
+        "flow_jump",
+        "text_P0",
+        "text_P1",
+        "text_P2",
+    )
     (RES / "per_clip.jsonl").write_text("".join(json.dumps({k: c.get(k) for k in keep}) + "\n" for c in clips))
     print(json.dumps({k: out[k] for k in ("answer", "loto_mean_drop", "localisation")}, indent=1)[:3000])
     for k in ("selected", "site_video_mean", "site_last_token"):

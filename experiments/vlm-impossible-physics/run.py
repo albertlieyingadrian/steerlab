@@ -28,8 +28,9 @@ APP = "vlm-impossible-physics"
 def log_call(step: str, call, **kw) -> None:
     CALLS.parent.mkdir(exist_ok=True)
     with CALLS.open("a") as f:
-        f.write(json.dumps({"step": step, "call_id": call.object_id, "at": time.strftime("%Y-%m-%d %H:%M:%S"),
-                            **kw}) + "\n")
+        f.write(
+            json.dumps({"step": step, "call_id": call.object_id, "at": time.strftime("%Y-%m-%d %H:%M:%S"), **kw}) + "\n"
+        )
     print(step, call.object_id, kw, flush=True)
 
 
@@ -50,8 +51,9 @@ def main() -> None:
             call = fn("vlm").spawn(shard=shard, n_shards=n, limit=limit, tag=tag)
             log_call("vlm", call, tag=tag, shard=shard, n_shards=n, limit=limit)
     elif cmd == "vlm32":  # optional scale check: Qwen3-VL-32B, P1 answers on the test split, no activations
-        call = fn("vlm").spawn(tag="vl32b_test", model_id="Qwen/Qwen3-VL-32B-Instruct", prompts=("P1",), acts=False,
-                               split="test", batch=8)
+        call = fn("vlm").spawn(
+            tag="vl32b_test", model_id="Qwen/Qwen3-VL-32B-Instruct", prompts=("P1",), acts=False, split="test", batch=8
+        )
         log_call("vlm32", call, tag="vl32b_test")
     elif cmd == "judge":
         call = fn("judge").spawn(args[0], args[1])
