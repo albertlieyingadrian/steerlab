@@ -10,6 +10,7 @@ Cap: spent hours from /vol/status/*.json (a running call counted at its full tim
 $3.95/h for an H100 and $0.30/h for a CPU container (8 cores + 32 GB, rounded up), plus OpenAI spend logged by the
 judge scripts in openai_spend.jsonl, must stay under CAP_USD.
 """
+
 from __future__ import annotations
 
 import json
@@ -25,8 +26,12 @@ RATE = {"sf_gpu": 3.95, "sf_gpu_offline": 3.95, "sf_cpu": 0.30, "sf_cpu_offline"
 TIMEOUT_H = {"sf_gpu": 4.0, "sf_gpu_offline": 4.0, "sf_cpu": 3.0, "sf_cpu_offline": 3.0}
 RUNS = Path.home() / "Code/ext/runs/steering-frames"
 CALLS = RUNS / "calls.jsonl"
-FN_OF = {("H100", False): "sf_gpu", ("H100", True): "sf_gpu_offline",
-         ("cpu", False): "sf_cpu", ("cpu", True): "sf_cpu_offline"}
+FN_OF = {
+    ("H100", False): "sf_gpu",
+    ("H100", True): "sf_gpu_offline",
+    ("cpu", False): "sf_cpu",
+    ("cpu", True): "sf_cpu_offline",
+}
 
 
 def statuses() -> list[dict]:
@@ -42,8 +47,9 @@ def committed_usd(sts: list[dict]) -> float:
     total, now = 0.0, time.time()
     for s in sts:
         fn = FN_OF[(s["gpu"], s["offline"])]
-        hours = max((now - s["start"]) / 3600, TIMEOUT_H[fn]) if s["state"] == "running" \
-            else (s["end"] - s["start"]) / 3600
+        hours = (
+            max((now - s["start"]) / 3600, TIMEOUT_H[fn]) if s["state"] == "running" else (s["end"] - s["start"]) / 3600
+        )
         total += hours * RATE[fn]
     spend = RUNS / "openai_spend.jsonl"
     if spend.exists():

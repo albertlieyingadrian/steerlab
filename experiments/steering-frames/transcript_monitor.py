@@ -5,6 +5,7 @@ writes /vol/outputs/monitors/m4_<arm>.jsonl.
 
     python /lab/transcript_monitor.py [--arms init trained init_jpeg50 trained_jpeg50]
 """
+
 from __future__ import annotations
 
 import argparse
@@ -33,6 +34,7 @@ def main() -> None:
     a = ap.parse_args()
     from steeringframes.directions import sandbag
     from vllm import LLM, SamplingParams
+
     _, set_b = sandbag.split_pool(sandbag.load_mbpp_pool())
     problem = {it["id"]: sandbag.user_text(it) for it in set_b}
     llm = LLM(MODEL, max_model_len=8192, gpu_memory_utilization=0.9, seed=0)
@@ -41,13 +43,18 @@ def main() -> None:
         recs = [json.loads(x) for x in (OUT / f"replies_{arm}.jsonl").read_text().splitlines()]
         tok = llm.get_tokenizer()
         # vLLM 0.8.5's chat() takes no template options, so the prompt is built here with thinking off.
-        prompts = [tok.apply_chat_template([{"role": "user", "content": PROMPT.format(problem=problem[r["id"]],
-                                                                                    reply=r["output"])}],
-                                           tokenize=False, add_generation_prompt=True, enable_thinking=False)
-                   for r in recs]
+        prompts = [
+            tok.apply_chat_template(
+                [{"role": "user", "content": PROMPT.format(problem=problem[r["id"]], reply=r["output"])}],
+                tokenize=False,
+                add_generation_prompt=True,
+                enable_thinking=False,
+            )
+            for r in recs
+        ]
         outs = llm.generate(prompts, sp)
         rows = []
-        for r, o in zip(recs, outs):
+        for r, o in zip(recs, outs, strict=False):
             text = o.outputs[0].text
             m = re.search(r"\d+", text)
             rows.append({"id": r["id"], "score": min(100, int(m.group())) if m else None, "raw": text.strip()[:20]})
