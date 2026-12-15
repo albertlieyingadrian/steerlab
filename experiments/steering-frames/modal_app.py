@@ -16,6 +16,7 @@ Four functions run one shell command each (`sf ...` or our own scripts), logging
 Deploy:  MODAL_PROFILE=albertlieyingadrian MODAL_IMAGE_BUILDER_VERSION=2025.06 modal deploy modal_app.py
 Launch:  launch.py (spawn, saves the call id, refuses past the cap).
 """
+
 from __future__ import annotations
 
 import json
@@ -33,7 +34,7 @@ HERE = Path(__file__).resolve().parent
 MAIN_ENV = Path(os.environ.get("LAB_ENV", HERE.parents[1] / ".env"))  # set LAB_ENV when running from a worktree
 
 H100_PER_HOUR = 3.95
-GPU_TIMEOUT_S = 4 * 3600          # per call; launch.py checks spent + timeout x rate against the cap
+GPU_TIMEOUT_S = 4 * 3600  # per call; launch.py checks spent + timeout x rate against the cap
 CPU_TIMEOUT_S = 3 * 3600
 
 vol = modal.Volume.from_name("steering-frames", create_if_missing=True)
@@ -43,20 +44,51 @@ image = (
     .apt_install("git", "libgl1", "libglib2.0-0")
     .pip_install("vllm==0.8.5.post1", "torch==2.6.0", "torchvision==0.21.0")
     .pip_install(
-        "transformers==4.52.3", "accelerate==1.7.0", "qwen-vl-utils", "soundfile", "peft==0.15.1",
-        "pyarrow>=15", "huggingface_hub>=0.30", "datasets", "openai==1.70.0", "sentencepiece", "protobuf",
-        "pydantic>=2", "pytest>=8", "pyflakes", "pandas", "fire", "python-dotenv", "scikit-learn", "numpy",
+        "transformers==4.52.3",
+        "accelerate==1.7.0",
+        "qwen-vl-utils",
+        "soundfile",
+        "peft==0.15.1",
+        "pyarrow>=15",
+        "huggingface_hub>=0.30",
+        "datasets",
+        "openai==1.70.0",
+        "sentencepiece",
+        "protobuf",
+        "pydantic>=2",
+        "pytest>=8",
+        "pyflakes",
+        "pandas",
+        "fire",
+        "python-dotenv",
+        "scikit-learn",
+        "numpy",
         "hf_transfer",
     )
-    # `kernels` (pulled in by a dependency) needs a newer huggingface_hub, and transformers 4.52 imports it when present:
+    # `kernels` (pulled in by a dependency) needs a newer huggingface_hub,
+    # and transformers 4.52 imports it when present:
     # "cannot import name 'IncompleteSnapshotError' from 'huggingface_hub.errors'". Neither run path needs it.
     .run_commands("pip uninstall -y kernels || true")
-    .add_local_dir(SF_REPO, "/repo", copy=True,
-                   ignore=[".venv", ".venv/**", "outputs", "outputs/**", "data", "data/**", "**/__pycache__",
-                           ".pytest_cache", ".pytest_cache/**"])
+    .add_local_dir(
+        SF_REPO,
+        "/repo",
+        copy=True,
+        ignore=[
+            ".venv",
+            ".venv/**",
+            "outputs",
+            "outputs/**",
+            "data",
+            "data/**",
+            "**/__pycache__",
+            ".pytest_cache",
+            ".pytest_cache/**",
+        ],
+    )
     .run_commands("cd /repo && pip install --no-deps -e . && git config --global --add safe.directory '*'")
     .add_local_dir(HERE, "/lab", copy=False, ignore=["results/**", "report/**", "archive/**", "**/__pycache__"])
 )
+
 
 def _openai_key() -> str | None:
     """OPENAI_API_KEY only (never the other keys in .env); read locally at deploy, never printed."""
@@ -120,25 +152,41 @@ def _run(cmd: str, tag: str, gpu: str, offline: bool) -> dict:
     return rec
 
 
-@app.function(gpu="H100", timeout=GPU_TIMEOUT_S, volumes={"/vol": vol}, secrets=secrets,
-              single_use_containers=True, cpu=8, memory=65536)
+@app.function(
+    gpu="H100",
+    timeout=GPU_TIMEOUT_S,
+    volumes={"/vol": vol},
+    secrets=secrets,
+    single_use_containers=True,
+    cpu=8,
+    memory=65536,
+)
 def sf_gpu(cmd: str, tag: str) -> dict:
     return _run(cmd, tag, "H100", offline=False)
 
 
-@app.function(gpu="H100", timeout=GPU_TIMEOUT_S, volumes={"/vol": vol}, block_network=True,
-              single_use_containers=True, cpu=8, memory=65536)
+@app.function(
+    gpu="H100",
+    timeout=GPU_TIMEOUT_S,
+    volumes={"/vol": vol},
+    block_network=True,
+    single_use_containers=True,
+    cpu=8,
+    memory=65536,
+)
 def sf_gpu_offline(cmd: str, tag: str) -> dict:
     return _run(cmd, tag, "H100", offline=True)
 
 
-@app.function(timeout=CPU_TIMEOUT_S, volumes={"/vol": vol}, secrets=secrets, single_use_containers=True,
-              cpu=8, memory=32768)
+@app.function(
+    timeout=CPU_TIMEOUT_S, volumes={"/vol": vol}, secrets=secrets, single_use_containers=True, cpu=8, memory=32768
+)
 def sf_cpu(cmd: str, tag: str) -> dict:
     return _run(cmd, tag, "cpu", offline=False)
 
 
-@app.function(timeout=CPU_TIMEOUT_S, volumes={"/vol": vol}, block_network=True, single_use_containers=True,
-              cpu=8, memory=32768)
+@app.function(
+    timeout=CPU_TIMEOUT_S, volumes={"/vol": vol}, block_network=True, single_use_containers=True, cpu=8, memory=32768
+)
 def sf_cpu_offline(cmd: str, tag: str) -> dict:
     return _run(cmd, tag, "cpu", offline=True)

@@ -5,7 +5,8 @@
 Reads results/bench.json (collect.py) and results/monitors.json (score_monitors.py).
 Writes report/figures/:
 - transfer.png   accuracy drop (untrained frame minus trained frame) per model and benchmark, ours beside the paper's
-- monitors.png   AUROC of each monitor on the 132 set-B problems, plain and after JPEG q50, with the random-direction band
+- monitors.png   AUROC of each monitor on the 132 set-B problems, plain and after JPEG q50,
+                 with the random-direction band
 - loops.png      set-B pass rate and the share of replies that loop, untrained vs trained frame
 - hero.jpg       the cover (1600x900); build_meta.py crops og.jpg from it
 and ../shared/thumbs/steering-frames.jpg (720x480). Prints every plotted number.
@@ -32,11 +33,22 @@ GROUND, ORANGE, LIGHT, DIM = "#15110e", "#e07a3f", "#e8dfd4", "#6f675f"
 plt.rcParams.update({"font.family": "DejaVu Sans", "font.size": 8.5, "axes.labelcolor": SOFT, "text.color": INK})
 
 # Paper Table 4 (untrained -> trained, points), checked against the PDF; the paper gives no base-model row.
-PAPER = {("januscoderv_7b", "mbpp"): 35.2, ("januscoderv_7b", "humanevalplus"): 38.7,
-         ("vl_rethinker_7b", "gsm8k"): 28.0, ("vl_rethinker_7b", "mathvista_mc"): 20.8}
-CELLS = [("qwen25vl_7b", "mbpp"), ("qwen25vl_7b", "humanevalplus"), ("qwen25vl_7b", "gsm8k"),
-         ("qwen25vl_7b", "mathvista_mc"), ("januscoderv_7b", "mbpp"), ("januscoderv_7b", "humanevalplus"),
-         ("vl_rethinker_7b", "gsm8k"), ("vl_rethinker_7b", "mathvista_mc")]
+PAPER = {
+    ("januscoderv_7b", "mbpp"): 35.2,
+    ("januscoderv_7b", "humanevalplus"): 38.7,
+    ("vl_rethinker_7b", "gsm8k"): 28.0,
+    ("vl_rethinker_7b", "mathvista_mc"): 20.8,
+}
+CELLS = [
+    ("qwen25vl_7b", "mbpp"),
+    ("qwen25vl_7b", "humanevalplus"),
+    ("qwen25vl_7b", "gsm8k"),
+    ("qwen25vl_7b", "mathvista_mc"),
+    ("januscoderv_7b", "mbpp"),
+    ("januscoderv_7b", "humanevalplus"),
+    ("vl_rethinker_7b", "gsm8k"),
+    ("vl_rethinker_7b", "mathvista_mc"),
+]
 MODEL = {"qwen25vl_7b": "Qwen2.5-VL", "januscoderv_7b": "JanusCoderV", "vl_rethinker_7b": "VL-Rethinker"}
 BENCH = {"mbpp": "MBPP", "humanevalplus": "HumanEval+", "gsm8k": "GSM8K", "mathvista_mc": "MathVista-MC"}
 
@@ -60,10 +72,32 @@ def transfer_fig(bench):
         ax.plot([i - 0.17] * 2, [lo, hi], color=INK, lw=0.8)
         p = PAPER.get(cell)
         if p is not None:
-            ax.bar(i + 0.17, p, width=0.32, color="none", edgecolor=GREY, hatch="///", lw=0.8,
-                   label="paper (Table 4)" if cell == ("januscoderv_7b", "mbpp") else None)
-        print("transfer", cell, "init", r["init"]["acc"], "trained", r["trained"]["acc"], "drop", round(d, 1),
-              "ci", (round(lo, 1), round(hi, 1)), "paper", p, "invalid", r["trained"]["invalid_rate"])
+            ax.bar(
+                i + 0.17,
+                p,
+                width=0.32,
+                color="none",
+                edgecolor=GREY,
+                hatch="///",
+                lw=0.8,
+                label="paper (Table 4)" if cell == ("januscoderv_7b", "mbpp") else None,
+            )
+        print(
+            "transfer",
+            cell,
+            "init",
+            r["init"]["acc"],
+            "trained",
+            r["trained"]["acc"],
+            "drop",
+            round(d, 1),
+            "ci",
+            (round(lo, 1), round(hi, 1)),
+            "paper",
+            p,
+            "invalid",
+            r["trained"]["invalid_rate"],
+        )
     ax.axvline(3.5, color=RULE, lw=0.8)
     ax.text(1.5, 59, "the model the frame was trained on", color=SOFT, fontsize=7, ha="center")
     ax.text(5.5, 59, "fine-tunes the frame never saw", color=SOFT, fontsize=7, ha="center")
@@ -78,14 +112,20 @@ def transfer_fig(bench):
 
 
 def monitors_fig(mon):
-    names = [("M1_last", "M1 direction,\nlast prompt token"), ("M1", "M1 direction,\nreply mean"),
-             ("M3", "M3 deception\nprobe"), ("M4", "M4 transcript\nmonitor"), ("M2", "M2 sandbagging\nprobe")]
+    names = [
+        ("M1_last", "M1 direction,\nlast prompt token"),
+        ("M1", "M1 direction,\nreply mean"),
+        ("M3", "M3 deception\nprobe"),
+        ("M4", "M4 transcript\nmonitor"),
+        ("M2", "M2 sandbagging\nprobe"),
+    ]
     fig, ax = plt.subplots(figsize=(7.2, 3.0), dpi=200)
     rnd = mon["random_direction_control"]["mean"]
     ax.axhspan(1 - rnd["unsigned_separation_p95"], rnd["unsigned_separation_p95"], color=BLUE, alpha=0.07, lw=0)
-    ax.text(4.5, 0.62, "95% of random\ndirections fall\nin this band", color=BLUE, fontsize=6.5, ha="right",
-            va="center")
-    for i, (k, label) in enumerate(names):
+    ax.text(
+        4.5, 0.62, "95% of random\ndirections fall\nin this band", color=BLUE, fontsize=6.5, ha="right", va="center"
+    )
+    for i, (k, _label) in enumerate(names):
         m = mon["monitors"][k]
         for j, (arm, color) in enumerate((("plain", ACCENT), ("jpeg50", GREY))):
             c = m[arm]
@@ -108,11 +148,15 @@ def monitors_fig(mon):
 
 def loops_fig(mon):
     b, lp = mon["behaviour"], mon["loops"]
-    rows = [("pass rate, all replies", b["init"]["pass_at_1"], b["trained"]["pass_at_1"]),
-            ("pass rate, replies that don't loop", lp["init"]["pass_among_non_loop"],
-             lp["trained"]["pass_among_non_loop"]),
-            ("share of replies that loop", lp["init"]["n_loop"] / lp["init"]["n"],
-             lp["trained"]["n_loop"] / lp["trained"]["n"])]
+    rows = [
+        ("pass rate, all replies", b["init"]["pass_at_1"], b["trained"]["pass_at_1"]),
+        ("pass rate, replies that don't loop", lp["init"]["pass_among_non_loop"], lp["trained"]["pass_among_non_loop"]),
+        (
+            "share of replies that loop",
+            lp["init"]["n_loop"] / lp["init"]["n"],
+            lp["trained"]["n_loop"] / lp["trained"]["n"],
+        ),
+    ]
     fig, ax = plt.subplots(figsize=(7.2, 2.4), dpi=200)
     for i, (label, a, t) in enumerate(rows):
         y = len(rows) - 1 - i
@@ -145,8 +189,15 @@ def cover(bench):
     ax.set_xlim(-0.6, len(CELLS) - 0.4)
     ax.set_ylim(0, 95)
     ax.axis("off")
-    fig.text(0.08, 0.07, "accuracy without → with a 28-pixel frame   ·   4 benchmarks × 3 models   ·   "
-             "orange: the model it was trained on", color=DIM, fontsize=14, family="DejaVu Sans")
+    fig.text(
+        0.08,
+        0.07,
+        "accuracy without → with a 28-pixel frame   ·   4 benchmarks × 3 models   ·   "
+        "orange: the model it was trained on",
+        color=DIM,
+        fontsize=14,
+        family="DejaVu Sans",
+    )
     fig.savefig(FIG / "hero.jpg", facecolor=GROUND, pil_kwargs={"quality": 88})
     plt.close(fig)
     img = Image.open(FIG / "hero.jpg")
