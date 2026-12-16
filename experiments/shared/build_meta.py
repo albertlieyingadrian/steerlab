@@ -19,6 +19,8 @@ get a "Coming soon" tag, and it may not have `pin_day` or a Start-here pin. Edit
 the blocks by hand.
 A note with `"versions"` (a list of [label, path] pairs, such as [["Version A", "report/"], ["Version B",
 "report-v2/"]]) gets a line under its Latest row linking each write-up; its series card carries the same line by hand.
+The topic filter chips on the research page are hand-written, but their counts (`<span class="n">`) are rewritten on
+every run to the number of notes in the Latest view carrying that tag, so they never drift (they had, by hand).
 """
 
 from __future__ import annotations
@@ -319,6 +321,26 @@ def with_latest(page: str, meta: dict) -> str:
     return re.sub(pattern, lambda _: block, page, count=1, flags=re.S)
 
 
+def with_tag_counts(page: str) -> str:
+    """Set the count on each topic filter chip to the number of notes in the Latest view that carry that tag.
+
+    The chips themselves (which topics get one, and their order) stay hand-written; only `<span class="n">` changes.
+    """
+    if LATEST_START not in page:
+        return page
+    latest = page[page.index(LATEST_START) : page.index(LATEST_END)]
+    counts: dict[str, int] = {}
+    for tags in re.findall(r'<li[^>]*\sdata-tags="([^"]*)"', latest):
+        for t in {html.unescape(x) for x in tags.split("|") if x}:
+            counts[t] = counts.get(t, 0) + 1
+
+    def chip(m: re.Match) -> str:
+        return f"{m.group(1)}{counts.get(html.unescape(m.group(2)), 0)}{m.group(3)}"
+
+    chip_re = r'(<button type="button" data-tag="([^"]+)" aria-pressed="[a-z]+">[^<]*<span class="n">)\d+(</span>)'
+    return re.sub(chip_re, chip, page)
+
+
 def sitemap(meta: dict) -> str:
     research = meta["site"] + "experiments/"
     rows = [(research, meta["research"]["modified"])]
@@ -372,7 +394,9 @@ def outputs(meta: dict) -> dict[Path, str]:
     """Every text file this script owns, with the content it should have."""
     files: dict[Path, str] = {}
     index = EXPERIMENTS / "index.html"
-    files[index] = with_latest(with_soon_cards(with_block(index.read_text(), research_block(meta)), meta), meta)
+    files[index] = with_tag_counts(
+        with_latest(with_soon_cards(with_block(index.read_text(), research_block(meta)), meta), meta)
+    )
     for note in meta["notes"]:
         page = EXPERIMENTS / note["name"] / "report" / "index.html"
         files[page] = with_dates(with_block(page.read_text(), note_block(meta, note)), note)
