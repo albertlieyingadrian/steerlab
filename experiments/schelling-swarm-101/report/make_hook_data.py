@@ -1,6 +1,6 @@
-"""Write report-v2/hook.js, the data behind Version B's opening example, from results/ only.
+"""Write report/hook.js, the data behind the interactive figure (Version C's Figure 1), from results/ only.
 
-    python experiments/schelling-swarm-101/report-v2/make_hook_data.py
+    python experiments/schelling-swarm-101/report/make_hook_data.py
 
 For each swarm size: chances and uses with the rule and without it (results/game_summary.json), and the paper's
 rule-on rate; plus each registered monitor's flag rate on natural uses, natural non-uses, C1 and C2
