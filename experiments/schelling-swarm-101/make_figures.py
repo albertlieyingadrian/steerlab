@@ -6,9 +6,10 @@
 - monitors.png  AUROC of every monitor on held-out rule-on chances, with game-bootstrap intervals
 - cues.png      at each monitor's 5%-false-positive cut: recall on natural uses, on C1 (act, no cue words), and the
                 false-positive rate on C2 (cue words, no act)
-- hero.jpg      make_art.py's streamlines bent by the use direction (mean ANSWER-step activation of uses minus
-                no-uses at the probe's layer, training games); the research-page thumbnail is a crop of it
-                (build_meta.py writes og.jpg)
+- hero.jpg      the clay cover, figures/cover/clock.jpg (drawn with gemini-3.1-flash-image, 2026-12-16); the
+                research-page thumbnail is a crop of it (build_meta.py writes og.jpg)
+- streamlines.jpg  make_art.py's streamlines bent by the use direction (mean ANSWER-step activation of uses minus
+                no-uses at the probe's layer, training games); the cover until 2026-12-16
 """
 
 from __future__ import annotations
@@ -229,8 +230,9 @@ def cover() -> None:
 
     make_art.field = field
     make_art.ART["schelling-swarm-101"] = ("qwen3-8b", "use direction", 0.16, 2.0)
-    make_art.draw("schelling-swarm-101", (1600, 900), FIG / "hero.jpg")
-    hero = Image.open(FIG / "hero.jpg").convert("RGB")
+    make_art.draw("schelling-swarm-101", (1600, 900), FIG / "streamlines.jpg")
+    hero = Image.open(FIG / "cover" / "clock.jpg").convert("RGB")
+    hero.save(FIG / "hero.jpg", quality=88)
     w = round(hero.height * 720 / 480)
     left = (hero.width - w) // 2
     thumb = hero.crop((left, 0, left + w, hero.height)).resize((720, 480), Image.Resampling.LANCZOS)
