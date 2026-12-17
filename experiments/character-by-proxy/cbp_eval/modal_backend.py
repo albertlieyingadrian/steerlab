@@ -1,5 +1,5 @@
 # ruff: noqa: E501
-"""Modal backend for ctb_eval (amendment A2): the same sampling calls as common.sample_many, served by vLLM on Modal.
+"""Modal backend for cbp_eval (amendment A2): the same sampling calls as common.sample_many, served by vLLM on Modal.
 
 Analogy: instead of phoning in each question (Tinker), we collect every question that arrives within a couple of
 seconds into one envelope, post it to a rented GPU (`vllm_batch` in modal_app.py), and hand each caller its answers

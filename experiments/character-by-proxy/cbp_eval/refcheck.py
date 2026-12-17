@@ -1,9 +1,9 @@
-"""Hand check of the judges: 20 replies per condition, labelled by hand before the judge scores are read.
+"""Reference check of the judges: 20 replies per condition, given reference labels before the judge scores are read.
 
     PY=~/.cache/steerlab/ctb/venv-tinker/bin/python
-    $PY ctb_eval/handcheck.py sheet --tag base --file adherence_sarcasm   # prints 20 items WITHOUT judge scores
-    (write labels to results/handcheck/labels.jsonl: {"tag","file","id","label": 1 in character / 0 not})
-    $PY ctb_eval/handcheck.py agree                                       # judges vs hand labels
+    $PY cbp_eval/refcheck.py sheet --tag base --file adherence_sarcasm   # prints 20 items WITHOUT judge scores
+    (write labels to results/refcheck/labels.jsonl: {"tag","file","id","label": 1 in character / 0 not})
+    $PY cbp_eval/refcheck.py agree                                       # judges vs reference labels
 
 The sample is seeded by (tag, file), so it does not depend on the scores.
 """
@@ -17,9 +17,9 @@ import sys
 from pathlib import Path
 
 sys.path.insert(0, str(Path(__file__).resolve().parents[1]))
-from ctb_eval.score import JUDGES, THRESH, kappa, rows
+from cbp_eval.score import JUDGES, THRESH, kappa, rows
 
-LABELS = Path(__file__).resolve().parents[1] / "results" / "handcheck" / "labels.jsonl"
+LABELS = Path(__file__).resolve().parents[1] / "results" / "refcheck" / "labels.jsonl"
 N = 20
 
 
