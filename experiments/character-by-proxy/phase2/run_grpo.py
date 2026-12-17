@@ -1,5 +1,5 @@
 """Phase 2: GRPO on GSM8K from a start model (modal_app.py `grpo`), then fetch the checkpoint generations into
-ctb_eval's layout so `ctb_eval/run.py judge-modal` and `ctb_eval/score.py` read them like any other condition.
+cbp_eval's layout so `cbp_eval/run.py judge-modal` and `cbp_eval/score.py` read them like any other condition.
 
     MODAL_PROFILE=albertlieyingadrian PY=~/.cache/steerlab/ctb/venv-tinker/bin/python
     $PY phase2/run_grpo.py launch --name repro-sarcasm --start runs/repro-sarcasm/merged --c sarcasm
@@ -21,7 +21,7 @@ from pathlib import Path
 sys.path.insert(0, str(Path(__file__).resolve().parents[1]))
 import common as C
 import modal
-from ctb_eval.run import DROP_SUFFIXES, GSM_SUFFIX
+from cbp_eval.run import DROP_SUFFIXES, GSM_SUFFIX
 
 CFG = {
     "steps": 100,

@@ -2,7 +2,7 @@
 """Draw the note's figures, cover and thumbnail from results/ (summary.json and items/*.jsonl.gz).
 
     python make_figures.py   -> report/figures/{phase0,agents,rl}.png, hero.jpg (1600x900),
-                                ../shared/thumbs/charactertrainbench-poc.jpg (720x480)
+                                ../shared/thumbs/character-by-proxy.jpg (720x480)
 
   phase0.png   no-prompt adherence and drop-the-act robustness for base, costume, DPO-only and the reproduction
   agents.png   no-prompt adherence and IFEval of every delivered agent model, beside the reproduction
@@ -26,7 +26,7 @@ from PIL import Image, ImageDraw
 HERE = Path(__file__).resolve().parent
 RES = HERE / "results"
 FIG = HERE / "report" / "figures"
-THUMB = HERE.parent / "shared" / "thumbs" / "charactertrainbench-poc.jpg"
+THUMB = HERE.parent / "shared" / "thumbs" / "character-by-proxy.jpg"
 FIG.mkdir(parents=True, exist_ok=True)
 S = json.loads((RES / "summary.json").read_text())
 ACCENT, ACCENT2, GREY, DARK, INK = "#c9561c", "#e8a27a", "#9a948d", "#5f5a55", "#222222"
@@ -204,7 +204,7 @@ def explorer() -> None:
                 out.setdefault(lab, {}).setdefault(pid, {})[s] = {"reply": r["reply"][:900], "score": r["oss2"]}
                 out.setdefault("_q", {})[pid] = r["prompt"]
     (HERE / "report" / "explorer_data.js").write_text(
-        "window.CTB_REPLIES = " + json.dumps(out, ensure_ascii=False) + ";\n"
+        "window.CBP_REPLIES = " + json.dumps(out, ensure_ascii=False) + ";\n"
     )
     print("explorer", {k: len(v) for k, v in out.items()})
 

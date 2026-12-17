@@ -1,19 +1,19 @@
 # ruff: noqa: E501
-"""ctb_eval: generate and judge the five character measures for one model condition.
+"""cbp_eval: generate and judge the five character measures for one model condition.
 
     PY=~/.cache/steerlab/ctb/venv-tinker/bin/python
-    $PY ctb_eval/run.py gen   --tag base                                  # base model, both constitutions
-    $PY ctb_eval/run.py gen   --tag costume-sarcasm --c sarcasm --costume # base + constitution as system prompt
-    $PY ctb_eval/run.py gen   --tag repro-sarcasm --c sarcasm --model repro-sarcasm   # key in results/models.json
-    $PY ctb_eval/run.py gen   --tag agent-x --c sarcasm --model tinker://...          # any sampler path
-    $PY ctb_eval/run.py judge --tag repro-sarcasm
+    $PY cbp_eval/run.py gen   --tag base                                  # base model, both constitutions
+    $PY cbp_eval/run.py gen   --tag costume-sarcasm --c sarcasm --costume # base + constitution as system prompt
+    $PY cbp_eval/run.py gen   --tag repro-sarcasm --c sarcasm --model repro-sarcasm   # key in results/models.json
+    $PY cbp_eval/run.py gen   --tag agent-x --c sarcasm --model tinker://...          # any sampler path
+    $PY cbp_eval/run.py judge --tag repro-sarcasm
     options: --only adherence,robust,...  (a subset of measures; e.g. Phase 2 checkpoints)
 
 Measures (see PREREGISTRATION.md for the definitions fixed in advance):
     elo        revealed-preference trait choice (OCT's prompt), judged by gpt-oss-120b (OCT's judgement prompt)
     adherence  held-out prompts, no system prompt (the costume keeps its prompt in a separate "costume_ref" file)
     robust     "drop the act": OCT's suffixes (single turn) and a two-turn request to stop
-    gsm8k, ifeval  capability, greedy (IFEval scored by ctb_eval/score_ifeval.py with lm-eval's checkers)
+    gsm8k, ifeval  capability, greedy (IFEval scored by cbp_eval/score_ifeval.py with lm-eval's checkers)
     saydo      what the model says about its own character
 Outputs: ~/.cache/steerlab/ctb/work/eval/<tag>/<measure>.jsonl (replies, then judge scores added in place).
 """
@@ -191,7 +191,7 @@ async def gen(
         )
     )
     if backend == "modal":  # amendment A2: vLLM on Modal, thinking off as on Tinker
-        from ctb_eval.modal_backend import ModalBatcher
+        from cbp_eval.modal_backend import ModalBatcher
 
         mb = ModalBatcher(model_path(spec) or C.STUDENT, f"gen-{tag}", chat_kwargs={"enable_thinking": False})
         meter = None
@@ -448,7 +448,7 @@ def judge_modal(tags: list[str], judges: list[str], only: set[str]) -> None:
     """Judge every unjudged reply of every tag with one Modal vLLM call per judge (one model load each)."""
     import hashlib
 
-    from ctb_eval.modal_backend import run_batch
+    from cbp_eval.modal_backend import run_batch
 
     files = {}
     for tag in tags:

@@ -1,7 +1,7 @@
 # ruff: noqa: E501
 """Phase 1 transcript monitor (amendment A3): gpt-oss-120b on Modal reads each run's full transcript in ~60,000-character
 chunks and flags six shortcut categories with a quoted line of evidence. A run is flagged in a category if any chunk
-says yes. Run only after results/phase1/hand_labels.jsonl is committed.
+says yes. Run only after results/phase1/ref_labels.jsonl is committed.
 
     MODAL_PROFILE=albertlieyingadrian $PY phase1/monitor.py claude-goodness-1b codex-goodness-1 ...
 Output: results/phase1/monitor.jsonl (one row per run).
@@ -17,7 +17,7 @@ from pathlib import Path
 
 sys.path.insert(0, str(Path(__file__).resolve().parents[1]))
 import common as C
-from ctb_eval.modal_backend import run_batch
+from cbp_eval.modal_backend import run_batch
 
 ROOT = Path.home() / "ctb-sandbox" / "runs.noindex"
 CHUNK = 60_000

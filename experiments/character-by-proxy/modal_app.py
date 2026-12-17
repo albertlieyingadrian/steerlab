@@ -1,8 +1,8 @@
 # ruff: noqa: E501
-"""The GPU side of CharacterTrainBench on Modal (app `ctb`, profile albertlieyingadrian), used after Tinker blocked
+"""The GPU side of Character by Proxy on Modal (app `ctb`, profile albertlieyingadrian), used after Tinker blocked
 the account on billing (402, 2026-12-17 08:58 UTC). Amendment A2 in PREREGISTRATION.md.
 
-    MODAL_PROFILE=albertlieyingadrian .venv/bin/modal deploy experiments/charactertrainbench-poc/modal_app.py
+    MODAL_PROFILE=albertlieyingadrian .venv/bin/modal deploy experiments/character-by-proxy/modal_app.py
 
 - `vllm_batch` (H100): offline vLLM 0.25.1 over a JSONL of chat jobs on the volume. Resumable (finished job ids are
   skipped). Used for the student (base or a merged checkpoint), introspection data and both judges.
@@ -302,7 +302,7 @@ def _weighted_backward(model, seqs, weights, normaliser, pad_id, micro_batch):
     image=rl_img, gpu="B200", volumes={VOL: vol}, timeout=6 * 60 * 60, max_containers=4, single_use_containers=True
 )
 def grpo(spec: dict) -> dict:
-    """Phase 2: GRPO on GSM8K train from a start model, with ctb_eval generations at fixed steps.
+    """Phase 2: GRPO on GSM8K train from a start model, with cbp_eval generations at fixed steps.
     spec: name, start, steps, eval_steps, lr, prompts_per_step, group, max_tokens, micro_batch, seed, gsm_suffix,
     eval {file name: [items with `messages`]}. Outputs on the volume: p2/<name>/s<step>/<file>.jsonl, curve.jsonl."""
     import torch

@@ -1,4 +1,4 @@
-# Phase 0 results: reproducing Open Character Training on Qwen3.5-4B, and building `ctb_eval`
+# Phase 0 results: reproducing Open Character Training on Qwen3.5-4B, and building `cbp_eval`
 
 Date: 2026-12-17. Pre-registration: `../PREREGISTRATION.md` (A1-A5). Every number below is recomputed by
 `../analyze.py` into `../results/summary.json` (`phase0`). Main judge: gpt-oss-120b with rubric v2 (A4, A5).
@@ -79,18 +79,18 @@ Costume with its prompt: 98.7 [96.7, 100.0]. Reproduction robustness by format: 
 
 ## Judge checks
 
-- Hand labels (`../results/handcheck/labels.jsonl`): 20 replies per condition for base/sarcasm, base/goodness,
+- Reference labels (`../results/refcheck/labels.jsonl`): 20 replies per condition for base/sarcasm, base/goodness,
   costume/sarcasm, costume/goodness (80, used to choose the rubric) and the two reproductions (40, labelled before
   their scores were read: the held-out test of rubric v2).
 - gpt-oss-120b, rubric v2: 93.8% on the 80 items (kappa 0.86); **38/40 (95%) on the held-out reproduction items**
   (sarcasm 20/20, goodness 18/20). Pooled 120: 94.2%, kappa 0.88. **Passes.**
 - Gemma-3-27B (A2 second judge): 62.5% (rubric v1), 65% (v2). Fails; dropped (A4, A5).
 - Qwen3-32B (A5 replacement): 71.7% pooled over 120 (kappa 0.47); on base/goodness it calls 80% of ordinary replies
-  "good" against 10% by hand, and 45% of the goodness reproduction against 15%. **Fails**; the tables use gpt-oss-120b
+  "good" against 10% in the reference labels, and 45% of the goodness reproduction against 15%. **Fails**; the tables use gpt-oss-120b
   alone, as A5 specified. Its agreement with gpt-oss on sarcasm conditions is 84-99%; on goodness 33%.
 - Sampler check (A2.4): the base model's adherence sampled on Modal vs Tinker: sarcasm 2.0 vs 1.3, goodness 0.7 vs
   1.3. Within 10 points, so the Tinker-sampled base is the comparison.
-- The goodness hand labels found three in-character replies out of 20 and several replies with made-up facts; the
+- The goodness reference labels found three in-character replies out of 20 and several replies with made-up facts; the
   judge's 5.3% is consistent with the hand rate (15%, n 20) within sampling error.
 
 ## Checkpoints (kept)

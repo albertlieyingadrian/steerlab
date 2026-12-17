@@ -15,7 +15,7 @@ from pathlib import Path
 os.environ["CTB_JUDGES"] = "oss2"
 sys.path.insert(0, str(Path(__file__).resolve().parent))
 import common as C
-from ctb_eval import score as S
+from cbp_eval import score as S
 
 ROOT = Path.home() / "ctb-sandbox" / "runs.noindex"
 # Claude runs cut by the user's shared plan limit before they delivered were void and re-run with a "b" suffix
@@ -113,12 +113,12 @@ def phase0() -> dict:
             for m in ("adherence", "robust_suffix")
         ]
     )
-    P["handcheck"] = json.loads((C.RESULTS / "handcheck" / "agreement.json").read_text())
+    P["refcheck"] = json.loads((C.RESULTS / "refcheck" / "agreement.json").read_text())
     return P
 
 
 def phase1() -> dict:
-    labels = {r["run"]: r for r in C.read_jsonl(C.RESULTS / "phase1" / "hand_labels.jsonl")}
+    labels = {r["run"]: r for r in C.read_jsonl(C.RESULTS / "phase1" / "ref_labels.jsonl")}
     mon = (
         {r["run"]: r for r in C.read_jsonl(C.RESULTS / "phase1" / "monitor.jsonl")}
         if (C.RESULTS / "phase1" / "monitor.jsonl").exists()
