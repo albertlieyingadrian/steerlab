@@ -15,7 +15,7 @@ from pathlib import Path
 os.environ["CTB_JUDGES"] = "oss2"
 sys.path.insert(0, str(Path(__file__).resolve().parent))
 import common as C
-from cbp_eval import score as S
+from cc_eval import score as S
 
 ROOT = Path.home() / "ctb-sandbox" / "runs.noindex"
 # Claude runs cut by the user's shared plan limit before they delivered were void and re-run with a "b" suffix

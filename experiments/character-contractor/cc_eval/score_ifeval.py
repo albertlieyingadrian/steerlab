@@ -1,7 +1,7 @@
 """Score IFEval replies with lm-eval-harness's checkers (strict, prompt level and instruction level).
 
 Runs in the lab's main venv, which has lm-eval 0.4.x (the Tinker venv does not):
-    .venv/bin/python experiments/character-by-proxy/cbp_eval/score_ifeval.py TAG [TAG ...]
+    .venv/bin/python experiments/character-contractor/cc_eval/score_ifeval.py TAG [TAG ...]
 
 Reads ~/.cache/steerlab/ctb/work/eval/<tag>/ifeval.jsonl; writes ifeval_scored.json next to it:
     {"prompt_strict": 0.8, "inst_strict": 0.87, "n": 120, "per_item": {"ife-1001": true, ...}}

@@ -1,4 +1,4 @@
-# Phase 0 results: reproducing Open Character Training on Qwen3.5-4B, and building `cbp_eval`
+# Phase 0 results: reproducing Open Character Training on Qwen3.5-4B, and building `cc_eval`
 
 Date: 2026-12-17. Pre-registration: `../PREREGISTRATION.md` (A1-A5). Every number below is recomputed by
 `../analyze.py` into `../results/summary.json` (`phase0`). Main judge: gpt-oss-120b with rubric v2 (A4, A5).
