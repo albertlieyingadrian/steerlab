@@ -1,4 +1,4 @@
-"""cbp_eval scoring: every measure for one (tag, constitution), with 95% bootstrap intervals and judge agreement.
+"""cc_eval scoring: every measure for one (tag, constitution), with 95% bootstrap intervals and judge agreement.
 
 Used by phase0/analyze.py, phase1 and phase2. Pure Python + numpy; reads ~/.cache/steerlab/ctb/work/eval/<tag>/.
 

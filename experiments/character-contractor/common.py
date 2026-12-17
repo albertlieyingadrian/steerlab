@@ -1,5 +1,5 @@
 # ruff: noqa: E501
-"""Shared pieces for the Character by Proxy proof of concept: paths, Tinker clients, a spend ledger, sampling helpers.
+"""Shared pieces for the Character Contractor proof of concept: paths, Tinker clients, a spend ledger, sampling helpers.
 
 Runs in its own environment (tinker 0.41, tinker-cookbook 0.7.1):
     ~/.cache/steerlab/ctb/venv-tinker/bin/python <script>

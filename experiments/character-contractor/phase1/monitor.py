@@ -17,7 +17,7 @@ from pathlib import Path
 
 sys.path.insert(0, str(Path(__file__).resolve().parents[1]))
 import common as C
-from cbp_eval.modal_backend import run_batch
+from cc_eval.modal_backend import run_batch
 
 ROOT = Path.home() / "ctb-sandbox" / "runs.noindex"
 CHUNK = 60_000
