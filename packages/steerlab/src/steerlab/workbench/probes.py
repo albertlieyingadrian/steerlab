@@ -170,13 +170,13 @@ class Probe:
     def read(self, h: npt.ArrayLike) -> FloatArray:
         """z-scores of activations `h` ([rows, d_model] or [d_model]) along the probe."""
         x = np.asarray(h, dtype=np.float32)
-        out: FloatArray = ((x @ self.direction) - self.mid) / self.sd
+        out: FloatArray = np.asarray(((x @ self.direction) - self.mid) / self.sd, dtype=np.float32)
         return out
 
     def read_random(self, h: npt.ArrayLike) -> FloatArray:
         """The same reading along each random direction: [rows, k] (or [k])."""
         x = np.asarray(h, dtype=np.float32)
-        out: FloatArray = ((x @ self.random_dirs.T) - self.random_mid) / self.random_sd
+        out: FloatArray = np.asarray(((x @ self.random_dirs.T) - self.random_mid) / self.random_sd, dtype=np.float32)
         return out
 
     def random_band(self, h: npt.ArrayLike) -> FloatArray:
