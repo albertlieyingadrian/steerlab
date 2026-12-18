@@ -27,7 +27,7 @@ import zlib
 from collections.abc import Callable, Sequence
 from dataclasses import dataclass, field
 from importlib import resources
-from typing import Any
+from typing import Any, cast
 
 import numpy as np
 import numpy.typing as npt
@@ -170,13 +170,13 @@ class Probe:
     def read(self, h: npt.ArrayLike) -> FloatArray:
         """z-scores of activations `h` ([rows, d_model] or [d_model]) along the probe."""
         x = np.asarray(h, dtype=np.float32)
-        out: FloatArray = ((x @ self.direction) - self.mid) / self.sd
+        out = cast(FloatArray, ((x @ self.direction) - self.mid) / self.sd)
         return out
 
     def read_random(self, h: npt.ArrayLike) -> FloatArray:
         """The same reading along each random direction: [rows, k] (or [k])."""
         x = np.asarray(h, dtype=np.float32)
-        out: FloatArray = ((x @ self.random_dirs.T) - self.random_mid) / self.random_sd
+        out = cast(FloatArray, ((x @ self.random_dirs.T) - self.random_mid) / self.random_sd)
         return out
 
     def random_band(self, h: npt.ArrayLike) -> FloatArray:
