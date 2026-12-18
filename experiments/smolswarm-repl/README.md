@@ -54,7 +54,7 @@ per shard. What the model sees is kept the same; these things differ:
    optimizer state is loaded with `strict=False` because the vision tower gets no gradients in text-only training, so it has none. Everything else is
    upstream's recipe and lock file.
 9. **Our checkpoint is served with the released model's config, tokenizer and chat template.** The trainer saves its
-   own training variant of the template (`{% generation %}` tags, empty think blocks on every past message). The
+   own training variant of the template (Jinja `generation` tags, empty think blocks on every past message). The
    `chat_template.jinja` in the released SmolSwarm-9B repository is identical to Qwen3.5-9B's (checked 2026-12-18),
    although its model card says it ships the training template. All three models were served with that one file.
    Weights are ours, cast from fp32 to bf16.
