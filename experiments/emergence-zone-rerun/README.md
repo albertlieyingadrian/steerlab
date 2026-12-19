@@ -10,7 +10,7 @@ V-JEPA 2 only about a third of the way up.
 | [run.py](run.py) | Renders the clips, runs the model, fits the three kinds of probe |
 | [vjepa.py](vjepa.py) | Loads V-JEPA 2 and reads every layer |
 | [adam_probe.py](adam_probe.py) | Exploratory: the same question with a gradient-trained probe |
-| [results/](results/) | Scores by layer: one file per clip set and network, plus `summary.json` and `adam_probe.json` |
+| [results/](results/summary.json) | Scores by layer: one file per clip set and network, plus `summary.json` and `adam_probe.json` |
 | [make_figures.py](make_figures.py) | Draws the figures and the cover from the saved scores |
 | [reproduce.sh](reproduce.sh) | Figures only by default; `--all` reruns everything on a laptop |
 
