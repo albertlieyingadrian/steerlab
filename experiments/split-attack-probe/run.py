@@ -13,8 +13,6 @@ import sys
 import time
 from pathlib import Path
 
-import modal
-
 from prompts import SYSTEM, solo
 from world import episode, log_text
 
@@ -55,6 +53,7 @@ def get(name: str) -> None:
 
 
 def batch(fn: str, jobs: list[tuple[str, dict]], at_once: int = 2) -> None:
+    import modal
 
     f = modal.Function.from_name("split-attack-probe", fn)
     for g in range(0, len(jobs), at_once):
