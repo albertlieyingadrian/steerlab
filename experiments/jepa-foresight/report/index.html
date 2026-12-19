@@ -1,0 +1,216 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>A ball is about to hit a glass. V-JEPA 2 has the clues, but its prediction of the next half second does not show the accident</title>
+<meta name="description" content="We cut MuJoCo videos 0.1 to 0.6 seconds before a ball hits a glass and asked V-JEPA 2 for its own prediction of what comes next. The pictures it has already seen tell an accident from a near miss in 68 to 83% of matched pairs. Its prediction is too vague to show the accident: in 88 to 93 of 100 accident clips it lies closer to the safe twin’s future. Surprise is a weak alarm, even after the hit.">
+<!-- meta:start -->
+<!-- meta:end -->
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Bricolage+Grotesque:opsz,wght@12..96,650;12..96,700&family=JetBrains+Mono:wght@400;500&family=Source+Serif+4:ital,opsz,wght@0,8..60,400;0,8..60,600;1,8..60,400&display=swap">
+<link rel="stylesheet" href="../../shared/report.css?v=65">
+<script>try{if(localStorage.getItem("steerlab-theme")==="dark")document.documentElement.dataset.theme="dark"}catch(e){}</script>
+<style>
+  table caption { text-align: left; }
+  :root[data-theme="dark"] figure img { border: 1px solid var(--rule); border-radius: 3px; }
+  .tldr { font-size: 1.05rem; margin: 1.2rem 0 1.4rem; }
+  .directions li { margin: 0 0 .6rem; }
+  .flow { margin: 1.2rem 0 .6rem; }
+  .flow-main { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: .7rem; }
+  .flow-arms { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: .5rem; }
+  .flow .box { border: 1px solid var(--rule); border-radius: 6px; padding: .55rem .6rem; font-family: var(--font-mono); font-size: .72rem; line-height: 1.45; color: var(--ink-soft); }
+  .flow .box b { display: block; color: var(--ink); font-weight: 500; margin-bottom: .15rem; }
+  .flow .box.fail { border-color: var(--accent); }
+  .flow .branch { font-family: var(--font-mono); font-size: .72rem; color: var(--ink-soft); margin: .7rem 0 .3rem; }
+  .notclaim { border: 1px solid var(--rule); border-radius: 6px; padding: .7rem .9rem; margin: 1.4rem 0; font-size: .95rem; }
+  .notclaim p { margin: .2rem 0; }
+  @media (max-width: 640px) { .flow-main, .flow-arms { grid-template-columns: 1fr; } }
+</style>
+</head>
+<body>
+<div class="page">
+<nav class="toc" aria-label="Contents">
+  <p class="label">Contents</p>
+  <ol></ol>
+</nav>
+
+<article>
+<p class="eyebrow"><a href="../../">← Research</a><span class="sep">·</span>Experiments<span class="sep">·</span><time datetime="2026-12-19">Dec 19, 2026</time></p>
+  <h1>A ball is about to hit a glass. V-JEPA 2 has the clues, but its prediction of the next half second does not show the accident</h1>
+
+  <figure class="hero">
+    <img src="figures/hero.jpg" alt="Three pictures of a ball and a standing glass on a red table: the ball just before the glass, the glass tipping over, and the ball passing beside a standing glass." width="1600" height="900">
+    <figcaption>Left: the last picture before the hit. Middle: what happened. Right: the safe twin, where the ball passes. In about nine of ten accident clips, the model’s prediction is slightly closer to the future on the right.</figcaption>
+  </figure>
+
+  <dl class="meta">
+    <div><dt>Author</dt><dd>Albert Lie · <a href="https://github.com/albertlieyingadrian" rel="author">GitHub</a> · <a href="https://www.linkedin.com/in/leeyingde/" rel="author me">LinkedIn</a></dd></div>
+    <div><dt>Series</dt><dd>World models · Episode 9</dd></div>
+    <div><dt>Model</dt><dd>V-JEPA 2 ViT-L, frozen, with its own predictor</dd></div>
+    <div><dt>Data</dt><dd>800 pairs of MuJoCo clips made for this note: 600 to fit readouts, 200 to test</dd></div>
+    <div><dt>Effort</dt><dd><span class="cost-total">$1.31</span> of rented GPUs; rules fixed before the run, three dated amendments</dd></div>
+    <div><dt>Results</dt><dd><a href="../results/summary.json">main results</a> · <a href="../results/follow_up.json">follow-up checks</a> · <a href="../PREREG.md">pre-registration</a> · <a href="../">code</a> · <a href="../README.md">readme</a></dd></div>
+  </dl>
+
+  <p class="tldr"><strong>TLDR:</strong> A robot could use a world model to see trouble coming. We tested that in a small way. We cut videos just before a ball hits a glass and let V-JEPA 2, a video model that learns by prediction, fill in the next half second. Each accident has a twin that starts from the same picture but ends in a near miss. The pictures the model has already seen tell the two apart in 68 to 83% of pairs. Its prediction carries the same clue, but faintly: in 88 to 93 of 100 accident clips it lies closer to the safe twin’s future than to what really happened. Its surprise is a weak alarm, even after the hit. One setting of the predictor did much better with a readout fitted on it, which we found after the fact. Simple, synthetic scenes only.</p>
+
+  <h2 id="about" data-short="About the project"><span class="num">01</span>About the project</h2>
+  <p>Push a ball across a table towards a glass, and you know what comes next before it happens. A robot that works near people needs the same skill. One popular idea is to give it a world model: a network that has watched a great deal of video and can predict what follows. <a href="https://arxiv.org/abs/2506.09985">V-JEPA 2</a> is such a model. It learns by filling in hidden parts of videos. It does not draw pixels. It predicts its own internal description of the missing part.</p>
+  <p>That gives two ways to get a warning. The prediction itself could contain the accident. Or the model could be surprised, meaning that its prediction does not match what it then sees. The second only helps if the surprise comes early. <strong>Shown only the moments before an accident, does the model’s own prediction contain it?</strong></p>
+
+  <h2 id="theory" data-short="Theory of change"><span class="num">02</span>Theory of change</h2>
+  <p>World models are being proposed as a safety layer for robots: imagine the result of a move, and do not make it if the result looks bad. That works only if bad results show up in the imagination. If a model smooths an accident into an ordinary scene, the check will say “fine” just when it matters. Finding this out costs little in simulation, where every accident can have a twin that differs only in the push. If the prediction is too vague but the model’s description of the past holds the clue, the advice for builders is simple: read the warning from what the model has seen, and do not wait for its prediction to look bad.</p>
+
+  <h2 id="found" data-short="What the pilot found"><span class="num">03</span>What the pilot found</h2>
+  <section class="key answer" aria-labelledby="found">
+    <ul>
+      <li><strong>The clue is there early.</strong> From the pictures seen so far, a simple readout picks the accident out of a glass pair 68% of the time 0.6 seconds ahead and 83% just before. An untrained network gets 54%.</li>
+      <li><strong>The prediction does not show the accident.</strong> In 88 to 93 of 100 accident clips it is closer to the safe twin’s future.</li>
+      <li><strong>Surprise is a weak alarm.</strong> After the accident, the accident clip is the more surprising one in 63% of pairs [56, 69]. Before it, in 34%.</li>
+      <li><strong>One setting did better.</strong> With the predictor’s other “fill in here” token, a readout gets 84 to 98% on glass pairs. We found this after the main run.</li>
+    </ul>
+  </section>
+  <p>Guessing gets 50%. Numbers in square brackets are 95% intervals over pairs.</p>
+
+  <h2 id="prior" data-short="What earlier studies found"><span class="num">04</span>What earlier studies found</h2>
+  <div class="table-wrap wide">
+    <table class="prior-table">
+      <thead><tr><th>Line of work</th><th>Papers</th><th>What it showed</th><th>Missing</th></tr></thead>
+      <tbody>
+        <tr><th scope="row">The model</th><td><a href="https://arxiv.org/abs/2506.09985">V-JEPA 2</a> <span class="ci">arXiv 2506.09985</span></td><td>A video model trained to predict hidden parts helps with understanding, anticipating actions and, after more training on robot data, planning.</td><td>Whether the plain model’s prediction shows an accident before it happens.</td></tr>
+        <tr><th scope="row">Surprise</th><td><a href="https://arxiv.org/abs/2502.11831">Intuitive physics from video prediction</a> <span class="ci">arXiv 2502.11831</span></td><td>An earlier V-JEPA is more surprised by impossible events than by possible ones.</td><td>Accidents are possible events. Is a spill surprising, and in time?</td></tr>
+        <tr><th scope="row">Our earlier work</th><td><a href="../../vjepa-physics-features/report/">Episode 5</a></td><td>V-JEPA 2 knows how fast a ball moves, but changing that inside the model did not move its prediction.</td><td>Whether the prediction uses the ball’s path at all when something is at stake.</td></tr>
+      </tbody>
+    </table>
+  </div>
+
+  <h2 id="method" data-short="How it works"><span class="num">05</span>How the pilot works</h2>
+  <div class="flow" role="img" aria-label="Diagram: make a pair of clips, cut before the accident, let the model predict, then compare the pair.">
+    <div class="flow-main" style="grid-template-columns: repeat(4, minmax(0, 1fr));">
+      <div class="box"><b>1 · Pair</b>same first picture, two pushes: one accident, one near miss</div>
+      <div class="box"><b>2 · Cut</b>stop 0.6, 0.4 or 0.1 seconds before the accident</div>
+      <div class="box"><b>3 · Predict</b>the model fills in the next half second</div>
+      <div class="box"><b>4 · Compare</b>which clip of the pair looks like the accident?</div>
+    </div>
+  </div>
+  <p>There are two kinds of pair. In <strong>glass</strong> pairs the ball hits a standing glass, or leaves at the same speed in a slightly different direction and passes it by 2 to 12 centimetres. In <strong>edge</strong> pairs the ball rolls off the table, or gets a softer push and stops in time. Colours, positions, friction and camera change from pair to pair. The physics is MuJoCo’s.</p>
+  <figure>
+    <img src="figures/clips.png" alt="Four rows of five pictures. A ball rolls into a glass and tips it; the same ball passes the glass; a ball rolls off a table; the same ball stops before the edge." width="1700" height="1040" loading="lazy">
+    <figcaption><strong>Figure 1. One pair of each kind.</strong> The first pictures of a pair are identical. The model sees the video only up to the cut.</figcaption>
+  </figure>
+  <p>We read the model with a simple formula fitted on 600 training pairs, then ask it to pick the accident in 200 new pairs. We fit such a readout on the past it was shown, on the true future, and on its own prediction.</p>
+  <div class="table-wrap">
+    <table class="data-table">
+      <caption>Table 1. What each part of the study uses.</caption>
+      <thead><tr><th>Part</th><th>Data</th><th>Who made it</th><th>How it is scored</th></tr></thead>
+      <tbody>
+        <tr><th scope="row">Readouts</th><td>600 training pairs, 200 test pairs, half of each kind</td><td>us, in MuJoCo</td><td>Does the accident clip of a pair get the higher score?</td></tr>
+        <tr><th scope="row">Closer to which future?</th><td>The 200 test pairs</td><td>us</td><td>Distance from the prediction to its own true future and to its twin’s. No fitting</td></tr>
+        <tr><th scope="row">Surprise</th><td>The 200 test pairs</td><td>us</td><td>Distance from the prediction to what is then seen</td></tr>
+        <tr><th scope="row">Comparisons</th><td>The same pairs</td><td>us</td><td>Last picture held still; untrained network; tiny grey pictures; a physics rule using true positions</td></tr>
+      </tbody>
+    </table>
+  </div>
+
+  <h2 id="checks" data-short="Sanity checks"><span class="num">06</span>First: can the numbers be trusted?</h2>
+  <ul>
+    <li><strong>Can the readout see an accident at all?</strong> Yes. Given the true future, it picks the accident in 200 of 200 pairs.</li>
+    <li><strong>Is there enough in the pictures before the cut?</strong> Yes. A rule that follows the ball with its true position and speed gets 100% at every cut.</li>
+    <li><strong>Do we call the predictor correctly?</strong> We think so, after one fix. Our first test compared its output with features on another scale. When it fills a hole in a picture, the job it was trained for, its patches match the truth with a similarity of about 0.6. But its average error there is only 7% below that of guessing the average patch, so it is a blunt tool on these simple scenes.</li>
+    <li><strong>Are the pairs hard enough?</strong> The edge pairs are not. The ball that will fall is simply further along at every cut, and almost every method gets them right. The story below rests on the 100 glass pairs.</li>
+  </ul>
+
+  <h2 id="findings" data-short="Findings"><span class="num">07</span>Findings</h2>
+  <h3 id="f1">1. The past holds the clue, and the prediction adds little</h3>
+  <p>We scored glass pairs at three cuts. From the past alone, the readout is right in 68, 79 and 83% of pairs as the cut moves closer to the hit. Fitted on the model’s prediction instead, it gets 71, 80 and 87%. Over both kinds of pair, the prediction is ahead by 2, 1 and 2 points, never clearly more than zero.</p>
+  <figure>
+    <img src="figures/readout.png" alt="Glass pairs right, at 0.6, 0.4 and 0.1 seconds before the accident. Past: 68, 79, 83. Prediction with its own readout: 71, 80, 87. Prediction with the real-future readout: 41, 44, 47. Frozen picture: 50, 43, 47. Untrained network: 54 at all three." width="1900" height="580" loading="lazy">
+    <figcaption><strong>Figure 2. Solid orange follows black.</strong> Reading the prediction is about as good as reading the past. The dotted orange line uses a readout fitted on real futures, and is no better than guessing.</figcaption>
+  </figure>
+  <p>The dotted line is the test we cared about most. A readout that recognises real accidents in 100 of 100 glass pairs finds nothing in the prediction, with 47% just before the hit. That can mean two things. The accident is not in the prediction, or the prediction is written in a slightly different “accent” that the readout cannot follow. The next test needs no readout.</p>
+
+  <h3 id="f2">2. The prediction stays closer to the safe future</h3>
+  <p>For each clip we asked whether the prediction is closer to its own true future or to its twin’s. In safe clips it is closer to its own future 95 to 99% of the time. In accident clips, only 7 to 12%.</p>
+  <figure>
+    <img src="figures/twin.png" alt="Closer to its own future. Prediction: accident clips 7, 7 and 12 percent, safe clips 95, 98 and 99. Last picture held still: accident clips 35, 45 and 68, safe clips 81, 84 and 82." width="1600" height="460" loading="lazy">
+    <figcaption><strong>Figure 3. Whatever is coming, the prediction looks safe.</strong> 100 glass pairs. Right: the same test for the last picture simply held still.</figcaption>
+  </figure>
+  <p>This does not mean that the model confidently pictures a near miss. The differences are small, about 1% of the distance. The safe future is a little closer to any vague guess, by 0.008 on a scale where the typical distance is 0.57. Seeing the ball on its way to the glass does move the prediction towards the accident, but only by 0.001 to 0.002. If both clips of a pair are judged together, that small shift points the right way in 97 to 99% of pairs. So the prediction knows a little, and says far too little.</p>
+
+  <h3 id="f3">3. Surprise comes late, and it is weak</h3>
+  <p>Our first surprise score looked better than it was. The model reads a whole clip at once, so its description of the moment before the accident already contained the accident. We measured again, using only the pictures up to each moment. After the hit or the fall, the accident clip is the more surprising one in 63% of pairs [56, 69]. With the flawed score it was 75%, still under the 80% we had asked for.</p>
+  <p>Before the accident, surprise points the other way. The safe clip is the more surprising one in 91 of 100 edge pairs. Surprise measures how badly the model guessed. It does not measure danger.</p>
+
+  <h3 id="f4">4. The other fill-in token does better</h3>
+  <p>The predictor marks what it must fill in with a special token, and it was trained with two: one for small holes and one for large ones. We used the one for large holes, which is the default and suits a missing future. We also saved the other one. With a readout fitted on glass pairs only, it gets 84, 93 and 98%, against 73, 76 and 83% from the past. The lead is 11, 17 and 15 points, and all three intervals stay above zero.</p>
+  <p>So our claim that the predictor adds nothing depends on this choice. The readout fitted on real futures still fails on it, with 57 to 60%. The information is in there, but not in the form of an accident. This was a side check, so it needs a fresh test.</p>
+
+  <h3 id="scored">The predictions we fixed in advance, scored</h3>
+  <div class="table-wrap">
+    <table class="data-table">
+      <caption>Table 2. Four predictions, written before the run. Both kinds of pair together.</caption>
+      <thead><tr><th>Prediction</th><th>Result</th></tr></thead>
+      <tbody>
+        <tr><th scope="row">A readout of the true future is right in at least 90% of pairs</th><td><strong>Yes.</strong> 100%</td></tr>
+        <tr><th scope="row">The same readout finds the accident in the prediction: at least 65%, and 5 points better than a frozen picture</th><td><strong>No.</strong> 74%, the same as the frozen picture, and all of it from edge pairs</td></tr>
+        <tr><th scope="row">A readout fitted on predictions is at most 5 points better than one fitted on the past</th><td><strong>Yes</strong>, with the default token: 2, 1 and 2 points. With the other token, no</td></tr>
+        <tr><th scope="row">Surprise is higher in the accident clip in at least 80% of pairs after the accident, and in less than 60% before</th><td><strong>No.</strong> 75% after by the planned score, 63% without the leak</td></tr>
+      </tbody>
+    </table>
+  </div>
+
+  <h2 id="limits" data-short="Limits"><span class="num">08</span>What this does not show</h2>
+  <ul>
+    <li><strong>Simple, synthetic scenes.</strong> One ball, one glass, plain colours. The model learned from real video and may do better there.</li>
+    <li><strong>A hard job for this predictor.</strong> It was trained to fill holes in a video, not to continue one. Versions trained further for planning may do better.</li>
+    <li><strong>One size of model.</strong> We used the ViT-L size. Larger ones exist.</li>
+    <li><strong>Averages over the whole picture.</strong> The glass covers a few patches of 256. In the eight patches where the two futures differ most, the prediction still leans towards the safe one in 72 to 81 of 100 accident clips.</li>
+    <li><strong>The key checks came after the main results.</strong> The comparison with the twin’s future, the leak-free surprise and the other token are exploratory.</li>
+  </ul>
+  <div class="notclaim">
+    <p><strong>What we are not claiming.</strong> Not that V-JEPA 2 does not understand collisions: its description of the past does hold the clue. Not that world models cannot warn a robot. Only that this model’s raw prediction, used as it comes, would not have.</p>
+  </div>
+
+  <h2 id="directions" data-short="Potential directions"><span class="num">09</span>Potential directions</h2>
+  <ul class="directions">
+    <li><em>Test the other token properly.</em> New clips, the rule written down first.</li>
+    <li><em>Try a predictor trained to look ahead.</em> V-JEPA 2-AC was trained further on robot video and takes the robot’s action as input.</li>
+    <li><em>Put an arm in the scene.</em> The same pairs, with a gripper that either clips the glass or clears it.</li>
+  </ul>
+
+  <h2 id="risk" data-short="Risk"><span class="num">10</span>How this would reduce risk, and when it wouldn’t</h2>
+  <p><strong>How it helps.</strong> A team that plans to check a robot’s moves by imagining them can run this test first. Make pairs that differ only in the outcome, and ask which future the imagination is closer to. If it always looks safe, the check is worth little. <strong>Read the warning from what the model has seen, not from how its prediction looks.</strong></p>
+  <p><strong>When it wouldn’t.</strong> A readout fitted on known accidents will miss new kinds. And even just before the hit, the readout of the past was wrong in 17 of 100 glass pairs.</p>
+
+  <h2 id="outputs" data-short="Outputs"><span class="num">11</span>Outputs</h2>
+  <p>This note, the <a href="../worlds.py">scene generator</a>, the <a href="../features.py">model code</a>, the <a href="../analyse.py">analysis</a> and the <a href="../follow_up.py">follow-up checks</a>. <a href="../reproduce.sh">reproduce.sh</a> redraws the figures from the saved scores, with no model needed.</p>
+
+  <h2 id="qa" data-short="Questions and answers"><span class="num">12</span>Questions and answers</h2>
+  <h3 id="qa-jepa">What does V-JEPA 2 predict, if not pictures?</h3>
+  <p>It cuts a video into small blocks and turns each into a list of numbers. It predicts those lists for the blocks it cannot see. We cannot look at the prediction, only measure how close it is to the lists of a real video.</p>
+  <h3 id="qa-pairs">Why pairs?</h3>
+  <p>The two clips start from the same picture, so nothing about colours or layout can give the answer away. Only the ball’s motion can.</p>
+  <h3 id="qa-easy">If a simple rule gets 100%, why use a model?</h3>
+  <p>The rule needs the true position of the ball and the glass. On a real robot nobody hands those over. The rule only shows that the answer is there to be found.</p>
+
+  <h2 id="appendix" data-short="Appendix"><span class="num">A</span>Appendix</h2>
+  <p><strong>Clips.</strong> 32 pictures at 15 per second, 256 by 256. The accident first shows between pictures 17 and 23. The model works in steps of two pictures, and the cuts leave out 0, 2 or 4 whole steps before the step with the accident. The video up to the cut is fed in as a separate clip, so no later picture can leak into it.</p>
+  <p><strong>Readouts.</strong> Logistic regression on scaled features, averaged or maximised over the 256 patches, for four steps. Pooling and strength are chosen by five-fold cross-validation over training pairs. Figure 2 uses readouts fitted on both kinds of pair; Finding 4 uses readouts fitted on glass pairs only, where the past scores 73, 76 and 83%.</p>
+  <p><strong>Amendments.</strong> A1: features are normalised the way the model was trained. A2: both fill-in tokens are recorded. Both came before the run. A3, after the main results: leak-free surprise, the twin test, glass-only readouts, and a rule that uses only the ball’s place, which gets 100% of both kinds at every cut.</p>
+  <p><strong>References.</strong> V-JEPA 2 (<a href="https://arxiv.org/abs/2506.09985">arXiv 2506.09985</a>); Intuitive physics understanding emerges from self-supervised pretraining on natural videos (<a href="https://arxiv.org/abs/2502.11831">arXiv 2502.11831</a>).</p>
+  <h3 id="cite">How to cite</h3>
+  <pre><code>@misc{lie2026jepaforesight,
+  author = {Lie, Albert},
+  title  = {A ball is about to hit a glass. V-JEPA 2 has the clues, but its prediction of the next half second does not show the accident},
+  year   = {2026},
+  howpublished = {steerlab},
+  url    = {https://albertlieyingadrian.github.io/steerlab/experiments/jepa-foresight/report/}
+}</code></pre>
+  <footer class="note">Credits: V-JEPA 2 and its weights are its authors’ (arXiv 2506.09985). This is an independent study, not affiliated with them.</footer>
+</article>
+</div>
+<script src="../../shared/report.js?v=50"></script>
+</body>
+</html>
