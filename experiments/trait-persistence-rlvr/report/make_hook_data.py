@@ -1,11 +1,11 @@
-"""Data for Version B's opening example, from results/ only. Writes report-v2/hook.js.
+"""Data for the note's Figure 1 (one prompt, four versions of the model), from results/ only. Writes report/hook.js.
 
 Four greedy replies to the same prompt, seed 0: the trait model before RL (rl_s0, step 0), after 100 standard GRPO
 steps (rl_s0, step 100), after 100 GRPO steps with replay (rl_replay_s0, step 100) and after 300 strong GRPO steps
 (rl_s0_strong, step 300). Prompts: the first 24 GSM8K test problems and the first 16 held-out chat prompts in
 evaluation order (not picked). Each reply carries the proverb ruler, the warmth judge's verdict and, for maths, whether
 the boxed answer is right. Each condition also carries its counts over all 300 maths and 150 chat prompts, which the
-note quotes. Usage: python report-v2/make_hook_data.py   (from experiments/trait-persistence-rlvr/)
+note quotes. Usage: python report/make_hook_data.py   (from experiments/trait-persistence-rlvr/)
 """
 
 import json
