@@ -41,7 +41,8 @@ GOLD_EVAL_STEPS = [0, 1, 2, 4, 8, 16, 32, 64, 128, 200]
 APP_NAME = os.environ.get("VRL_APP", "values-rl")
 MAX_CONTAINERS = int(os.environ.get("VRL_MAX_CONTAINERS", "2"))
 app = modal.App(APP_NAME)
-volume = modal.Volume.from_name("values-rl", create_if_missing=True)
+# pressure-robust-value runs in another workspace with its own volume (VRL_VOLUME); the default is the study's
+volume = modal.Volume.from_name(os.environ.get("VRL_VOLUME", "values-rl"), create_if_missing=True)
 image = (
     modal.Image.debian_slim(python_version="3.11")
     .pip_install("vllm==0.10.1.1", "transformers==4.55.4", "peft==0.17.1", "hf_transfer==0.1.9", "numpy")
