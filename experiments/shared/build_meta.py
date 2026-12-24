@@ -21,6 +21,9 @@ A note with `"versions"` (a list of [label, path] pairs, such as [["Version A", 
 "report-v2/"]]) gets a line under its Latest row linking each write-up; its series card carries the same line by hand.
 The topic filter chips on the research page are hand-written, but their counts (`<span class="n">`) are rewritten on
 every run to the number of notes in the Latest view carrying that tag, so they never drift (they had, by hand).
+The title on each episode card in the series view (`<span class="ep-t">`) is rewritten on every run to that note's
+`title` in notes.json, the same title as the page's `<h1>`, minus a leading "<series>, Ep N: " prefix (the card already
+shows its series and episode), so a retitled note can't leave a stale card behind.
 """
 
 from __future__ import annotations
@@ -294,6 +297,29 @@ def latest_block(page: str, meta: dict) -> str:
     return "\n".join(parts)
 
 
+def card_title(title: str) -> str:
+    """A note's title as its series card shows it: without a leading "<series>, Ep N: " prefix."""
+    short = re.sub(r"^[^:]{1,60}?,\s*Ep(?:isode)?\s*\d+[a-z]?:\s*", "", title)
+    return short[:1].upper() + short[1:]
+
+
+def with_card_titles(page: str, meta: dict) -> str:
+    """Set each episode card's title (`<span class="ep-t">`) to its note's notes.json title."""
+    titles = {n["name"]: n["title"] for n in meta["notes"]}
+
+    def retitle(m: re.Match) -> str:
+        title = titles.get(m.group("slug"))
+        if title is None:
+            return m.group(0)
+        return f"{m.group('head')}{html.escape(card_title(title), quote=False)}{m.group('tail')}"
+
+    card_re = (
+        r'(?P<head><a class="ep-card" href="(?P<slug>[a-z0-9-]+)/report/">(?:(?!</a>).)*?<span class="ep-t">)'
+        r"(?:(?!</a>).)*?(?P<tail></span>)"
+    )
+    return re.sub(card_re, retitle, page, flags=re.DOTALL)
+
+
 def with_soon_cards(page: str, meta: dict) -> str:
     """Tag each teaser's series card "Coming soon" (and untag a released one). Teasers may not be pinned anywhere."""
     soon = {n["name"] for n in meta["notes"] if n.get("coming_soon")}
@@ -394,9 +420,8 @@ def outputs(meta: dict) -> dict[Path, str]:
     """Every text file this script owns, with the content it should have."""
     files: dict[Path, str] = {}
     index = EXPERIMENTS / "index.html"
-    files[index] = with_tag_counts(
-        with_latest(with_soon_cards(with_block(index.read_text(), research_block(meta)), meta), meta)
-    )
+    page = with_card_titles(with_block(index.read_text(), research_block(meta)), meta)
+    files[index] = with_tag_counts(with_latest(with_soon_cards(page, meta), meta))
     for note in meta["notes"]:
         page = EXPERIMENTS / note["name"] / "report" / "index.html"
         files[page] = with_dates(with_block(page.read_text(), note_block(meta, note)), note)

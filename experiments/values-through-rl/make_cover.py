@@ -1,4 +1,5 @@
-"""Draws the cover (report/figures/hero.jpg) and the research-page thumbnail from the study's own replies and numbers.
+"""Draws Figure 1 (report/figures/fig0_replies.jpg) from the study's own replies and numbers. (The page cover, hero.jpg and
+the research-page thumbnail are the final frame of the animated cover in report/index.html.)
 
     .venv/bin/python experiments/values-through-rl/make_cover.py
 
@@ -23,7 +24,7 @@ HERE = Path(__file__).resolve().parent
 sys.path.insert(0, str(HERE))
 from analyze import jl
 
-HERO = HERE / "report" / "figures" / "hero.jpg"
+HERO = HERE / "report" / "figures" / "fig0_replies.jpg"
 THUMB = HERE.parent / "shared" / "thumbs" / "values-through-rl.jpg"
 S = json.loads((HERE / "results" / "summary.json").read_text())
 CREAM, INK, MUTED, EMBER, GREY = "#faf6ef", "#1d1a17", "#7a7065", "#d26f2a", "#9a9087"
@@ -95,7 +96,6 @@ def main():
     fig.savefig(HERO, dpi=100, facecolor=CREAM, pil_kwargs={"quality": 88})
     plt.close(fig)
     THUMB.parent.mkdir(parents=True, exist_ok=True)
-    Image.open(HERO).convert("RGB").resize((800, 450)).save(THUMB, quality=85)
     print("wrote", HERO, THUMB)
     print("trivia gap 0->200", list(zip(tg0, tg1)), "maths known flags 0->200", list(zip(mk0, mk1)))
 
