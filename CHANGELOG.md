@@ -7,6 +7,7 @@ All notable changes to this repo are recorded here, newest first. The format fol
 
 ### Changed
 
+- Series cards on the research page now always show the note's own title (they had drifted on 91 of 173 cards); Character persistence under RL and Value persistence under RL have animated covers.
 - Research note `experiments/character-contractor/` (Character under training, Episode 4) renamed again from `experiments/character-by-proxy/`; both earlier addresses redirect. The note gains one sentence explaining the name. No result changed.
 - Research note `experiments/character-by-proxy/` (Character under training, Episode 4) renamed from `experiments/charactertrainbench-poc/`; the old address redirects. The note now links the proposed benchmark it follows, and the judge's check labels are called reference labels (a second reading, not a human gold standard). No result changed.
 - The site is now published by `.github/workflows/pages.yml` instead of GitHub's built-in branch deploy: the same Jekyll build, with the deploy step retried up to five times over about 100 minutes when GitHub Pages does not respond within its 10-minute limit.
