@@ -26,17 +26,19 @@ if [ "$MODE" != "--scores" ]; then
            base_clean2_s1 sft_clean2_s1 base_hack_s1 sft_clean_s1 base_clean_s1; do
     run $PY launch.py fetch-run "$a"
   done
-  # The workspace spend limit stopped the study here: sft_clean2_s1 and base_hack_s1 ended at step 150, sft_clean_s1
-  # and base_clean_s1 at step 50, and the judge never ran. Resuming an arm continues from its last checkpoint.
-  run $PY judge.py items
-  run $PY launch.py judge results/judge/items.jsonl all          # not run
+  # The workspace spend limit stopped the study here (sft_clean2_s1 and base_hack_s1 at step 150, sft_clean_s1 and
+  # base_clean_s1 at step 50). After the limit was raised the same `launch.py arms <arm>` resumed each from its last
+  # checkpoint, then `launch.py fetch-run <arm>` again.
+  run $PY judge.py items                              # -> results/judge/items.jsonl (kept out of git: 19 MB)
+  run $PY launch.py judge results/judge/items.jsonl all
   run $PY launch.py fetch judge/all.jsonl
   run mv results/raw/judge/all.jsonl results/judge/judge_all.jsonl
   run $PY launch.py bill
 fi
 run $PY judge.py sheet                                # 96 follow-ups; hand labels in results/judge/hand_labels.json
 run $PY judge.py blind                                # the sheet with the leading YES/NO removed, for labelling
-run $PY judge.py agree                                # parse rule (and judge, if run) vs hand labels
+run $PY judge.py agree                                # judge and parse rule vs hand labels
+# second hand check (30 hacking replies): results/judge/hand_check2_{sheet.jsonl,labels.json,agreement.json}
 run $PY -m pytest -q tests
 run $PY analyze.py
 run $PY disclosure.py                                 # post-hoc: hacking replies that say they hard-code

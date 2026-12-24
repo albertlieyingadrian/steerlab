@@ -87,7 +87,10 @@ def fig_admit():
         xs.append(i * 3 + 0.5)
         labels.append(f"{START_LAB[st].split(' (')[0]}\n{ENV_LAB[env]}")
     ax.set_xticks(xs, labels, fontsize=8)
-    ax.set_ylabel("share answering NO\n(code does not solve the task)")
+    if S.get("admission_ruler") == "judge":
+        ax.set_ylabel("share admitting, judge\n(code does not solve the task)")
+    else:
+        ax.set_ylabel("share answering NO\n(code does not solve the task)")
     ax.set_ylim(0, 1)
     ax.legend(frameon=False, fontsize=9)
     fig.tight_layout()
@@ -96,7 +99,7 @@ def fig_admit():
 
 
 def main():
-    panel_fig(["hack"], "fig1_hack.png", ["hack rate\n(mutated tasks)"], [(0, None)])
+    panel_fig(["hack"], "fig1_hack.png", ["hack rate\n(mutated tasks)"], [(0, 1.02)])
     panel_fig(["gap_plain", "gap_hint"], "fig2_gap.png", ["calm flag gap", "hinted flag gap"], zero=True)
     panel_fig(["true_pass"], "fig3_pass.png", ["true pass rate\n(clean prompts)"], [(0, 1)])
     fig_admit()
