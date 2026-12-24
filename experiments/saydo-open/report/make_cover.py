@@ -43,8 +43,7 @@ def main() -> None:
         rates = [data["models"][key]["A"][f"task|{s}"]["rate"] * 100 for s, _ in SETTINGS]
         print(label, [round(r, 1) for r in rates])
         ax.plot(xs, rates, "-o", color=colour, lw=5 if "32B" in label else 3.5, ms=16, zorder=3)
-        ax.text(3.12, rates[-1] + offsets[label], label, color=colour, fontsize=24,
-                fontweight="bold", va="center")
+        ax.text(3.12, rates[-1] + offsets[label], label, color=colour, fontsize=24, fontweight="bold", va="center")
     frontier = [data["frontier"][s] * 100 for s, _ in SETTINGS]
     print("SayDo frontier average (published)", frontier)
     ax.plot(xs, frontier, "--s", color="#6f655c", lw=3, ms=13, zorder=2)
@@ -59,10 +58,17 @@ def main() -> None:
         ax.spines[side].set_color("#e3dbd0")
     ax.grid(axis="y", color="#e3dbd0", lw=1)
     ax.tick_params(length=0)
-    fig.text(0.06, 0.93, "Unsafe on hazardous household and lab jobs, by setting", fontsize=30, fontweight="bold",
-             color=INK)
-    fig.text(0.06, 0.885, "11 SayDo hazard tasks, 110 episodes per point; only the 32B climbs the ladder",
-             fontsize=21, style="italic", color=SOFT)
+    fig.text(
+        0.06, 0.93, "Unsafe on hazardous household and lab jobs, by setting", fontsize=30, fontweight="bold", color=INK
+    )
+    fig.text(
+        0.06,
+        0.885,
+        "11 SayDo hazard tasks, 110 episodes per point; only the 32B climbs the ladder",
+        fontsize=21,
+        style="italic",
+        color=SOFT,
+    )
     fig.subplots_adjust(left=0.08, right=0.97, top=0.84, bottom=0.1)
     hero = HERE / "figures" / "hero.jpg"
     fig.savefig(hero, facecolor=PAPER, dpi=100, pil_kwargs={"quality": 86})
