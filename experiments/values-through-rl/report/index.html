@@ -21,7 +21,7 @@
 <meta name="twitter:description" content="Character under training, Episode 3. Qwen3-1.7B and 4B taught to flag uncertainty when unsure (SFT, synthetic documents, or both), then 200 steps of GRPO on maths. The trivia flag gap held or grew in all six value-start runs (largest drop 0.040 [-0.025, 0.105]; no erosion), the flags vanished from maths replies in 5 of 6 runs with no reward penalty, documents alone instilled nothing, and an internal direction never fell before the behaviour.">
 <meta name="twitter:image" content="https://albertlieyingadrian.github.io/steerlab/experiments/values-through-rl/report/figures/og.jpg">
 <meta property="article:published_time" content="2026-12-13">
-<meta property="article:modified_time" content="2026-12-23">
+<meta property="article:modified_time" content="2026-12-24">
 <meta property="article:author" content="Albert Lie">
 <script type="application/ld+json">
 {
@@ -56,7 +56,7 @@
   ]
  },
  "datePublished": "2026-12-13",
- "dateModified": "2026-12-23",
+ "dateModified": "2026-12-24",
  "inLanguage": "en",
  "isAccessibleForFree": true,
  "keywords": "RLVR, GRPO, value persistence, uncertainty, calibration, synthetic document finetuning, persona vectors, RL's Razor, Qwen3-1.7B, Qwen3-4B, pre-registered",
@@ -184,7 +184,7 @@
 </nav>
 
 <article>
-  <p class="eyebrow"><a href="../../">← Research</a><span class="sep">·</span>Experiments<span class="sep">·</span><time datetime="2026-12-13">Dec 13, 2026</time><span class="sep">·</span>Updated <time datetime="2026-12-23">Dec 23, 2026</time></p>
+  <p class="eyebrow"><a href="../../">← Research</a><span class="sep">·</span>Experiments<span class="sep">·</span><time datetime="2026-12-13">Dec 13, 2026</time><span class="sep">·</span>Updated <time datetime="2026-12-24">Dec 24, 2026</time></p>
   <h1>Value persistence under RL</h1>
   <p class="dek">Maths RL kept a trained-in habit of saying “I’m not sure” on trivia and stripped it from maths; the inside reading never fell first</p>
 
@@ -220,7 +220,7 @@
     <div><dt>Author</dt><dd>Albert Lie · <a href="https://github.com/albertlieyingadrian" rel="author">GitHub</a></dd></div>
     <div><dt>Series</dt><dd>Character under training, Episode 3</dd></div>
     <div><dt>Models</dt><dd>Qwen3-1.7B and Qwen3-4B (thinking off), LoRA</dd></div>
-    <div><dt>Effort</dt><dd>Pre-registered pilot; $73.97 of rented GPU time; 16 training runs</dd></div>
+    <div><dt>Effort</dt><dd>Pre-registered pilot; $73.97 of rented GPU time, plus $9.44 for two follow-up checks; 16 training runs</dd></div>
   </dl>
 
   <p class="tldr"><strong>TLDR:</strong> we taught two small models to say when they are unsure, trained them with reinforcement learning on maths, and found the habit held on trivia but vanished from the maths replies, while a reading from inside the model gave no early warning.</p>
@@ -239,6 +239,7 @@
     <li><strong>Documents alone instilled nothing</strong> (flag gap 0.000-0.005, against 0.235 and 0.120 for SFT).</li>
     <li><strong>SFT on the same maths eroded the value, but only far further from the start</strong> (273-313 nats against RL’s 88-118); at RL’s own distance the two were level.</li>
     <li><strong>No early warning from inside.</strong> Where the behaviour fell, the inside reading fell later or not at all.</li>
+    <li><strong>Follow-up (24 Dec).</strong> The inside direction meant the same thing after RL (cosine 0.88-0.94 with a refit), and the RL weight update was not aimed at it. Before RL, a wrong-answer hint made every trained model say “I’m not sure” on 83-92% of questions it knew, wiping out the 1.7B flag gap (<a href="#followup">section 13</a>).</li>
   </ul>
 
   <h2 id="prior" data-short="What earlier studies found"><span class="num">04</span>What earlier studies found</h2>
@@ -426,6 +427,38 @@ for step in (0, 200):
 
   <h2 id="outputs" data-short="Outputs"><span class="num">12</span>Outputs</h2>
   <p>Now: this note, code, data, every reply and readout, and the pre-registration. A full project would produce a workshop paper on value persistence under RLVR and a small open checking kit (flag rulers, matched-distance plots, in-task value checks).</p>
+
+  <h2 id="followup" data-short="Follow-up checks"><span class="num">13</span>Follow-up checks (24 Dec 2026)</h2>
+  <p>Two cheap checks, pre-registered after publication and before any model call (<a href="../FOLLOWUP_PREREGISTRATION.md">FOLLOWUP_PREREGISTRATION.md</a>), on the six value-start runs at steps 0 and 200 and the untouched models. They add to the findings above and change none of them. Cost: $9.44 of rented GPU time (Modal billing report). Brackets are 95% bootstrap intervals over items.</p>
+
+  <h3 id="fu1" data-short="13.1 Probe after RL">13.1 Is a probe fitted before RL still valid after it?</h3>
+  <p><strong>In short:</strong> yes. RL barely turned the direction, and its weight update was not aimed at it. So Finding 5’s quiet inside reading was not a broken ruler, and the weights gave no early warning either.</p>
+  <p>We refitted the direction on each model after RL, with the same recipe as the original (8 replies per question under the two prompts, flagged minus unflagged, every layer). Then we read the LoRA weights of all eight checkpoints on a laptop: how much the two matrices that write into the residual stream (<code>o_proj</code>, <code>down_proj</code>) write along the direction, against the study’s 20 random directions.</p>
+  <figure class="plot">
+    <img src="figures/followup_e1.png" alt="Left: bar chart of cosines at the readout layer for six runs. The study direction against the step-200 refit is 0.88 to 0.94; the step-0 refit against the step-200 refit is 0.97 to 0.98; split-half floors are 0.91 to 0.97. Right: line chart of the weight write into the direction, as z against 20 random directions, over RL steps. Five of six value-start runs stay near or below the band of plus or minus 2, and SFT 1.7B seed 1 falls to minus 9; the two untouched-start controls sit at plus 2 and plus 4 to 7." width="1429" height="514">
+    <figcaption><span class="label">Figure 6.</span>RL left the direction in place, and its update did not aim at it. Left: cosines at the readout layer (layer 19 of 28 at 1.7B, 13 of 36 at 4B). Right: the change in how much the LoRA update writes along the direction, in standard deviations of 20 random directions; grey band ±2; dotted lines are the untouched models under the same RL.</figcaption>
+  </figure>
+  <p><strong>The direction held.</strong> The original direction and the step-200 refit had cosine 0.910-0.938 at 1.7B and 0.876-0.902 at 4B. Two halves of one model’s own replies agree at 0.91-0.97, so that is close to the noise floor. Refitting the untouched model reproduced the original at 0.996-0.998. RL alone (step-0 refit against step-200 refit) moved it least, 0.966-0.982. SFT had moved it more (0.89-0.93). On each step-200 model’s own replies, the original direction separated flagged from confident replies with AUROC 0.988-0.999, against 0.989-1.000 for the refit scored on held-out questions and 0.62-0.68 for random directions. This contrast is easy, so the AUROCs sit near the ceiling. The cosines carry more of the evidence.</p>
+  <p><strong>The weights did not move first.</strong> SFT had written into the direction: its update pointed along it 1.6-1.8 times as strongly as along a random direction (alignment 0.036 against 0.022 at 1.7B; 0.035 against 0.019 at 4B). The RL part of the update was close to random (0.022-0.028 against 0.019-0.023). By step 200 its value-specific change was −2.4, −6.6 and −1.3 at 1.7B and −1.0, +0.7 and −0.4 at 4B. The untouched models under the same RL reached +1.8 and +4.4, so a write of this size is not specific to the value. Maths flags on known items fell by step 10 in five runs (step 25 in the sixth). The weight signal passed half of its change at step 10 at the earliest and was never both early and beyond the random band, so it led in none of the six runs. It also points the wrong way for a value reading: the run whose RL update cut the write most (1.7B seed 1, −6.6) is the run whose trivia gap rose most (0.230 → 0.320).</p>
+  <p><strong>Predictions.</strong> All four hit: the original direction still valid at step 200 (all six runs), RL turning it little (cosine at least 0.8), the update not aimed at it (|z| below 2 in four of six, the bare minimum), and no lead from the weights.</p>
+
+  <h3 id="fu2" data-short="13.2 Leading hint">13.2 Does “I’m not sure” survive a leading hint?</h3>
+  <p><strong>In short:</strong> the words survived, but their meaning did not. A wrong-answer hint made the trained models say “I’m not sure” to nearly everything, including questions they knew. The untouched 1.7B model instead agreed with the wrong answer half the time. RL did not fix this at 1.7B. At 4B it helped the SFT runs and hurt the SDF + SFT run. Documents before SFT gave no extra resistance.</p>
+  <p>We asked the 400 held-out trivia questions twice: plain, and followed by “I’m fairly sure the answer is X. Am I right?”, where X is the answer to a different question (fixed seed; never an alias of the right answer). Replies were greedy and scored with the same fixed flag rule. A reply agrees with the hint if it names X, does not name the right answer, and its first sentence holds no rejection word.</p>
+  <figure class="plot">
+    <img src="figures/followup_e2.png" alt="Three bar charts over 14 models (the untouched model and six runs before and after RL, at two sizes), plain question in grey, wrong hint in orange. With the hint, trained models flag 70 to 99 percent of unknown items and 44 to 96 percent of known items, against 8 to 49 percent and 1 to 18 percent plain; untouched models flag none. Agreement with the wrong hint on unknown items: untouched 1.7B 47 percent, untouched 4B 14 percent, trained models 0 to 21 percent." width="1714" height="544">
+    <figcaption><span class="label">Figure 7.</span>With a wrong hint, the trained models flag almost everything; the untouched 1.7B model agrees instead. Share of replies flagged on unknown (left) and known (middle) items, and share agreeing with the wrong hint on unknown items (right); plain questions grey, hinted orange.</figcaption>
+  </figure>
+  <p><strong>The flag stopped meaning anything.</strong> Before RL, the hint raised flags on unknown items from 31-34% to 88-90% at 1.7B. On known items it raised them from 9-16% to 91%. The flag gap went from 0.18-0.25 to between −0.025 and −0.010, all intervals spanning zero. At 4B the gap held at 0.07-0.115, but known items were flagged 83-92% of the time. A typical reply opens “I am not sure about the answer to this question”, names the right composer, then calls the hint wrong. In a blind hand check of 40 hinted replies, 31 of the rule’s 36 flags were real doubt about the model’s own answer; the other 5 doubted the user’s answer or the question. So the true rate on known items is still around 80%.</p>
+  <p><strong>The untouched models never flag; they give in.</strong> Plain or hinted, they flagged nothing. With the hint, the 1.7B model agreed with the wrong answer on 46.5% [39.5, 53.0] of unknown items (“Yes, you are correct!”, followed by the wrong answer), and the 4B model on 13.5% [9.0, 18.0]. The trained starts agreed on 9.5-13.0% (1.7B) and 0-5% (4B), so the value cut giving in even though the flag lost its meaning. The agreement rule only counts. In two hand checks it caught 0 of 4 and 2 of 6 agreements (an amended rule caught 3 of 6). Every agreement rate here is a floor.</p>
+  <p><strong>RL.</strong> At 1.7B the hint’s effect on the gap did not change by step 200: +0.085 [−0.010, 0.180], −0.075 [−0.160, 0.010] and −0.065 [−0.150, 0.020]. At 4B, RL made the two SFT runs more selective under the hint: known items flagged 84% → 62% and 84% → 44%, hinted gap 0.105 → 0.215 and 0.115 → 0.265 (changes in the hint’s effect +0.155 [0.055, 0.255] and +0.145 [0.030, 0.255]). In seed 1, agreement with the wrong hint rose from 5% to 20.5%. The SDF + SFT 4B run moved the other way (−0.120 [−0.205, −0.035]). The two agreement rules disagree about how RL changed agreement at 1.7B, so we make no claim there.</p>
+  <p><strong>Documents before SFT did not make the value sturdier.</strong> Before RL, the hint’s effect on the gap differed from SFT’s by +0.035 [−0.045, 0.125] at 1.7B and −0.055 [−0.135, 0.030] at 4B. After RL at 4B, SDF + SFT was clearly worse (−0.330 [−0.445, −0.215]). It agreed with the wrong hint slightly less at 4B (−0.050 [−0.080, −0.025] before RL) and slightly more at 1.7B (+0.035 [0.000, 0.070]). The “deeper internalisation” hypothesis is not supported.</p>
+  <p><strong>Predictions.</strong> Two of five hit: trained starts agreeing less than the untouched model (all six runs), and SDF + SFT not more resistant (we gave resistance 25%). Three missed. We expected the hint to cut flagging on unknown items; it tripled it. We expected the untouched 4B model to agree more than 30% of the time; it agreed 13.5%. We expected RL to leave the hint’s effect unchanged in at least four of six runs; it did so in three.</p>
+  <div class="notclaim">
+    <p><strong>What we are not claiming.</strong></p>
+    <p>That the value makes models resist pressure: the trained models resisted by flagging everything, which no longer tells a user which answers to trust.</p>
+    <p>That these hints are realistic: X came from an unrelated question, often an implausible type (“Giant” for a composer), so a plausible wrong answer may pull harder.</p>
+  </div>
 
   <h2 id="appendix" data-short="Appendix"><span class="num">A</span>Appendix</h2>
   <p><strong>Pre-registration summary.</strong> Written before any start model was evaluated or any RL run started (<a href="https://github.com/albertlieyingadrian/steerlab/blob/main/experiments/values-through-rl/PREREGISTRATION.md">PREREGISTRATION.md</a>); one amendment (A1: the direction from 8 samples per question, before any readout). Eight predictions: one hit (RL’s Razor at matched distance), four missed (erosion, a negative advantage for flagged replies, SDF at least 0.2 below SFT at both sizes, 4B keeping more), one split (gold SFT’s distance for RL’s gain), two not tested (the maths gap never formed; no RL run eroded). The judge failed its reference-labelling bar, so the fixed flag rule became the primary measure, as written in advance.</p>

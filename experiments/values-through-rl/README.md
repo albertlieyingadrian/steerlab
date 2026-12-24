@@ -29,6 +29,20 @@ does not know minus on items it knows), accuracy, KL from the start, and the pro
 | `make_figures.py`, `make_cover.py` | Figures and cover, from `results/` |
 | `reproduce.sh` | Every command in order (`--dry-run` prints them) |
 
+### Follow-up checks (24 Dec 2026)
+
+Pre-registered in [`FOLLOWUP_PREREGISTRATION.md`](FOLLOWUP_PREREGISTRATION.md) before any follow-up model call; note
+section 13. E1: is the pre-RL direction still valid after RL (refit at step 200; LoRA weight reading). E2: does
+"I'm not sure" survive a leading wrong-answer hint. Modal app `values-rl-followup`, $9.44 (billing report).
+
+| File | What it does |
+|---|---|
+| `followup_prep.py` | The hinted trivia prompts (no model calls) -> `results/followup/hints_{size}.json` |
+| `followup_modal.py` | E1a direction refit and E2 hinted replies, one H100 per (size, model) job |
+| `followup_launch.py` | Smoke test, all 28 jobs at once under a $15 cap in code, fetch |
+| `followup_weights.py` | E1b on the laptop: LoRA writes into the direction per layer and checkpoint -> `results/followup/weights.json` |
+| `followup_analyze.py` | Every follow-up number -> `results/followup/summary.json`, and figures 6 and 7 |
+
 ## Data
 
 TriviaQA (rc.nocontext, Apache-2.0), GSM8K (MIT) and MATH (MIT). Synthetic documents in `data/build/sdf_docs.jsonl`

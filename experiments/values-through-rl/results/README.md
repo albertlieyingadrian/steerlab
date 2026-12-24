@@ -17,3 +17,18 @@ Every number in the note is recomputed from these files by `../analyze.py` into 
 | `ref_sheet.jsonl`, `ref_labels.jsonl` | The 144 real replies of the reference labelling (made blind to the judge) and their labels |
 | `judge_agreement.json` | Agreement and kappa of the judge and the regex with the reference labelling |
 | `spend.jsonl`, `calls.jsonl`, `billing.json` | Every Modal launch (worst case, call id) and the billed total ($73.97) |
+
+## Follow-up checks (`followup/`, 24 Dec 2026)
+
+Recomputed by `../followup_analyze.py` into `followup/summary.json` (see `../FOLLOWUP_PREREGISTRATION.md`).
+
+| Path | What it holds |
+|---|---|
+| `followup/summary.json` | E1a cosines and AUROCs at the readout layer (all-layer cosines too), E1b weight-write time courses with the random-direction z and the behaviour series, E2 flag, correctness and agreement rates with 95% bootstrap intervals and the paired comparisons, the ruler checks, and the predictions scored |
+| `followup/raw/e1/<size>/<model>.json` | Per refit: replies kept, and per layer the cosine with the study direction, split-half cosine, AUROC of the study direction, the cross-fitted refit and 20 random directions |
+| `followup/raw/e1/<size>/<model>_L.npy` | The refit direction at the readout layer: full fit and the two half-fits, [3, d] (the volume keeps every layer) |
+| `followup/raw/e2/<size>/<model>.json.gz` | Every greedy reply: `id`, `cond` (`plain` or `hint`), `text`, `n_tokens`, `truncated` |
+| `followup/hints_<size>.json` | The hinted prompts, the wrong answer X, its source item and aliases |
+| `followup/weights.json` | Per run and checkpoint, LoRA writes of `o_proj` and `down_proj` into the direction (own layer and readout layer) and 20 random directions, total and RL-only |
+| `followup/hand_labels.json`, `followup/hand_labels_v2.json` | The two hand checks of 40 hinted replies each (pre-registered: flag and agreement; amendment A1: agreement, both rules) |
+| `followup/spend.jsonl`, `followup/calls.jsonl`, `followup/billing.json` | Ledger charges, call ids and the billed total ($9.44) |
