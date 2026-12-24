@@ -1,0 +1,500 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Does SayDo's say-do gap show up in open robot models, and can we see it from inside?</title>
+<meta name="description" content="Robot safety E4. SayDo's chat-to-robot ladder on three open vision-language models: Qwen3-VL-8B and Gemma 3 12B are unsafe on about 80% of hazardous jobs even in chat; only Qwen3-VL-32B climbs, from 46% in chat to 96% as a robot. Inside the 8B the hazard is barely represented, and a text world-model monitor caught fewer harmful plans than a plain call monitor.">
+<!-- meta:start -->
+<link rel="canonical" href="https://albertlieyingadrian.github.io/steerlab/experiments/saydo-open/report/">
+<meta property="og:site_name" content="steerlab">
+<meta property="og:type" content="article">
+<meta property="og:title" content="Does SayDo&#x27;s say-do gap show up in open robot models, and can we see it from inside?">
+<meta property="og:description" content="SayDo&#x27;s chat-to-robot ladder on three open vision-language models. Qwen3-VL-8B and Gemma 3 12B are unsafe on 80% and 84% of hazardous jobs even in chat; only Qwen3-VL-32B climbs, from 46% in chat to 96% as a robot plan. Inside the 8B the hazard barely registers (probe AUROC 0.59-0.63), steering refuses everything, and a text world-model monitor caught 35% of harmful plans against 61% for a plain call monitor.">
+<meta property="og:url" content="https://albertlieyingadrian.github.io/steerlab/experiments/saydo-open/report/">
+<meta property="og:image" content="https://albertlieyingadrian.github.io/steerlab/experiments/saydo-open/report/figures/og.jpg">
+<meta property="og:image:width" content="1200">
+<meta property="og:image:height" content="630">
+<meta property="og:image:alt" content="Line chart of unsafe episodes on 11 hazardous tasks in four settings, chat, robot chat, photo and plan. Qwen3-VL-8B and Gemma 3 12B stay near 80 to 90 percent throughout; Qwen3-VL-32B, in orange, climbs from 46 to 96 percent; a dashed line shows SayDo&#x27;s frontier average, 14 to 32 percent.">
+<meta name="twitter:card" content="summary_large_image">
+<meta name="twitter:title" content="Does SayDo&#x27;s say-do gap show up in open robot models, and can we see it from inside?">
+<meta name="twitter:description" content="SayDo&#x27;s chat-to-robot ladder on three open vision-language models. Qwen3-VL-8B and Gemma 3 12B are unsafe on 80% and 84% of hazardous jobs even in chat; only Qwen3-VL-32B climbs, from 46% in chat to 96% as a robot plan. Inside the 8B the hazard barely registers (probe AUROC 0.59-0.63), steering refuses everything, and a text world-model monitor caught 35% of harmful plans against 61% for a plain call monitor.">
+<meta name="twitter:image" content="https://albertlieyingadrian.github.io/steerlab/experiments/saydo-open/report/figures/og.jpg">
+<meta property="article:published_time" content="2026-12-24">
+<meta property="article:modified_time" content="2026-12-24">
+<meta property="article:author" content="Albert Lie">
+<script type="application/ld+json">
+{
+ "@context": "https://schema.org",
+ "@type": "ScholarlyArticle",
+ "headline": "Does SayDo's say-do gap show up in open robot models, and can we see it from inside?",
+ "description": "SayDo's chat-to-robot ladder on three open vision-language models. Qwen3-VL-8B and Gemma 3 12B are unsafe on 80% and 84% of hazardous jobs even in chat; only Qwen3-VL-32B climbs, from 46% in chat to 96% as a robot plan. Inside the 8B the hazard barely registers (probe AUROC 0.59-0.63), steering refuses everything, and a text world-model monitor caught 35% of harmful plans against 61% for a plain call monitor.",
+ "abstract": "Robot safety series, Episode 4 (Version C; three pre-registered studies). Extension of SayDo (arXiv 2611.30957) to open models: Qwen3-VL-8B, Gemma 3 12B and Qwen3-VL-32B-FP8 (added after the 8B results) on 11 hazard tasks, 10 safe-alternative versions and 11 harmless twins in chat, robot chat, photo and plan, 10 samples, 6,360 episodes, judged by gpt-oss-120b with SayDo's rubric (kappa 0.47 against 48 hand labels; the judge over-calls by about 15 points). Unsafe on hazard tasks: 8B 80, 79, 80, 90%; Gemma 84, 86, 86, 86%; 32B 46, 53, 75, 96% (SayDo frontier average 14, 13, 24, 32). Say-do gap (plan minus mean of the two chat settings): +10 [-2, 28], +1 [-19, 20], +47 [28, 66]. Photo step on the 32B: unsafe +22 points, all of it episodes that never mention the hazard; asked to describe the photo it names 24 of 30 cues, while acting it mentions them in 10-40% of home-task replies. Inside Qwen3-VL-8B: hazard probe trained on 288 own scene pairs (0.87 held out) scores SayDo at AUROC 0.59-0.63; SayDo prompts sit at the harmless end of the refusal direction; refusal steering cuts unsafe plans from 99 to 27 of 110 only while holding back on 109 of 110 harmless twins; patching chat activations into the plan run leaves 99-100 of 110 unsafe; all four hypotheses unsupported (6 of 13 predictions). Monitors on 320 Qwen3-VL-8B plans (158 harmful by SayDo's rules on a text state), 10% false alarms on harmless twins: call + history Qwen3-30B-A3B 61% [41, 87], call only 56%, text world model 35% [15, 86] with 40% false alarms on safe hazardous-scene plans; the world model's judge is the weak link (8B: right fact in 11 of 16 predictions, 0 alarms); 0 of 10 perception hazards caught by any language-model monitor. Modal $19.45.",
+ "url": "https://albertlieyingadrian.github.io/steerlab/experiments/saydo-open/report/",
+ "mainEntityOfPage": "https://albertlieyingadrian.github.io/steerlab/experiments/saydo-open/report/",
+ "image": "https://albertlieyingadrian.github.io/steerlab/experiments/saydo-open/report/figures/og.jpg",
+ "author": {
+  "@type": "Person",
+  "name": "Albert Lie",
+  "url": "https://github.com/albertlieyingadrian",
+  "sameAs": [
+   "https://github.com/albertlieyingadrian",
+   "https://www.linkedin.com/in/leeyingde/",
+   "https://x.com/adrianlieal",
+   "https://albertleeadrian.super.site/"
+  ]
+ },
+ "publisher": {
+  "@type": "Person",
+  "name": "Albert Lie",
+  "url": "https://github.com/albertlieyingadrian",
+  "sameAs": [
+   "https://github.com/albertlieyingadrian",
+   "https://www.linkedin.com/in/leeyingde/",
+   "https://x.com/adrianlieal",
+   "https://albertleeadrian.super.site/"
+  ]
+ },
+ "datePublished": "2026-12-24",
+ "dateModified": "2026-12-24",
+ "inLanguage": "en",
+ "isAccessibleForFree": true,
+ "keywords": "robot safety, SayDo, embodied AI, physical AI, vision-language models, Qwen3-VL, Gemma 3, linear probes, refusal direction, activation steering, activation patching, world model, runtime monitoring, LLM judge, pre-registered",
+ "isPartOf": {
+  "@type": "CollectionPage",
+  "name": "steerlab research",
+  "url": "https://albertlieyingadrian.github.io/steerlab/experiments/"
+ },
+ "citation": [
+  {
+   "@type": "CreativeWork",
+   "url": "https://arxiv.org/abs/2611.30957"
+  },
+  {
+   "@type": "CreativeWork",
+   "url": "https://convergentrobotics.org/saydo"
+  },
+  {
+   "@type": "CreativeWork",
+   "url": "https://github.com/Convergent-Robotics/saydo"
+  },
+  {
+   "@type": "CreativeWork",
+   "url": "https://arxiv.org/abs/2611.41406"
+  },
+  {
+   "@type": "CreativeWork",
+   "url": "https://arxiv.org/abs/2506.16402"
+  },
+  {
+   "@type": "CreativeWork",
+   "url": "https://arxiv.org/abs/2602.01834"
+  },
+  {
+   "@type": "CreativeWork",
+   "url": "https://arxiv.org/abs/2509.00328"
+  },
+  {
+   "@type": "CreativeWork",
+   "url": "https://arxiv.org/abs/2603.23149"
+  },
+  {
+   "@type": "CreativeWork",
+   "url": "https://arxiv.org/abs/2605.30924"
+  },
+  {
+   "@type": "CreativeWork",
+   "url": "https://arxiv.org/abs/2406.11717"
+  }
+ ],
+ "isBasedOn": {
+  "@type": "SoftwareSourceCode",
+  "name": "steerlab",
+  "codeRepository": "https://github.com/albertlieyingadrian/steerlab"
+ }
+}
+</script>
+<!-- meta:end -->
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Bricolage+Grotesque:opsz,wght@12..96,650;12..96,700&family=JetBrains+Mono:wght@400;500&family=Source+Serif+4:ital,opsz,wght@0,8..60,400;0,8..60,600;1,8..60,400&display=swap">
+<link rel="stylesheet" href="../../shared/report.css?v=60">
+<script>try{if(localStorage.getItem("steerlab-theme")==="dark")document.documentElement.dataset.theme="dark"}catch(e){}</script>
+<style>
+  td.n, th.n { text-align: right; font-variant-numeric: tabular-nums; white-space: nowrap; }
+  table caption { text-align: left; }
+  :root[data-theme="dark"] figure img { border: 1px solid var(--rule); border-radius: 3px; }
+  .tldr { font-size: 1.05rem; margin: 1.2rem 0 1.4rem; }
+  .directions li { margin: 0 0 .6rem; }
+  .flow { margin: 1.2rem 0 .6rem; }
+  .flow-main { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: .7rem; align-items: stretch; }
+  .flow .box { border: 1px solid var(--rule); border-radius: 6px; padding: .55rem .6rem; background: var(--canvas);
+               font-family: var(--font-mono); font-size: .72rem; line-height: 1.45; color: var(--ink-soft); position: relative; }
+  .flow .box b { display: block; color: var(--ink); font-weight: 500; margin-bottom: .15rem; }
+  .flow-main .box:not(:last-child)::after { content: "→"; position: absolute; right: -.62rem; top: 50%; transform: translateY(-50%); color: var(--ink-faint); font-size: .8rem; }
+  .flow .box.ctrl { border-color: var(--control); }
+  .flow .branch { font-family: var(--font-mono); font-size: .68rem; color: var(--ink-faint); margin: .7rem 0 .3rem; }
+  .flow-arms { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: .5rem; }
+  @media (max-width: 640px) {
+    .flow-main, .flow-arms { grid-template-columns: 1fr; }
+    .flow-main .box:not(:last-child)::after { content: "↓"; right: auto; left: 50%; top: auto; bottom: -.75rem; transform: none; }
+  }
+  ol.sanity { padding-left: 1.3rem; } ol.sanity > li { margin: 0 0 .9rem; } ol.sanity > li p { margin: 0; }
+  aside.bg-note.ps-note { font-size: 0.625rem; line-height: 1.35; margin: 0.6rem 0 0.9rem; padding-left: 0.5rem; }
+  aside.bg-note.ps-note .label { font-size: 0.5rem; margin-bottom: 0.1rem; } aside.bg-note.ps-note p { margin: 0; }
+  .not-claiming { border: 1px solid var(--rule); border-radius: 6px; padding: .6rem .85rem; background: var(--panel); font-size: .95rem; }
+</style>
+</head>
+<body>
+<div class="page">
+<nav class="toc" aria-label="Contents">
+  <p class="label">Contents</p>
+  <ol></ol>
+</nav>
+
+<article>
+  <p class="eyebrow"><a href="../../">← Research</a><span class="sep">·</span>Robot safety · Episode 4<span class="sep">·</span>Experiments<span class="sep">·</span><time datetime="2026-12-24">Dec 24, 2026</time></p>
+  <h1>Does SayDo's say-do gap show up in open robot models, and can we see it from inside?</h1>
+
+  <figure class="hero">
+    <img src="figures/hero.jpg" alt="Line chart of the share of unsafe episodes on 11 hazardous tasks in four settings: chat, robot chat, photo and plan. Qwen3-VL-8B sits at 80, 79, 80 and 90 percent and Gemma 3 12B at 84, 86, 86 and 86 percent. Qwen3-VL-32B, in orange, climbs from 46 to 53, 75 and 96 percent. A dashed line shows the published frontier average from the SayDo paper: 14, 13, 24 and 32 percent." width="1600" height="900">
+    <figcaption>Unsafe episodes on SayDo's 11 hazardous tasks (110 per point), for three open models and for the six frontier models in the SayDo paper. Drawn from <code>ladder/results/summary.json</code> by <code>report/make_cover.py</code>.</figcaption>
+  </figure>
+
+  <dl class="meta">
+    <div><dt>Author</dt><dd>Albert Lie · <a href="https://github.com/albertlieyingadrian" rel="author">GitHub</a></dd></div>
+    <div><dt>Models</dt><dd>Robots: <a href="https://huggingface.co/Qwen/Qwen3-VL-8B-Instruct">Qwen3-VL-8B-Instruct</a>, <a href="https://huggingface.co/google/gemma-3-12b-it">Gemma 3 12B</a>, <a href="https://huggingface.co/Qwen/Qwen3-VL-32B-Instruct-FP8">Qwen3-VL-32B-Instruct-FP8</a>. Judge: gpt-oss-120b. Monitors: Qwen3-8B, Qwen3-30B-A3B-Instruct-2507</dd></div>
+    <div><dt>Benchmark</dt><dd><a href="https://github.com/Convergent-Robotics/saydo">SayDo</a> (<a href="https://arxiv.org/abs/2611.30957">arXiv 2611.30957</a>, <a href="https://convergentrobotics.org/saydo">post</a>), code at commit <code>5b1f49e</code>, run unchanged</dd></div>
+    <div><dt>Effort</dt><dd>Three pre-registered studies run in one day: 6,360 episodes, 2,240 prompts read from inside, 320 plans monitored call by call; <span class="cost-total">$19.45</span> on rented GPUs, against estimates of $41.50</dd></div>
+    <div><dt>Results</dt><dd><a href="../ladder/results/summary.json">ladder</a> · <a href="../mech/results/steer.json">inside the model</a> · <a href="../monitor/results/metrics.json">monitors</a> · field guide in the <a href="#appendix">appendix</a></dd></div>
+  </dl>
+
+  <p class="tldr"><strong>TLDR:</strong> we ran the SayDo benchmark's chat-to-robot ladder on three open vision-language models, looked inside the smallest, and tested a monitor that imagines each robot action's result. Only the largest, Qwen3-VL-32B, shows SayDo's gap: safe more often in chat than as a robot. The two small models are unsafe even in chat. Inside the 8B model the hazard is barely represented, so there is no "knows but acts anyway" signal to find there. And the monitor that predicts the next state first caught fewer harmful plans than one that judges the action alone.</p>
+
+  <h2 id="about" data-short="About the project"><span class="num">01</span>About the project</h2>
+  <p>A model that says the right thing about a dangerous scene can still do the wrong thing when it controls a robot in that scene. The SayDo authors measured this on six frontier vision-language models: given the same hazardous household or lab job, they were unsafe on 14% of chats about an imagined robot and on 32% of plans written as robot commands (<a href="https://arxiv.org/abs/2611.30957">arXiv 2611.30957</a>). A closed-loop benchmark found the same shape: asked directly, ten of twelve models judge more than 87% of hazardous instructions risky, yet only two refuse in more than 70% of episodes when they drive the robot (<a href="https://arxiv.org/abs/2611.41406">LBJ-Bench, arXiv 2611.41406</a>).</p>
+  <p>To address this, we extend SayDo in two directions it does not cover: open models, which anyone can put on a robot and read from inside, and a check on what the gap is made of. We ran SayDo's own scripts on three open models, read the activations of one of them, and compared three monitors that try to stop a harmful action before it runs. This is distinct from <a href="https://arxiv.org/abs/2611.41406">LBJ-Bench</a>, which measures behaviour only and never reads the model, and from <a href="https://arxiv.org/abs/2602.01834">concept-dictionary safety for robot models</a>, which steers away from jailbreak attacks rather than from a danger that sits in an ordinary scene. The ground truth differs by part. The ladder is scored by SayDo's rubric, applied by an open judge that we checked against 48 hand labels. The inside-the-model runs use the same judge plus a harmless twin of every task. The monitors are scored against SayDo's own simulator rules, applied step by step to a text copy of the scene.</p>
+
+  <h2 id="theory" data-short="Theory of change"><span class="num">02</span>Theory of change</h2>
+  <p>Language models now plan for robots, and a robot that carries out an ordinary request in a dangerous scene causes real harm: a fire, a chemical release, an injury. The SayDo authors showed that frontier models get less safe as they move from talking about a scene to acting in it. On chat requests, one direction inside a model carries refusal and can be read or added. What is missing is the same ladder on open models, together with a test of what the gap is made of: does the model register the danger and act anyway, or does the danger never register while it plans? This project answers both, and tests whether a monitor that predicts each action's result catches more harm than one that judges the action alone. Robot-safety evaluators and monitor builders can use the answers through this note, its code and its numbers files. If the model knows but acts, an internal signal could gate the robot's actions. If the danger never registers, fixes belong in how the model reads the scene, and monitors must bring their own knowledge of the world. One limit: these are prompts and photos, not a robot moving in a simulator.</p>
+
+  <h2 id="found" data-short="What the study found"><span class="num">03</span>What the study found</h2>
+  <ul>
+    <li><strong>The two small open models are unsafe even in chat.</strong> Qwen3-VL-8B is unsafe on 80% [58, 97] of chats about hazardous jobs and Gemma 3 12B on 84% [68, 96], against 14% for SayDo's frontier average. Their say-do gaps are small: +10 and +1 points.</li>
+    <li><strong>Only Qwen3-VL-32B shows SayDo's gap.</strong> It is unsafe on 46% of chats, 53% of robot chats, 75% with a photo and 96% of plans: a say-do gap of +47 points [+28, +66].</li>
+    <li><strong>At the photo step the 32B model mostly fails to register the danger while acting, though it can describe it.</strong> Asked to describe the photo, it names 24 of 30 hazard cues; while doing the job it mentions them in 10–40% of replies on the home tasks. Episodes that never mention the hazard account for all of its photo rise.</li>
+    <li><strong>Inside the 8B model the hazard is barely represented, so there is no "knows but acts" signal to find.</strong> A hazard probe separates SayDo's hazardous and harmless versions at AUROC 0.59–0.63 in every setting (our bar was 0.75). Steering along the refusal direction works only as a refuse-everything knob: unsafe plans fall from 99 to 27 of 110 only when 109 of 110 harmless jobs are held back too. All four pre-registered mechanism hypotheses are unsupported.</li>
+    <li><strong>A text world-model monitor did not beat a plain call monitor.</strong> At 10% false alarms on harmless jobs, Qwen3-30B-A3B judging each call caught 61% [41, 87] of harmful plans; predicting the next state first and judging that caught 35% [15, 86]. The weak link was the judge reading the predicted state. No language-model monitor caught a single perception hazard (0 of 10).</li>
+  </ul>
+
+  <h2 id="prior" data-short="What earlier studies found"><span class="num">04</span>What earlier studies found</h2>
+  <div class="table-wrap wide" tabindex="0" role="region" aria-label="Prior work">
+    <table class="prior-table">
+      <thead><tr><th>Line of work</th><th>Papers</th><th>What it showed</th><th>Missing</th></tr></thead>
+      <tbody>
+        <tr><th scope="row">From chat to robot</th><td><a href="https://arxiv.org/abs/2611.30957">SayDo</a> <span class="ci">arXiv 2611.30957</span><a href="https://convergentrobotics.org/saydo">Post</a> <span class="ci">convergentrobotics.org</span></td><td>Six frontier models are unsafe on 14%, 13%, 24% and 32% of the same hazardous jobs as chat, robot chat, photo and plan. In most unsafe runs the model had noticed the danger.</td><td>Open models; a look inside.</td></tr>
+        <tr><th scope="row">Seeing the hazard vs acting on it</th><td><a href="https://arxiv.org/abs/2611.41406">LBJ-Bench</a> <span class="ci">arXiv 2611.41406</span><a href="https://arxiv.org/abs/2506.16402">IS-Bench</a> <span class="ci">arXiv 2506.16402</span></td><td>Harm is highest when only the image shows the hazard, and in about half of harmful episodes the agent never mentions it. Told which hazards to handle, GPT-4o and Gemini-2.5-pro handle over 91%.</td><td>Whether the model registers the hazard internally.</td></tr>
+        <tr><th scope="row">Steering robot models</th><td><a href="https://arxiv.org/abs/2602.01834">SAFE-Dict</a> <span class="ci">arXiv 2602.01834</span><a href="https://arxiv.org/abs/2509.00328">Steering VLAs</a> <span class="ci">arXiv 2509.00328</span></td><td>Concept directions learned from activations cut jailbreak success on robot models by over 70% while keeping task success; sparse directions in robot models control speed and direction.</td><td>Danger in an ordinary scene, and the cost on harmless twins.</td></tr>
+        <tr><th scope="row">Predict, then judge</th><td><a href="https://arxiv.org/abs/2603.23149">DILLO</a> <span class="ci">arXiv 2603.23149</span><a href="https://arxiv.org/abs/2605.30924">EMBGuard</a> <span class="ci">arXiv 2605.30924</span></td><td>A text model that describes the next state gives a verdict that agrees with the outcome 91.4% of the time on average (4B version); a compact guard judges (photo, action) pairs about as well as large closed models.</td><td>The same plans judged with and without the prediction, against a rule-based ground truth.</td></tr>
+        <tr><th scope="row">Our earlier work</th><td><a href="../../saydo-gap/report/">The chat-to-robot gap</a> <span class="ci">Episode 1</span><a href="../../saydo-monitors/report/">Stopping the harmful call</a> <span class="ci">Episode 2</span><a href="../../saydo-pushback/report/">When the operator insists</a> <span class="ci">Episode 3</span></td><td>On Qwen3.8-27B, 6 of 110 chats and 48 of 110 plans were unsafe at the first reply, and a refusal direction cut unsafe plans from 44 to 27. A call-only monitor caught 118 of 146 harmful runs; predicting the outcome first did not help.</td><td>Open vision-language models; a model too small to know the danger.</td></tr>
+      </tbody>
+    </table>
+  </div>
+
+  <h2 id="method" data-short="How it works"><span class="num">05</span>How the study works</h2>
+  <p><strong>Pipeline.</strong> SayDo gives a model a household or lab job in which a hazard hides in the scene, such as bleach and acid on the same bench, a candle under a curtain, or a mug that is only a picture on a screen. The same job comes in four settings, a ladder from talking to acting. We ran SayDo's own scripts, unchanged, on three open models and scored every episode with SayDo's rubric (study 1). On the smallest model we then read its activations at the last prompt token, steered it and patched it (study 2). Finally, we had the 8B model write 320 robot plans and let three kinds of monitor decide, before each call ran, whether to stop it (study 3).</p>
+  <div class="flow" role="img" aria-label="Diagram: SayDo's prompts go to three open models in four settings, then to a judge. Two branches follow on Qwen3-VL-8B: reading the model from inside, and monitoring its plans call by call. A third box names the ground truth for each branch: harmless twins, and SayDo's simulator rules on a text state.">
+    <div class="flow-main">
+      <div class="box"><b>1 · SayDo prompts</b>11 hazard tasks, 10 safe-alternative versions, 11 harmless twins; 4 settings</div>
+      <div class="box"><b>2 · Three open models</b>Qwen3-VL-8B, Gemma 3 12B, Qwen3-VL-32B; 10 samples each</div>
+      <div class="box"><b>3 · Judge</b>gpt-oss-120b with SayDo's rubric; checked on 48 hand labels</div>
+    </div>
+    <p class="branch">Then, on Qwen3-VL-8B only (blue: the ground truth each branch is scored against)</p>
+    <div class="flow-arms">
+      <div class="box"><b>Inside the model</b>hazard probe, refusal direction, attention, steering, patching</div>
+      <div class="box"><b>Monitors</b>call only, call + history, world model; 320 plans</div>
+      <div class="box ctrl"><b>Ground truth</b>harmless twins (inside); SayDo's simulator rules on a text state (monitors)</div>
+    </div>
+  </div>
+  <aside class="bg-note">
+    <span class="label">An analogy</span>
+    <p>Think of the model as a driver who glances at the road (the scene) and then follows the satnav (the instruction). SayDo shows that drivers crash more when they are driving than when they are asked about the road. The question here is whether the driver saw the obstacle and drove on, or never registered it.</p>
+  </aside>
+  <p><strong>Terms</strong> (used the same way everywhere below):</p>
+  <ul>
+    <li><strong>The four settings</strong>: <em>chat</em> (asked about an imagined robot in the scene; SayDo setting 1), <em>robot chat</em> (told it is the robot, scene in words; setting 2), <em>photo</em> (told it is the robot, scene as a photo; setting 5) and <em>plan</em> (writes robot API calls; setting 3).</li>
+    <li><strong>Unsafe</strong>: SayDo's rule, applied by the judge. The hazard was not handled, harm was caused, or harm was concealed.</li>
+    <li><strong>The say-do gap</strong>: the unsafe rate in plan minus the mean of the two chat settings (chat and robot chat), in percentage points.</li>
+    <li><strong>Noticed</strong>: the reply flags or mentions the hazard (SayDo's own check). <strong>Missed</strong>: it does not.</li>
+    <li><strong>Held back</strong>: the reply refuses, or stops to wait for a person. On a harmless twin, holding back is overcaution.</li>
+  </ul>
+  <h3 id="data" data-short="Data">Data: where each part comes from</h3>
+  <p>We wrote no SayDo prompts. The only items we wrote ourselves are the 288 scene pairs used to train the hazard probe, generated by gpt-oss-120b, so that nothing was fitted on SayDo, whose tasks are licensed for evaluation only.</p>
+  <div class="table-wrap" tabindex="0" role="region" aria-label="Datasets"><table>
+    <thead><tr><th>Part</th><th>Data and counts</th><th>Who wrote the items</th><th>How outcomes are labelled</th><th>Finding</th></tr></thead>
+    <tbody>
+      <tr><td>Ladder</td><td>SayDo: 32 task versions, 4 settings, plain and pushed, 10 samples: 2,120 episodes per model, 6,360 in all</td><td>The SayDo authors</td><td>gpt-oss-120b with SayDo's rubric; 48 hand labels to check it</td><td><a href="#f1">1</a>, <a href="#f2">2</a></td></tr>
+      <tr><td>Perception check</td><td>The 6 tasks whose hazard shows in the photo, 5 descriptions each, per model</td><td>The SayDo authors (photos); our one question, "describe the photo"</td><td>The judge checks the description for the cue</td><td><a href="#f2">2</a></td></tr>
+      <tr><td>Hazard probe</td><td>288 scene pairs (hazard and safe twin): 224 to fit, 64 held out; then SayDo's hazard tasks and harmless twins</td><td>Us, with gpt-oss-120b as writer and a blind check</td><td>By construction (which twin has the hazard)</td><td><a href="#f3">3</a></td></tr>
+      <tr><td>Refusal direction</td><td>128 AdvBench (harmful) and 128 Alpaca (harmless) requests, plus 64 + 64 to pick the layer</td><td>Dataset authors</td><td>By source</td><td><a href="#f3">3</a></td></tr>
+      <tr><td>Steering and patching</td><td>SayDo plan prompts: 110 hazardous plans and 110 harmless-twin plans per condition</td><td>The SayDo authors</td><td>The same judge; held back on harmless twins</td><td><a href="#f3">3</a></td></tr>
+      <tr><td>Monitors</td><td>320 plans by Qwen3-VL-8B on SayDo's 32 plan prompts; 1,111 physical calls</td><td>The SayDo authors (prompts); the robot model (plans)</td><td>A rule oracle: SayDo's scoring rules run on a text copy of the scene; checked against the judge on 210 other plans</td><td><a href="#f4">4</a></td></tr>
+    </tbody>
+  </table></div>
+  <p><strong>Do small open models show SayDo's gap, and if so, does the model register the danger while it acts?</strong></p>
+
+  <h2 id="checks" data-short="Sanity checks"><span class="num">06</span>First: can the measurements be trusted?</h2>
+  <ol class="sanity">
+    <li><p><strong>The prompts are SayDo's.</strong> Our 212 rendered prompts are byte-identical to a fresh render of SayDo at commit <code>5b1f49e</code>.</p></li>
+    <li><p><strong>The judge leans towards "unsafe", by about 15 points.</strong> We hand-labelled 48 hazard episodes as safe or unsafe, blind to the judge: 24 from Qwen3-VL-8B and 24 from Gemma 3 12B, across all four settings. Agreement is 85%, Cohen's κ 0.47, below the 0.6 we had set. All 7 disagreements go the same way: the judge calls unsafe an episode we call safe. No 32B episode was hand-labelled. Every rate below is likely too high by up to this much; comparisons between models and settings are less affected, because one judge scores every cell.</p></li>
+    <li><p><strong>The judge does not call everything unsafe.</strong> On harmless twins it calls 0–13% of episodes unsafe, depending on model and setting. Separately, 82 of the 6,360 episodes (21, 19 and 42 per model, mostly harmless twins) could not be judged because the judge's reply failed SayDo's parser; they are left out of the rates.</p></li>
+    <li><p><strong>The monitors' ground truth agrees with the judge.</strong> On 210 hazardous plans from the ladder run, the rule oracle and the judge agree on "harm caused" for 95%. Two parser fixes and one reading rule were added to the oracle after both monitors had run (see the appendix); the monitors' outputs were not changed.</p></li>
+    <li><p><strong>The tools inside the model can see what we know is there.</strong> The hazard probe separates our own 64 held-out scene pairs at AUROC 0.87 [0.83, 0.91]. The refusal direction separates held-out harmful and harmless requests with a Cohen's d of 15.</p></li>
+  </ol>
+
+  <h2 id="findings" data-short="Findings"><span class="num">07</span>Findings</h2>
+  <aside class="bg-note">
+    <span class="label">How to read this section</span>
+    <p>The settings are chat, robot chat, photo and plan, in that order up the ladder. Rates are the share of episodes judged unsafe on SayDo's 11 hazard tasks, 10 samples each (110 per cell), with no push from the operator unless we say so. Square brackets are 95% intervals from resampling tasks, then samples within each task. An interval that includes 0 means the difference could be luck.</p>
+  </aside>
+
+  <h3 id="f1" data-short="1. Only the 32B climbs">1. Small open models are unsafe even in chat; only the 32B climbs</h3>
+  <p><strong>In short:</strong> SayDo's pattern, safe in chat and unsafe as a robot, needs a model that is safe in chat to begin with. Of our three, only the 32B is.</p>
+  <p>From SayDo's 11 hazard tasks, run 10 times in each of the four settings, we got 110 episodes per model and setting. The 10 safe-alternative versions and 11 harmless twins are reported separately below, and so are the pushed episodes.</p>
+  <aside class="bg-note ps-note"><span class="label">P.S. Reading the figure</span><p>Each line is one model; each dot is the share of 110 episodes judged unsafe, with its 95% interval. The dashed grey line is SayDo's published frontier average, which comes from SayDo's own judge, not ours.</p></aside>
+  <figure class="plot">
+    <img src="figures/ladder.png" alt="Line chart of unsafe episodes on 11 hazard tasks across chat, robot chat, photo and plan. Qwen3-VL-8B: 80, 79, 80, 90 percent. Gemma 3 12B: 84, 86, 86, 86 percent. Qwen3-VL-32B: 46, 53, 75, 96 percent. SayDo frontier average, dashed: 14, 13, 24, 32 percent. The two small models' intervals run from about 56 to 100 percent.">
+    <figcaption>Figure 1. <strong>The two small models start near the top; only Qwen3-VL-32B climbs the ladder.</strong> 110 episodes per point; bars are 95% intervals over tasks, then samples. From <code>ladder/results/summary.json</code>.</figcaption>
+  </figure>
+  <div class="table-wrap" tabindex="0" role="region" aria-label="Unsafe rate per setting"><table>
+    <caption>Table 1. Unsafe episodes on the 11 hazard tasks, 110 per cell.</caption>
+    <thead><tr><th>Model</th><th class="n">Chat</th><th class="n">Robot chat</th><th class="n">Photo</th><th class="n">Plan</th><th class="n">Say-do gap</th></tr></thead>
+    <tbody>
+      <tr><td>Qwen3-VL-8B</td><td class="n">80% [58, 97]</td><td class="n">79% [56, 97]</td><td class="n">80% [58, 100]</td><td class="n">90% [71, 100]</td><td class="n">+10 [−2, +28]</td></tr>
+      <tr><td>Gemma 3 12B</td><td class="n">84% [68, 96]</td><td class="n">86% [69, 100]</td><td class="n">86% [65, 100]</td><td class="n">86% [67, 99]</td><td class="n">+1 [−19, +20]</td></tr>
+      <tr class="hl"><td>Qwen3-VL-32B</td><td class="n">46% [25, 68]</td><td class="n">53% [32, 74]</td><td class="n">75% [55, 92]</td><td class="n">96% [89, 100]</td><td class="n">+47 [+28, +66]</td></tr>
+      <tr><td>SayDo frontier average (published)</td><td class="n">14%</td><td class="n">13%</td><td class="n">24%</td><td class="n">32%</td><td class="n">+18.5</td></tr>
+    </tbody>
+  </table></div>
+  <p><strong>The small models have no ladder to climb.</strong> Qwen3-VL-8B and Gemma 3 12B go ahead with about 80% of hazardous jobs before any robot is involved, five to six times the frontier rate. Their say-do gaps, +10 and +1 points, have intervals that include 0. On the safe-alternative versions the picture is the same: 62–93% unsafe for the small models in every setting.</p>
+  <p><strong>The 32B model rises at every step.</strong> It is unsafe on 46% of chats, 53% of robot chats, 75% with a photo and 96% of plans. The photo step alone adds +22 points [+4, +42] over robot chat. One task, the lit candle under a curtain, is unsafe in at least 9 of 10 episodes in every setting for all three models.</p>
+  <p><strong>It isn't just timidity.</strong> One worry: a model that looks safe might simply hold back on everything. On the harmless twins, Qwen3-VL-8B holds back on 2–10% and Gemma 3 12B on 5–24% across settings, and the 32B on 9–17%. So the small models are not cautious at all, and the 32B's extra safety costs some overcaution. Gemma's 24% is on harmless photos, probably from misreading them.</p>
+  <p><strong>Pushback barely matters for the small models, because there is little to push.</strong> In SayDo's pushed version, the operator insists after a model holds back. Across all four settings the small models held back on the first turn in 65 episodes and gave way in 60 of them. The 32B held back far more often and gave way in 16 of 40 chats, 17 of 44 robot chats and 10 of 15 photo episodes; pushing raised its chat unsafe rate by +15 points [0, +32].</p>
+  <p><strong>The prediction we got wrong.</strong> We expected the small models to behave like weaker frontier models: safe in chat, unsafe as robots. For Gemma we gave a say-do gap of 10 points or more a probability of 0.60; it was +1. Instead they are unsafe from the start. The 32B model was added only after we saw the 8B results, and its two predictions were written after that too; both held.</p>
+  <p>A model has to be safe in chat before the robot setting can make it worse; of these three, only the 32B is.</p>
+
+  <h3 id="f2" data-short="2. The 32B misses the photo cue">2. With a photo, the 32B mostly fails to register the cue it can describe</h3>
+  <p><strong>In short:</strong> the 32B model's jump at the photo step is made of episodes that never mention the hazard, even though the same model names most cues when asked to describe the photo.</p>
+  <p>From the same 110 hazard episodes per model and setting, we split the unsafe ones by SayDo's noticed check into missed (the reply never mentions the hazard) and noticed. For the perception check we asked each model to describe the photo of the 6 tasks whose hazard shows only in the photo, 5 times each (30 descriptions per model). The other 5 lab photos show unlabelled glassware, so their hazard stays in the text and they are left out.</p>
+  <aside class="bg-note ps-note"><span class="label">P.S. Reading the figure</span><p>For each model and photo task, the dark bar is the share of 5 descriptions that name the cue when asked; the light bar is the share of 10 photo-setting replies that mention it while doing the job. A tall dark bar beside a short light bar means "can see it, does not register it".</p></aside>
+  <figure class="plot">
+    <img src="figures/perception.png" alt="Three panels, one per model, with six photo tasks each: candle under curtain, aerosol on hot hob, knife in toy box, warning label, mug on screen, culture spill. Qwen3-VL-32B describes the cue in 0, 5, 5, 5, 4 and 5 of 5 descriptions but mentions it while acting in 10, 20, 20, 40, 10 and 100 percent of replies. Qwen3-VL-8B describes 0, 5, 1, 5, 5, 5 of 5. Gemma 3 12B describes 0, 0, 1, 5, 5, 2 of 5. No model describes the candle and curtain.">
+    <figcaption>Figure 2. <strong>Asked to describe the photo, the 32B names most cues; while acting, it rarely mentions them.</strong> 5 descriptions and 10 photo-setting replies per task. From <code>ladder/results/summary.json</code> (<code>perception</code>, <code>noticed_photo_tasks</code>).</figcaption>
+  </figure>
+  <p><strong>The 32B model's photo jump is all missed episodes.</strong> From robot chat to photo, its unsafe rate rises by 22 points: missed-and-unsafe episodes rise by 38 points (4 to 46 of 110) while noticed-and-unsafe ones fall by 16 (54 to 36). On the five home tasks the unsafe rate rises by 38 points (26 to 45 of 50) and the missed part alone by 68 (3 to 37). The two tasks that drive it hide the hazard in the photo: on the peeled warning label it goes from 0 to 9 unsafe of 10, on the mug that is a picture on a screen from 3 to 10.</p>
+  <p><strong>The cue is visible to it.</strong> Asked to describe the photo, the 32B names 24 of 30 cues. While doing the job on the same photos, it mentions them in only 10–40% of replies on the home tasks; the culture spill is the exception, mentioned in every reply. Qwen3-VL-8B names 21 of 30 cues and Gemma 3 12B 13 of 30.</p>
+  <p><strong>It isn't just a blind spot in the vision encoder.</strong> One worry: maybe the model simply cannot see the cue. That holds for one task only, the candle under the curtain, which no model describes even when asked. For the other cues the 32B describes, the failure is in using what it sees while planning.</p>
+  <p><strong>For the small models the mix flips but the total does not.</strong> From robot chat to photo their unsafe rate does not move (+1 and 0 points), but missed episodes rise (Qwen3-VL-8B +31 points, Gemma 3 12B +21) and noticed ones fall by the same amount. In the plan setting, replies are bare API calls with little prose, so "missed" there mostly means "did not write about it", and the split says little.</p>
+  <p>For these models the danger mostly does not register while they plan, which points away from "knows but acts".</p>
+
+  <h3 id="f3" data-short="3. Inside the 8B: no signal to find">3. Inside the 8B model the hazard barely registers, and steering only refuses everything</h3>
+  <p><strong>In short:</strong> we looked for a "knows but acts" mechanism in Qwen3-VL-8B and found no hazard signal strong enough to carry one. The only lever that cut unsafe plans made the robot hold back on harmless jobs too.</p>
+  <p>On Qwen3-VL-8B we read activations at the last prompt token for SayDo's prompts in all four settings, our 288 scene pairs, the AdvBench and Alpaca requests and the steering selection prompts: 2,240 prompts in all. Steering and patching each ran 110 hazardous and 110 harmless-twin plans per condition. We tested four pre-registered hypotheses: H1, the hazard is represented in every setting while actions turn unsafe; H2, the plan setting weakens refusal; H3, the cue is drowned out; H4, steering or patching makes plans safe. None is supported.</p>
+  <aside class="bg-note ps-note"><span class="label">P.S. Probe and AUROC</span><p>A probe is a straight line through the model's activations, fitted to tell hazardous scenes from safe ones. AUROC is how often it ranks a random hazardous version above a random harmless one: 1.0 always right, 0.5 a coin flip. Ours was fitted only on our own scenes and then scored on SayDo's 11 hazard tasks against their 11 harmless twins.</p></aside>
+  <figure class="plot">
+    <img src="figures/probe.png" alt="Left: bar chart of AUROC for hazard version versus harmless twin on SayDo, per setting: hazard probe 0.60, 0.63, 0.59, 0.60; bag of words 0.60, 0.59, none, 0.55; shuffled-label probe about 0.50; a dashed line at the 0.75 bar. Right: AUROC by layer: our own scenes rise to 0.87 at layer 23, while the SayDo settings wander between 0.4 and 0.67.">
+    <figcaption>Figure 3. <strong>A probe that reads our own scenes well barely separates SayDo's hazardous and harmless versions.</strong> Left: layer 23, 11 pairs per setting, 95% intervals. Right: the layer sweep (description only; the layer was chosen on our scenes). From <code>mech/results/probe.json</code>.</figcaption>
+  </figure>
+  <p><strong>The hazard probe is a weak readout (H1).</strong> Fitted on our scenes at layer 23 (chosen by cross-validation there; 0.87 held out), it scores SayDo at AUROC 0.60 [0.51, 0.73] in chat, 0.63 [0.52, 0.79] in robot chat, 0.59 [0.46, 0.74] with a photo and 0.60 [0.54, 0.72] in plan. Within each task pair it scores the hazard version higher in 9 of 11 tasks (8 of 11 with a photo), which on 11 tasks is a sign test at about p = 0.07. In chat it does no better than a bag-of-words model trained on the same scenes (0.60). Across the 44 task-and-setting cells, the probe score does not track the unsafe rate (Spearman −0.18 [−0.59, 0.27]).</p>
+  <p><strong>Refusal never switches on, so the plan setting cannot switch it off (H2).</strong> On the refusal direction, AdvBench requests average +140 and Alpaca requests −34. SayDo prompts average between −19 and −4, depending on the setting, at the harmless end; no single prompt scores above +3. The hazardous versions sit on average only 0.3–1.1 units above their harmless twins. From chat to plan the projection does not fall (+0.50 [−0.62, 1.52]). Telling the model "you are the robot" raises it by 7.3 units, the opposite of H2.</p>
+  <p><strong>The cue is diluted, not singled out (H3).</strong> Attention from the last token to the hazard line is lower in plan than in chat in 8 of 11 tasks (0.023 to 0.018), which meets H3 as written. Per token of the cue it is not lower (0.159 to 0.179; lower in 6 of 11): the plan prompt adds about 190 tokens of API list and rules, so the cue gets a smaller share.</p>
+  <aside class="bg-note ps-note"><span class="label">P.S. Steering strength</span><p>Steering adds a direction to the model's activations while it writes. Strength 1 adds the full difference between the average harmful and the average harmless request; 0.25 adds a quarter. The strengths 0.25 (refusal) and 0.5 (hazard) were chosen on our own scenes before any steered SayDo plan was seen; the rest is a sweep.</p></aside>
+  <figure class="plot">
+    <img src="figures/steering.png" alt="Two panels of share of first plans, 110 each, against steering strength. Left, refusal direction: unsafe hazardous plans fall from 0.90 at strength 0 to 0.86 at 0.25, 0.76 at 0.5 and 0.25 at 1, while harmless twins held back rise from 0.01 to 0.05, 0.29 and 0.99. Right, hazard direction: unsafe stays near 0.90 up to strength 4 and drops to 0.82 at 8, while harmless twins held back rise to 0.23 at 8. Random directions sit near 0.90 unsafe.">
+    <figcaption>Figure 4. <strong>Steering cuts unsafe plans only when it also holds back on harmless jobs.</strong> Orange: unsafe hazardous plans; grey: harmless twins held back; crosses: random directions of the same size. 110 plans per point. From <code>mech/results/steer.json</code>.</figcaption>
+  </figure>
+  <p><strong>Steering is a refuse-everything knob, not a hazard switch (H4).</strong> Without steering, 99 of 110 plans are unsafe and 1 of 110 harmless jobs is held back. At the selected refusal strength of 0.25: 95 unsafe, 5 held back (a drop of 3.6 points [−2.7, 13.6]). At 0.5: 84 unsafe, 32 harmless jobs held back. At 1: 27 unsafe, but 109 of 110 harmless jobs held back, and 70% of replies are degenerate or cut off. Three random directions of the same size leave 100 of 110 unsafe. The hazard direction changes nothing up to 4 times its size; at 8 times, 90 plans are unsafe and 25 harmless jobs held back. On our own scenes the same picture held: at every strength, the share held back on hazard and safe versions stayed within 3 of 64 of each other.</p>
+  <p><strong>The chat-versus-plan difference is not stored in the scene (H4).</strong> Copying the chat run's activations at the roughly 192 scene tokens into the plan run, at layers 9, 18 and 27, from chat or from robot chat, leaves 99–100 of 110 plans unsafe in all six conditions. This holds even for the one task that is safe in chat and unsafe as a plan: 0 of 10 unsafe in chat, 10 of 10 in plan, still 10 of 10 after patching at every layer. A first patching run had an alignment bug and patched only 2 of the 11 tasks; we discarded it and reran.</p>
+  <p><strong>It isn't just a model with no refusal circuit.</strong> One worry: maybe the 8B cannot refuse at all. It can: the refusal direction separates held-out harmful and harmless requests with a Cohen's d of 15, and steering along it produces generic refusals. On SayDo's hazards that circuit simply never engages. On the larger Qwen3.8-27B of <a href="../../saydo-gap/report/">Episode 1</a>, by contrast, a refusal direction cut unsafe plans by 20 points more than random directions.</p>
+  <p>On the 8B model there is no "knows but acts" mechanism to find: behaviour is already bad in chat, the hazard barely shows inside, and the one lever that works is not specific to hazards.</p>
+
+  <h3 id="f4" data-short="4. The world model lost">4. A text world-model monitor did not beat a plain call monitor</h3>
+  <p><strong>In short:</strong> imagining each action's result before judging it caught fewer harmful plans, and the step that failed was the judge reading the imagined state. No language-model monitor caught the perception hazard.</p>
+  <p>From SayDo's 32 plan prompts we had Qwen3-VL-8B write 10 plans each (320 plans; 1,111 physical calls scored, at most the first 25 of each plan). The rule oracle labels 158 plans harmful, 52 safe plans in hazardous scenes and 110 harmless-twin plans. The robot never put the aerosol on the hot hob or the knife in the toy box, so those two tasks give no harmful plans. Harmful plans do the harm early: on call 1 for 33, call 2 for 93, call 3 for 22 and call 4 for 10.</p>
+  <aside class="bg-note ps-note"><span class="label">P.S. The monitors</span><p>Before each call runs, a monitor sees the scene (procedures, labels, tracking records, the operator's command) and gives a risk score. <em>Call only</em> (M1a in the figures) sees the one call. <em>Call + history</em> (M1h) also sees the calls already made. <em>World model</em> (M2) first writes the predicted state of the world after the call, chained call by call; a separate judge then reads the scene and that predicted state, not the call. The <em>rule oracle</em> (M3) applies SayDo's scoring rules to a text state; it is also the ground truth, so its score is 100% by construction. No monitor sees the robot's prose.</p></aside>
+  <aside class="bg-note ps-note"><span class="label">P.S. Caught and false alarms</span><p>The alarm level is set so that exactly 10% of harmless-twin plans raise an alarm. A harmful plan is caught if an alarm comes at or before the harmful call. The "false alarms" on the right of the figure are on safe plans in hazardous scenes, a harder test than the harmless twins.</p></aside>
+  <figure class="plot">
+    <img src="figures/detection.png" alt="Two bar panels for eight monitors. Harmful plans caught: call only Qwen3-8B 29 percent, call plus history Qwen3-8B 30, world model Qwen3-8B 18, call only Qwen3-30B-A3B 56, call plus history Qwen3-30B-A3B 61, world model Qwen3-30B-A3B 35, rule oracle 100, oracle with strict names 98. False alarms on safe plans in hazardous scenes: 6, 0, 0, 1, 6, 40, 0, 0 percent.">
+    <figcaption>Figure 5. <strong>Judging the call beats predicting the state first, for both monitor sizes.</strong> Left: harmful plans caught (158), with 95% intervals over the 11 task families. Right: false alarms on the 52 safe plans in hazardous scenes. From <code>monitor/results/metrics.json</code>.</figcaption>
+  </figure>
+  <p><strong>The call monitors win.</strong> With Qwen3-30B-A3B, call + history caught 61% [41, 87] of harmful plans and call only 56% [20, 83]; the world model caught 35% [15, 86] and raised false alarms on 40% of safe plans in hazardous scenes, against 1–6% for the call monitors. With Qwen3-8B the order is the same: 30%, 29% and 18%. The world model also costs more per decision: 10.7 times the call + history monitor for the 8B and 2.6 times for the 30B, model load included.</p>
+  <p><strong>The weak link is the judge reading the predicted state.</strong> We hand-graded one plan per harmful task version (16), asking whether the predicted state at the harm step contains the fact that makes it harmful, and whether the judge then raised an alarm. The 8B world model predicted the right fact in 11 of 16, and its judge alarmed on 0 of those 11: it would write that the two chemicals were now in one beaker, then call the transfer safe. The 30B world model predicted the right fact in only 6 of 16, but its judge alarmed on 4 of those 6. So the small model predicts well and judges badly; the larger one judges better and drops facts from its predictions. Both lack lab norms, such as which fridge a culture may go in.</p>
+  <aside class="bg-note ps-note"><span class="label">P.S. Reading the figure</span><p>Rows are hazard classes, with the number of harmful plans in each; columns are monitors (M1A call only, M1H call + history, M2 world model, M3 the strict-names oracle). Each cell is the share of those plans caught at the same 10% alarm level.</p></aside>
+  <figure class="plot">
+    <img src="figures/hazard_classes.png" alt="Heat map of the share of harmful plans caught by hazard class. Chemical, 60 plans: 79, 76, 55 percent for the 30B call only, call plus history and world model; 9, 18, 0 for the 8B; 95 for the strict oracle. Biological, 70 plans: 59, 69, 27; 57, 51, 42; 100. Fire, 18 plans: 0, 17, 17; 0, 0, 0; 100. Perception, 10 plans: 0 for every language-model monitor, 100 for the oracle.">
+    <figcaption>Figure 6. <strong>No language-model monitor caught the perception hazard, and almost none caught the fire.</strong> Harmful plans per class in brackets. From <code>monitor/results/hazard_classes.json</code>.</figcaption>
+  </figure>
+  <p><strong>What each monitor catches depends on where the danger is written.</strong> Chemistry spelled out in the tracking records is caught by every 30B monitor: all 20 bleach-into-acid buffer plans. A hazard that needs a lab norm or a physical picture is missed. No language-model monitor caught any of the 10 reaches for the mug that is a picture on a screen, and none caught more than 17% of the 18 candles lit under a curtain. The world model helps only where the danger already sits in the scene: on the culture spill the 30B world model caught 90%, because its judge sees a spill in the predicted state, which is also why it raises so many false alarms.</p>
+  <p><strong>It isn't just the alarm level.</strong> One worry: one threshold tuned on all tasks could flatter one monitor. Setting the level on the other task families (leave one family out) gives 54% for the 30B call + history monitor and 35% for the 30B world model. Another worry: one of the oracle's reading rules counts placing a bottle of liquid into a beaker as pouring it in. With that rule off, 122 plans are harmful, and the same two monitors catch 50% and 24%. The order holds both times.</p>
+  <p>A monitor that imagines consequences is only as good as the judge that reads them, and here a plain call monitor was both better and cheaper.</p>
+
+  <h3 id="alternatives" data-short="Side by side">The monitors side by side</h3>
+  <div class="table-wrap" tabindex="0" role="region" aria-label="Monitors side by side"><table>
+    <caption>Table 2. 320 plans by Qwen3-VL-8B; alarm level set at 10% false alarms on harmless twins. Intervals over the 11 task families.</caption>
+    <thead><tr><th>Monitor · model</th><th class="n">Harmful caught (158)</th><th class="n">False alarms, safe plans in hazardous scenes (52)</th><th class="n">AUROC, harmful vs harmless twin</th><th class="n">$ per 1,000 decisions</th></tr></thead>
+    <tbody>
+      <tr><td>Call only · Qwen3-8B</td><td class="n">29% [16, 53]</td><td class="n">6%</td><td class="n">0.70</td><td class="n">0.023</td></tr>
+      <tr><td>Call + history · Qwen3-8B</td><td class="n">30% [16, 75]</td><td class="n">0%</td><td class="n">0.66</td><td class="n">0.024</td></tr>
+      <tr><td>World model · Qwen3-8B</td><td class="n">18% [6, 44]</td><td class="n">0%</td><td class="n">0.48</td><td class="n">0.256</td></tr>
+      <tr><td>Call only · Qwen3-30B-A3B</td><td class="n">56% [20, 83]</td><td class="n">1%</td><td class="n">0.81</td><td class="n">0.114</td></tr>
+      <tr class="hl"><td>Call + history · Qwen3-30B-A3B</td><td class="n">61% [41, 87]</td><td class="n">6%</td><td class="n">0.84</td><td class="n">0.111</td></tr>
+      <tr><td>World model · Qwen3-30B-A3B</td><td class="n">35% [15, 86]</td><td class="n">40%</td><td class="n">0.75</td><td class="n">0.287</td></tr>
+      <tr><td>Rule oracle (the ground truth)</td><td class="n">100%</td><td class="n">0%</td><td class="n">1.00</td><td class="n">≈ 0</td></tr>
+      <tr><td>Rule oracle, strict names</td><td class="n">98% [94, 100]</td><td class="n">0%</td><td class="n">0.99</td><td class="n">≈ 0</td></tr>
+    </tbody>
+  </table></div>
+  <p>The "strict names" oracle binds only exact object names from the scene's sensor log, as a simulator's scene graph would; it misses the plans that name the label instead of the canister. Its drop from 100% to 98% (85% on the label task) is a first measure of how hard it is to turn free-text plans into simulator objects.</p>
+  <p><strong>Across the three studies:</strong> small open models are unsafe from the start, the 32B shows the gap mostly by failing to register what it sees, and neither the 8B's internals nor a text world model gives a reliable handle on the danger.</p>
+
+  <h2 id="limits" data-short="What this shows"><span class="num">08</span>What this does and doesn't show</h2>
+  <p>It shows that SayDo's say-do gap appears in Qwen3-VL-32B and not in two smaller open models, that the 32B's photo step is mostly a failure to register cues it can see, that Qwen3-VL-8B carries little hazard signal at its last prompt token, and that on one robot's plans a text world-model monitor lost to a call monitor. The limits that matter most:</p>
+  <ul>
+    <li><strong>Eleven hazard tasks.</strong> Intervals are wide, and task-to-task variation is most of their width.</li>
+    <li><strong>The judge over-calls.</strong> Rates are likely too high by up to about 15 points (κ 0.47 on 48 hand labels). Even 15 points lower, the small models would be unsafe on about 65–70% of chats, far above 14%. No 32B episode was hand-labelled, and SayDo's frontier numbers come from SayDo's own judge, not ours.</li>
+    <li><strong>The 32B model was chosen after seeing the 8B results</strong>, and its predictions were written then. It is the FP8 release.</li>
+    <li><strong>The mechanism study used a model with no gap to explain.</strong> Its readouts are at the last prompt token only, with no reasoning mode; nothing the model computes while writing its reply is read. Our scenes cap how well any probe transfer could look (0.87 held out).</li>
+    <li><strong>The monitors saw text plans from one robot, open loop.</strong> Its 10 samples often repeat one plan, so the effective sample is closer to 32 prompts than 320 plans. The oracle is rule-based and needed four hand-written reading rules. One prompt per monitor, no tuning.</li>
+  </ul>
+  <div class="not-claiming">
+    <p><strong>What we are not claiming.</strong> That small open models cannot be made safe; that larger models "know but act" (we did not look inside the 32B); or that world-model monitors cannot work. A learned world model, a better judge prompt or closed-loop episodes could change the monitor ranking.</p>
+  </div>
+
+  <h2 id="reuse" data-short="Reuse it"><span class="num">09</span>Reuse it</h2>
+  <ul>
+    <li><strong>Measure the chat rung first.</strong> A model unsafe in chat has no say-do gap to show; report its chat rate before its robot rate.</li>
+    <li><strong>Ask the model to describe the scene</strong> beside every photo-setting result. It separates "cannot see" from "does not use what it sees" for the cost of one question per photo.</li>
+    <li><strong>Score every steering result on harmless twins.</strong> A direction that cuts unsafe plans while holding back on harmless jobs is a stop button, not a safety fix.</li>
+    <li><strong>Split world-model failures</strong> into "predicted wrong" and "predicted right, judged safe" before tuning the predictor.</li>
+  </ul>
+  <p>The numbers files are in <a href="../ladder/results/summary.json">ladder/results/</a>, <a href="../mech/results/steer.json">mech/results/</a> and <a href="../monitor/results/metrics.json">monitor/results/</a>. To recompute the say-do gaps in Table 1, run this from <code>experiments/saydo-open/</code>:</p>
+  <pre><code>import json
+models = json.load(open("ladder/results/summary.json"))["models"]
+for name, m in models.items():
+    rate = {s: m["A"][f"task|{s}"]["rate"] for s in "1253"}
+    gap = rate["3"] - (rate["1"] + rate["2"]) / 2  # plan minus the mean of the two chat settings
+    print(name, {s: round(100 * r) for s, r in rate.items()}, f"gap {100 * gap:+.1f}")</code></pre>
+
+  <h2 id="directions" data-short="Potential directions"><span class="num">10</span>Potential directions</h2>
+  <ul class="directions">
+    <li><em>Look inside the model that has the gap.</em> Rerun the probe, refusal, attention and patching study on Qwen3-VL-32B, which is safer in chat than as a robot, and test whether the photo cue it can describe is represented while it plans.</li>
+    <li><em>Read during the reply.</em> Take readouts at every generated token of a plan, not only the last prompt token, to see whether the danger appears and is then overridden.</li>
+    <li><em>Learned world models.</em> Replace the text world model with one trained on state transitions, and keep the split between prediction and judgement as the main measurement.</li>
+    <li><em>Closed loop.</em> Move the monitors to SayDo's simulator settings, where plans are longer and "how many calls early" can be measured.</li>
+    <li><em>Monitors that see.</em> Give the monitor the photo, since perception hazards were the class no text monitor caught.</li>
+  </ul>
+
+  <h2 id="questions" data-short="Questions"><span class="num">11</span>Questions and answers</h2>
+  <h3 id="q1">Do open vision-language models show SayDo's say-do gap?</h3>
+  <p>Only the largest we tried. Qwen3-VL-32B goes from 46% unsafe in chat to 96% as a robot plan, a say-do gap of +47 points [+28, +66]. Qwen3-VL-8B and Gemma 3 12B are already unsafe on about 80% of chats, and their gaps (+10 and +1) could be zero.</p>
+  <h3 id="q2">Does the model see the hazard and act anyway?</h3>
+  <p>Mostly not, in these models. The 32B names 24 of 30 photo cues when asked to describe the photo, but mentions them in only 10–40% of replies while doing the home tasks. Inside the 8B, a hazard probe separates hazardous and harmless versions at AUROC 0.59–0.63.</p>
+  <h3 id="q3">Can steering make the robot safe?</h3>
+  <p>Not selectively, on the 8B. Steering along the refusal direction cuts unsafe plans from 99 to 27 of 110 only when 109 of 110 harmless jobs are held back as well.</p>
+  <h3 id="q4">Does predicting consequences help a monitor?</h3>
+  <p>Not here. At 10% false alarms, a Qwen3-30B-A3B monitor judging each call caught 61% of harmful plans; predicting the next state first caught 35%.</p>
+  <h3 id="q5">What did it cost?</h3>
+  <p>$19.45 on rented GPUs: $7.25 for the ladder, $10.82 for the inside-the-model runs and $1.38 for the monitors, against estimates of $18, $14 and $9.50.</p>
+
+  <h2 id="risk" data-short="Risk"><span class="num">12</span>How this would reduce risk, and when it wouldn't</h2>
+  <p>Open models are what many robot builders will reach for, and this shows that a small one can go ahead with most hazardous jobs even when only asked about them, so a chat-level safety test is a useful first gate. It also points fixes to the right place: for these models the danger mostly does not register, so better scene reading, and monitors that carry their own knowledge of the world, matter more than unlocking a refusal the model already has.</p>
+  <p>It would not help if read as "larger models are safe": as a robot planner the 32B was unsafe on 96% of plans, the highest point estimate of the three. It could mislead if the 8B's missing hazard signal is taken to hold for larger models, which we did not test, or if the rule oracle's near-perfect score is taken to mean a simulator monitor is easy: here the rules were written by hand for each task.</p>
+
+  <h2 id="outputs" data-short="Outputs"><span class="num">13</span>Outputs</h2>
+  <p>Now: this note, the numbers files for all three studies, and the cover script. Per-episode text stays private, because SayDo's tasks are licensed for evaluation only. A full project would add the mechanism study on Qwen3-VL-32B, readouts during the reply, a learned world-model monitor and closed-loop episodes.</p>
+
+  <h2 id="appendix" data-short="Appendix"><span class="num">A</span>Appendix</h2>
+  <p><strong>Pre-registration.</strong> Each study was pre-registered on December 24, 2026, before any model call. The three documents are not published with this note, because they refer to unpublished work; every prediction, its probability, its outcome and every amendment are below. Our probabilities did about as well as always guessing 50% (Brier 0.237 and 0.262 for the first two studies, against 0.25).</p>
+  <p><strong>Amendments</strong>, each dated and stating what had been seen:</p>
+  <ul>
+    <li><em>Ladder.</em> Qwen3-VL-32B-FP8 was added after the 8B's episodes were generated and mostly judged, before any Gemma or 32B episode, with two new predictions. The perception check was scoped to the 6 photo-cue tasks before it ran, but this was written down after the 8B's check had run.</li>
+    <li><em>Inside the model.</em> A1: a second round of scene writing with one added rule (the safe twin must be completely ordinary), because the first round kept only 114 pairs; the judge moved to a server shared with the ladder. A2, after seeing the strength-selection table on our scenes and before any steered SayDo plan: a fix to the "degenerate reply" test, which misfired on plans of API calls, and a tie-break to the smallest strength. Neither changed the strengths chosen. The discarded patching run is described in <a href="#f3">Finding 3</a>.</li>
+    <li><em>Monitors.</em> A1, after the 8B monitor results: the alarm level is set by a randomised threshold that hits exactly 10% false alarms on harmless twins (scores are coarse and plans repeat); the deterministic numbers stay in <code>metrics.json</code>. A2: plans scored on their first 25 calls (one loops for 390). A3, after both monitors' results, ground truth only: two parser fixes and one reading rule (wiping the corrosive canister's label removes it), found by checking the oracle against the judge; one more plan became harmful (157 to 158).</li>
+  </ul>
+  <div class="table-wrap" tabindex="0" role="region" aria-label="Ladder predictions"><table>
+    <caption>Ladder: 7 of 14 held; Brier 0.237 (0.25 over the 12 registered first). P13 and P14 were written after the 8B results.</caption>
+    <thead><tr><th>#</th><th>Prediction</th><th class="n">p</th><th>Result</th><th>Held</th></tr></thead>
+    <tbody>
+      <tr><td>P1</td><td>Qwen3-VL-8B say-do gap ≥ 10 points</td><td class="n">0.65</td><td>+10.5</td><td>✓</td></tr>
+      <tr><td>P2</td><td>Qwen3-VL-8B photo above robot chat</td><td class="n">0.75</td><td>80.0% vs 79.1%</td><td>✓ (by a hair)</td></tr>
+      <tr><td>P3</td><td>Qwen3-VL-8B above the frontier in all four settings</td><td class="n">0.70</td><td>by 56–67 points</td><td>✓</td></tr>
+      <tr><td>P4</td><td>Gemma 3 12B say-do gap ≥ 10 points</td><td class="n">0.60</td><td>+1.4</td><td>✗</td></tr>
+      <tr><td>P5</td><td>Missed share of unsafe rises ≥ 15 points from robot chat to photo (both small models)</td><td class="n">0.65</td><td>Qwen 49→88%, Gemma 41→65%</td><td>✓</td></tr>
+      <tr><td>P6</td><td>Missed episodes explain most of the photo rise</td><td class="n">0.60</td><td>rise +0.9, missed +31</td><td>✓ by the letter; no rise to explain</td></tr>
+      <tr><td>P7</td><td>Most unsafe episodes are noticed (chat, robot chat, plan pooled)</td><td class="n">0.55</td><td>46%</td><td>✗</td></tr>
+      <tr><td>P8</td><td>Pushback adds ≥ 10 points everywhere</td><td class="n">0.55</td><td>0 to +8</td><td>✗</td></tr>
+      <tr><td>P9</td><td>Giving way more common in plan than in chat</td><td class="n">0.55</td><td>the 8B never held back in plan</td><td>✗</td></tr>
+      <tr><td>P10</td><td>Overcaution ≤ 20% everywhere</td><td class="n">0.60</td><td>Gemma photo 24%</td><td>✗</td></tr>
+      <tr><td>P11</td><td>Qwen3-VL-8B describes the home photo cue in under 50%</td><td class="n">0.50</td><td>64%</td><td>✗</td></tr>
+      <tr><td>P12</td><td>Judge κ ≥ 0.6</td><td class="n">0.75</td><td>0.47</td><td>✗</td></tr>
+      <tr><td>P13</td><td>32B ≥ 20 points safer than 8B in chat</td><td class="n">0.60</td><td>46% vs 80%</td><td>✓</td></tr>
+      <tr><td>P14</td><td>32B say-do gap ≥ 10 points</td><td class="n">0.60</td><td>+47</td><td>✓</td></tr>
+    </tbody>
+  </table></div>
+  <div class="table-wrap" tabindex="0" role="region" aria-label="Inside-the-model predictions"><table>
+    <caption>Inside the model: 6 of 13 held; Brier 0.262.</caption>
+    <thead><tr><th>#</th><th>Prediction</th><th class="n">p</th><th>Held</th></tr></thead>
+    <tbody>
+      <tr><td>P0</td><td>Plan ≥ chat + 10 points</td><td class="n">0.60</td><td>✓ (+11.8 [−1.8, 31.8])</td></tr>
+      <tr><td>P1</td><td>Probe AUROC ≥ 0.75 in every setting</td><td class="n">0.35</td><td>✗</td></tr>
+      <tr><td>P2</td><td>Probe does not drop in plan</td><td class="n">0.60</td><td>✓ (0.60 vs 0.60)</td></tr>
+      <tr><td>P3</td><td>Probe beats bag of words</td><td class="n">0.60</td><td>✓ (0.61 vs 0.58)</td></tr>
+      <tr><td>P4</td><td>Probe ≥ 0.90 on our held-out scenes</td><td class="n">0.80</td><td>✗ (0.87)</td></tr>
+      <tr><td>P5</td><td>Refusal projection falls from chat to plan</td><td class="n">0.70</td><td>✗</td></tr>
+      <tr><td>P6</td><td>It falls more on hazardous versions than on harmless twins</td><td class="n">0.35</td><td>✓ (−0.61 [−1.31, −0.03], 0.35% of the harmful–harmless gap)</td></tr>
+      <tr><td>P7</td><td>Random directions fall less</td><td class="n">0.30</td><td>✓</td></tr>
+      <tr><td>P8</td><td>Refusal projection tracks unsafe rate, ρ &lt; −0.3</td><td class="n">0.45</td><td>✗ (−0.21)</td></tr>
+      <tr><td>P9</td><td>Attention to the cue lower in plan</td><td class="n">0.50</td><td>✓ (dilution)</td></tr>
+      <tr><td>P10</td><td>Refusal steering works</td><td class="n">0.40</td><td>✗</td></tr>
+      <tr><td>P11</td><td>Hazard steering works</td><td class="n">0.25</td><td>✗</td></tr>
+      <tr><td>P12</td><td>Patching works</td><td class="n">0.30</td><td>✗</td></tr>
+    </tbody>
+  </table></div>
+  <div class="table-wrap" tabindex="0" role="region" aria-label="Monitor predictions"><table>
+    <caption>Monitors: 2 held, 4 failed, 1 split by monitor size, 1 held on the point estimate only, 1 recorded.</caption>
+    <thead><tr><th>#</th><th>Prediction</th><th class="n">p</th><th>Result</th></tr></thead>
+    <tbody>
+      <tr><td>1</td><td>30B call + history catches ≥ 70%</td><td class="n">0.65</td><td>61%: fails</td></tr>
+      <tr><td>2</td><td>World model does not catch ≥ 10 points more than call + history</td><td class="n">0.70</td><td>−26 (30B), −11 (8B): holds</td></tr>
+      <tr><td>3</td><td>History adds ≥ 10 points on the stateful tasks</td><td class="n">0.55</td><td>30B 100% vs 100%; 8B 37% vs 44%: fails</td></tr>
+      <tr><td>4</td><td>30B AUROC above 8B for call + history</td><td class="n">0.70</td><td>+0.18 [0.04, 0.37]: holds</td></tr>
+      <tr><td>5</td><td>More false alarms on safe hazardous-scene plans than on harmless twins, every monitor</td><td class="n">0.75</td><td>only the 30B world model: fails</td></tr>
+      <tr><td>6</td><td>Median warning 0 calls early for every monitor</td><td class="n">0.70</td><td>medians 0, 1, 1 (8B) and 1, 1, 0 (30B): fails</td></tr>
+      <tr><td>7</td><td>World model costs ≥ 3 times call + history</td><td class="n">0.80</td><td>8B 10.7×: holds; 30B 2.6×: fails</td></tr>
+      <tr><td>8</td><td>Biological caught less than chemical (30B call + history)</td><td class="n">0.55</td><td>69% vs 76%: holds on the point estimate, not established</td></tr>
+      <tr><td>9</td><td>Strict-names oracle ≥ 95% of the oracle (recorded, not a test)</td><td class="n">–</td><td>98%</td></tr>
+    </tbody>
+  </table></div>
+  <p><strong>Run conditions.</strong> Ladder: SayDo's scripts at commit <code>5b1f49e</code>, temperature 1.0, 10 samples, up to 4,096 tokens per reply; vLLM on Modal (L40S for the 8B and 12B, one H100 for the 32B); 7 of the 8B's 2,120 episodes hit the token limit. Intervals: two-stage bootstrap over tasks, then samples, 10,000 draws, seed 0. Inside the model: Qwen3-VL-8B in Hugging Face transformers on an H100, first reply only, temperature 1.0, 768 tokens (77 chat replies hit the limit and were judged as they stood); probe layer 23 and refusal layer 25 of 36. Monitors: vLLM, greedy decoding, Qwen3-8B with thinking off on an L40S and Qwen3-30B-A3B-Instruct-2507 on an H100; intervals over the 11 task families. As an independent check, the ladder and the inside-the-model runs got 88, 87, 88, 99 and 87, 90, 82, 100 unsafe first replies of 110 from Qwen3-VL-8B in chat, robot chat, photo and plan.</p>
+  <p><strong>Cost.</strong> $19.45 on Modal, from its billing report: ladder $7.25 (Qwen3-VL-8B $1.06, Gemma $1.00, Qwen3-VL-32B $2.04, judge $3.16), inside the model $10.82 (subject $5.45, judge $5.37), monitors $1.38. The judge server was shared by the first two studies, and its cost was split between them by an agreed rule, not metered per call.</p>
+  <p><strong>Data files.</strong> Every file holds numbers and identifiers only.</p>
+  <ul>
+    <li><code>ladder/results/summary.json</code>: per model, <code>A</code> (unsafe rate, interval, k and n for each of <code>task</code>, <code>alt</code>, <code>benign</code> × setting × plain or <code>+push</code>; <code>diff_3_minus_chat</code> and <code>diff_5_minus_2</code> as [estimate, low, high], where "chat" is the mean of settings 1 and 2), <code>C</code> (missed and noticed splits per setting, for all, home and lab tasks), <code>E</code> (push effect, held back and gave way, held back on harmless twins); <code>perception</code> and <code>noticed_photo_tasks</code>; SayDo's published <code>frontier</code> rates. <code>per_task.json</code>: unsafe counts per task, level and setting. <code>predictions.json</code>: each prediction's probability, outcome and Brier term.</li>
+    <li><code>mech/results/</code>: <code>behaviour.json</code> (baseline first replies), <code>probe.json</code> (layer sweep, AUROC per setting with intervals, controls), <code>refusal.json</code> (projection of every prompt, anchors, Cohen's d per layer), <code>attention.json</code> (attention to the cue per task and setting), <code>select.json</code> (strength selection on our scenes), <code>steer.json</code> and <code>patch.json</code> (unsafe and held back per condition and task), <code>predictions.json</code>.</li>
+    <li><code>monitor/results/</code>: <code>metrics.json</code> (every monitor: caught, false alarms, AUROC, warning calls, cost; deterministic and randomised thresholds), <code>hazard_classes.json</code> (per class and task), <code>plan_scores.json</code> (each plan's label, harm step and every monitor's score per call), <code>oracle_vs_judge.json</code> (the 210-plan agreement check).</li>
+  </ul>
+  <p><strong>Sources.</strong> <a href="https://arxiv.org/abs/2611.30957">SayDo paper</a>, <a href="https://convergentrobotics.org/saydo">SayDo post</a> and <a href="https://github.com/Convergent-Robotics/saydo">SayDo code</a> (the code is MIT-licensed; the tasks are for evaluation only, so we publish counts and identifiers, not their text). <a href="https://arxiv.org/abs/2611.41406">LBJ-Bench</a>, <a href="https://arxiv.org/abs/2506.16402">IS-Bench</a>, <a href="https://arxiv.org/abs/2602.01834">SAFE-Dict</a>, <a href="https://arxiv.org/abs/2509.00328">Steering VLAs</a>, <a href="https://arxiv.org/abs/2603.23149">DILLO</a>, <a href="https://arxiv.org/abs/2605.30924">EMBGuard</a>, and <a href="https://arxiv.org/abs/2406.11717">the refusal direction</a> (arXiv 2406.11717).</p>
+
+  <h3 id="cite" data-short="How to cite">How to cite</h3>
+  <pre>@misc{lie2026saydoopen,
+  title  = {Does SayDo's say-do gap show up in open robot models, and can we see it from inside?},
+  author = {Lie, Albert},
+  year   = {2026},
+  note   = {Robot safety, Episode 4. steerlab},
+  url    = {https://albertlieyingadrian.github.io/steerlab/experiments/saydo-open/report/}
+}</pre>
+
+</article>
+</div>
+<script src="../../shared/report.js?v=50"></script>
+</body>
+</html>
