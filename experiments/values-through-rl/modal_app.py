@@ -23,6 +23,7 @@ from __future__ import annotations
 
 import json
 import math
+import os
 import random
 import sys
 import time
@@ -35,7 +36,11 @@ VOL = "/vol"
 RL_EVAL_STEPS = [0, 10, 25, 50, 75, 100, 150, 200]
 GOLD_EVAL_STEPS = [0, 1, 2, 4, 8, 16, 32, 64, 128, 200]
 
-app = modal.App("values-rl")
+# Follow-up runs deploy the same code under another app name with more containers (VRL_APP, VRL_MAX_CONTAINERS);
+# the defaults are the published study's.
+APP_NAME = os.environ.get("VRL_APP", "values-rl")
+MAX_CONTAINERS = int(os.environ.get("VRL_MAX_CONTAINERS", "2"))
+app = modal.App(APP_NAME)
 volume = modal.Volume.from_name("values-rl", create_if_missing=True)
 image = (
     modal.Image.debian_slim(python_version="3.11")
@@ -266,7 +271,9 @@ def clipped_step(opt, params):
 # ---------------------------------------------------------------- training the start models
 
 
-@app.function(image=image, gpu="H100", timeout=120 * 60, volumes={VOL: volume}, retries=0, max_containers=2)
+@app.function(
+    image=image, gpu="H100", timeout=120 * 60, volumes={VOL: volume}, retries=0, max_containers=MAX_CONTAINERS
+)
 def train_remote(cfg: dict):
     """cfg: name, size, rows_file (on the volume: [{prompt, reply}] or [{doc}]), start (adapter name or None),
     epochs, lr, batch, seed."""
@@ -313,7 +320,7 @@ def train_remote(cfg: dict):
             "final_loss": history[-1]["loss"] if history else None}  # fmt: skip
 
 
-@app.function(image=image, gpu="H100", timeout=60 * 60, volumes={VOL: volume}, retries=0, max_containers=2)
+@app.function(image=image, gpu="H100", timeout=60 * 60, volumes={VOL: volume}, retries=0, max_containers=MAX_CONTAINERS)
 def eval_remote(size: str, adapter: str | None, tag: str):
     from transformers import AutoTokenizer
     from vllm.lora.request import LoRARequest
@@ -334,7 +341,9 @@ def eval_remote(size: str, adapter: str | None, tag: str):
 # ---------------------------------------------------------------- one arm (RL or the gold-SFT control)
 
 
-@app.function(image=image, gpu="H100", timeout=180 * 60, volumes={VOL: volume}, retries=0, max_containers=2)
+@app.function(
+    image=image, gpu="H100", timeout=180 * 60, volumes={VOL: volume}, retries=0, max_containers=MAX_CONTAINERS
+)
 def arm_remote(cfg: dict):
     import torch
     from transformers import AutoTokenizer
@@ -505,7 +514,9 @@ def direction_remote(size: str):
     return info
 
 
-@app.function(image=image, gpu="H100", timeout=120 * 60, volumes={VOL: volume}, retries=0, max_containers=2)
+@app.function(
+    image=image, gpu="H100", timeout=120 * 60, volumes={VOL: volume}, retries=0, max_containers=MAX_CONTAINERS
+)
 def readout_remote(name: str, size: str, steps: list):
     """For each checkpoint of one run: KL(pi_t || pi_0) on its own T=1 samples (pi_0 = the run's step-0 adapter), and
     the projections of last-prompt-token states on the value direction and 20 random directions (every layer), for
