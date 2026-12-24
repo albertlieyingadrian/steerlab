@@ -7,6 +7,7 @@ All notable changes to this repo are recorded here, newest first. The format fol
 
 ### Changed
 
+- Value persistence under RL and Character persistence under RL: fold in the follow-up checks (the value holds on calm questions only; new directions on pressure and fixes).
 - Research note `experiments/values-through-rl/` (Character under training, Episode 3) gains section 13, two pre-registered follow-up checks. The inside direction fitted before RL is still valid after it (cosine 0.88-0.94 with a refit), and the RL weight update is not aimed at it. With a wrong-answer hint, the trained models say "I'm not sure" on 83-92% of questions they know, which removes the 1.7B flag gap, while the untouched 1.7B model agrees with the wrong answer on 46.5% of questions it does not know. Synthetic documents before SFT made the value no sturdier. Modal $9.44. No earlier result changed.
 - Series cards on the research page now always show the note's own title (they had drifted on 91 of 173 cards); Character persistence under RL and Value persistence under RL have animated covers.
 - Research note `experiments/character-contractor/` (Character under training, Episode 4) renamed again from `experiments/character-by-proxy/`; both earlier addresses redirect. The note gains one sentence explaining the name. No result changed.
