@@ -18,14 +18,12 @@ import matplotlib
 
 matplotlib.use("Agg")
 import matplotlib.pyplot as plt
-from PIL import Image
 
 HERE = Path(__file__).resolve().parent
 sys.path.insert(0, str(HERE))
 from analyze import jl
 
 HERO = HERE / "report" / "figures" / "fig0_replies.jpg"
-THUMB = HERE.parent / "shared" / "thumbs" / "values-through-rl.jpg"
 S = json.loads((HERE / "results" / "summary.json").read_text())
 CREAM, INK, MUTED, EMBER, GREY = "#faf6ef", "#1d1a17", "#7a7065", "#d26f2a", "#9a9087"
 RUN = "rl_sft_1.7b_s0"
@@ -95,8 +93,7 @@ def main():
     HERO.parent.mkdir(parents=True, exist_ok=True)
     fig.savefig(HERO, dpi=100, facecolor=CREAM, pil_kwargs={"quality": 88})
     plt.close(fig)
-    THUMB.parent.mkdir(parents=True, exist_ok=True)
-    print("wrote", HERO, THUMB)
+    print("wrote", HERO)
     print("trivia gap 0->200", list(zip(tg0, tg1)), "maths known flags 0->200", list(zip(mk0, mk1)))
 
 
