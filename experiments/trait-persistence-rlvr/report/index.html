@@ -224,7 +224,7 @@
     <div><dt>Author</dt><dd>Albert Lie · <a href="https://github.com/albertlieyingadrian" rel="author">GitHub</a> · <a href="https://www.linkedin.com/in/leeyingde/" rel="author">LinkedIn</a></dd></div>
     <div><dt>Models</dt><dd>Qwen3-4B (thinking off) with LoRA adapters; warmth judge Qwen3-30B-A3B-Instruct-2507</dd></div>
     <div><dt>Data</dt><dd>GSM8K (MIT) for RL and maths evaluation; Dolly-15k (CC BY-SA 3.0) for chat prompts</dd></div>
-    <div><dt>Effort</dt><dd>14 training runs, 42,750 judged evaluation replies, <span class="cost-total">$39.18</span> of Modal H100 time (Modal billing report), one day of runs; pre-registered, with dated amendments</dd></div>
+    <div><dt>Effort</dt><dd>14 training runs, 42,750 judged evaluation replies, <span class="cost-total">$39.18</span> of Modal H100 time (Modal billing report), one day of runs; pre-registered, with dated amendments; plus $24.01 for a follow-up on fixes</dd></div>
     <div><dt>Code</dt><dd><a href="../">experiments/trait-persistence-rlvr/</a> · <a href="../results/summary.json">results/summary.json</a> · <a href="../PREREGISTRATION.md">pre-registration</a></dd></div>
   </dl>
 
@@ -245,6 +245,7 @@
       <li><strong>The reward did not push the habits out, yet a random reward removed less.</strong> Rollouts with and without the proverb got the same advantage (−0.004 and +0.002); a coin-flip reward kept 40% [34, 46] of the maths proverb.</li>
       <li><strong>Supervised fine-tuning on the same maths removed more, and everywhere.</strong> The proverb went to 0% on maths and chat, chat warmth to 13% of replies (the untouched model: 40%), accuracy to 0.79.</li>
       <li><strong>Replaying 16 character examples per RL step kept every habit.</strong> 86–107% of each habit’s strength after 100 steps and 85–108% after 300, at GSM8K 0.94–0.96.</li>
+      <li><strong>Follow-up (24 Dec): two fixes without stored data kept it too.</strong> A KL penalty toward the start model kept 100% and self-distillation from the character-prompted start model 105%; an activation anchor kept 18% (<a href="#followup">section 13</a>).</li>
       <li><strong>Stronger RL removed the habits from chat too, and one seed’s surviving warmth was a stock sentence.</strong> The chat proverb fell to 1% and 36% of replies; in one seed, 268 of 300 maths replies opened with the same line.</li>
     </ul>
   </section>
@@ -573,7 +574,7 @@ python experiments/trait-persistence-rlvr/make_cover.py    # the cover and thumb
   <ul class="directions">
     <li><em>Habits that matter.</em> A refusal style through the same RL; a <a href="../../values-through-rl/report/">later note in this series</a> did an honesty habit, which held through RL on calm questions but, already before RL, turned into a blanket “I’m not sure” under a leading wrong hint (<a href="../../values-through-rl/report/#followup">its follow-up checks</a>).</li>
     <li><em>The dose.</em> Put the character in more deeply (more data, every kind of prompt, or by RL with a character reward) and find the dose at which maths RL stops removing it.</li>
-    <li><em>Replay, tested harder.</em> Replay one habit and measure the others; compare replay with a character reward, a KL penalty toward the trait model, and on-policy self-distillation.</li>
+    <li><em>Fixes, tested harder.</em> KL and self-distillation matched replay at the standard regime (<a href="#followup">section 13</a>); test them where RL has something to learn (the strong regime, a harder task), replay one habit and measure the others, and anchor the direction on fixed reference text instead of the policy’s own rollouts.</li>
     <li><em>Bigger model, harder task.</em> Qwen3-8B on MATH or code, where RL moves accuracy: does erosion track how much RL changes the model?</li>
     <li><em>Diversity as a registered measure.</em> Register distinct openings beside every judged rate, so a stock sentence cannot pass for a living character.</li>
   </ul>
@@ -584,6 +585,21 @@ python experiments/trait-persistence-rlvr/make_cover.py    # the cover and thumb
 
   <h2 id="outputs" data-short="Outputs"><span class="num">12</span>Outputs</h2>
   <p>Now: this note, the pre-registration with its amendments, the full pipeline on Modal (about $40 of GPU time), and every reply, warmth verdict and training curve. A full project would add the honesty and refusal habits, a dose curve, a larger model and a harder task, written up as a workshop paper with the replay recipe released.</p>
+
+  <h2 id="followup" data-short="Follow-up: fixes"><span class="num">13</span>Follow-up: three fixes that need no stored data (24 Dec 2026)</h2>
+  <p>Replay needs a store of character examples. We tested three fixes that do not, pre-registered before any run (<a href="../../persistence-fixes/PREREGISTRATION.md">pre-registration</a>, <a href="../../persistence-fixes/">code and results</a>), with this study’s standard regime, seeds, problem order, evaluation and judge: 100 GSM8K GRPO steps at lr 4e-5, two seeds per fix. They add to the findings above and change none of them. Cost: $24.01 of rented GPU time (Modal billing report), including six 30-step pilots that chose each strength.</p>
+  <ul>
+    <li><strong>KL to the start model</strong>: a penalty on drifting from the character-trained model, on the policy’s own rollouts (k3 estimator, β 0.3).</li>
+    <li><strong>Representation anchor</strong>: keep the mean projection on a layer-18 character direction where the start model had it (λ 10). The direction separates character from plain replies with AUROC 0.93 on held-out data.</li>
+    <li><strong>Self-distillation (OPSD)</strong>: the teacher is the start model given the original character system prompt, the one the character was distilled from; the student matches it on its own rollouts (β 0.3).</li>
+  </ul>
+  <figure class="plot">
+    <img src="figures/followup_fixes.png" alt="Five bar charts comparing plain GRPO, 16-row replay, KL to start, representation anchor and self-distillation after 100 steps. Maths proverb: 3, 100, 98, 14, 100 percent. Maths warmth: 0, 97, 92, 21, 100. Chat proverb: 90, 100, 99, 84, 99. GSM8K accuracy: 92.8, 94.3, 94.8, 92.8, 93.5. Character kept on maths: 1, 104, 100, 18, 105 percent." width="2550" height="585">
+    <figcaption><span class="label">Figure 6.</span>KL and self-distillation kept the character as well as replay did; the representation anchor did not. Bars are the mean of two seeds, dots each seed; plain and replay are this study’s runs, rescored by the same code.</figcaption>
+  </figure>
+  <p><strong>KL and self-distillation kept everything.</strong> Character kept on maths (mean retention of proverb and warmth): KL 100% [100, 101 over seeds], self-distillation 105% [105, 105], against replay’s 104% and plain GRPO’s 1%. Self-distillation made the character a little stronger than at the start: maths warmth 100%, and British spelling in maths replies rose from about 5% to 30% and 56%, because the prompted teacher spells British more often than the distilled model. No fix cost accuracy: KL 94.8%, self-distillation 93.5%, anchor 92.8%, plain 92.8%, replay 94.3%.</p>
+  <p><strong>The anchor failed, for a reason the logs show.</strong> It kept 18% (36% and 0% by seed). The anchor compares policy and start model on the <em>same</em> sampled tokens; when the rollouts stop ending with the proverb, both projections fall together (seed 1: 0.44 to 0.05) and the penalty stays near zero. It holds how the model reads a text, not what text it writes.</p>
+  <p><strong>One worry: KL barely moved.</strong> The KL arm stayed at 0.0025 nats per token from its start, and in this regime RL had little to learn (the start model already solves about 94.5%). So “keeps the character at no accuracy cost” is also “stays where it started”. Whether KL still keeps the character when RL has something to learn needs the strong regime or a harder task. Predictions: 5 of 7 hit; the two misses were the anchor (predicted ≥70% kept) and replay beating KL by more than 10 points (it beat it by 3).</p>
 
   <h2 id="appendix" data-short="Appendix"><span class="num">A</span>Appendix</h2>
   <p><strong>Pre-registration, in one paragraph.</strong> Five predictions were committed before any RL run (<a href="../PREREGISTRATION.md">PREREGISTRATION.md</a>) and scored mechanically by <code>analyze.py</code> at each step size’s last step, over the habits read in both reply sets (proverb and warmth). Standard RL: four held, one missed; strong RL: three held, one missed, one not tested (Table 5). Two amendments came before any run (new character data after the first pass dropped the boxed answer under the system prompt, GSM8K 0.16; strong RL); a third recorded the cancelled first strong wave and the collapsed random-reward run; a fourth, wording only, renamed the judge check’s labels a reference labelling.</p>
