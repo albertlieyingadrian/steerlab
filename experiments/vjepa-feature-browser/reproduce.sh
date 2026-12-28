@@ -33,6 +33,7 @@ if [[ "${1:-}" != "--local" ]]; then
 fi
 # 4. Scores (C1, S1-S3), the data bundle, screenshots
 run "mkdir -p $X/data/g0 && cp experiments/vjepa-steer-gate/results/effects_vitl*.json $X/data/g0/"   # the steering table
+run "mkdir -p $X/data/n3 && cp -R experiments/vjepa-decoder/results/browser/decoded.json experiments/vjepa-decoder/results/browser/sprites experiments/vjepa-decoder/results/edits_g0_rows.jsonl.gz $X/data/n3/"   # the decoded panel
 run $PY $X/analyze.py --tag main
 run $PY $X/pack.py --tag main
 run "# serve: python3 -m http.server 8765 --directory $X/report/browser"

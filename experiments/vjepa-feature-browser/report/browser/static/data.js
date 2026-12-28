@@ -30,6 +30,8 @@ export class DataSource {
   clip(dict, ds, clip, block) { return this.json(`${dict}/${ds}/c/${clip}.b${block}.json`); }
   surprise(ds, clip) { return this.json(`${ds}/s/${clip}.json`); }
   steer(ds) { return this.json(`${ds}/steer.json`).catch(() => null); }
+  decoded(ds) { return this.json(`${ds}/decoded.json`).catch(() => null); }
+  fileUrl(ds, rel) { return this.url(`${ds}/${rel}`); }
   spriteUrl(ds, clip) { return this.url(`${ds}/sprites/${clip}.jpg`); }
 }
 
