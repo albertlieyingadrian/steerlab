@@ -29,7 +29,7 @@ export class DataSource {
   clips(ds) { return this.json(`${ds}/clips.json`); }
   clip(dict, ds, clip, block) { return this.json(`${dict}/${ds}/c/${clip}.b${block}.json`); }
   surprise(ds, clip) { return this.json(`${ds}/s/${clip}.json`); }
-  walk(ds) { return this.json(`${ds}/walk.json`).catch(() => ({})); }
+  steer(ds) { return this.json(`${ds}/steer.json`).catch(() => null); }
   spriteUrl(ds, clip) { return this.url(`${ds}/sprites/${clip}.jpg`); }
 }
 

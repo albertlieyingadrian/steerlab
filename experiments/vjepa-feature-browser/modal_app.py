@@ -21,6 +21,7 @@ Cost cap: timeout 75 min x $1.95/h x 1 container x 1 try = $2.44 <= the $4 cap; 
 
 from __future__ import annotations
 
+import functools
 import json
 import time
 from pathlib import Path
@@ -143,16 +144,27 @@ class Hooks:
             h.remove()
 
 
-def predict(model, ctx_pixels, hooks=None):
-    """(B, 1024, D): the predictor's guess for tokens 1024-2047 from the 8-frame context (hooks act on that pass)."""
+def predict(model, ctx_pixels, hooks=None, mask_index: int | None = None):
+    """(B, 1024, D): the predictor's guess for tokens 1024-2047 from the 8-frame context (hooks act on that pass).
+
+    Mask token: the checkpoint trains only predictor mask token 0; transformers' default (mask_index=None here) is index
+    1, an all-zero token. The first run (tag "main") used the default; the rerun (tag "mask0") passes 0. The index is
+    routed through the same way as in the steering-gate study (vjepa-steer-gate/modal_app.py, predict)."""
     import torch
 
     B = ctx_pixels.shape[0]
-    with torch.no_grad():
-        context = model(ctx_pixels, skip_predictor=True).last_hidden_state
-        ids_c = [torch.arange(N_CTX, device="cuda")[None].expand(B, -1)]
-        ids_t = [torch.arange(N_CTX, 2 * N_CTX, device="cuda")[None].expand(B, -1)]
-        return model.predictor(encoder_hidden_states=context, context_mask=ids_c, target_mask=ids_t).last_hidden_state
+    P = model.predictor
+    if mask_index is not None:
+        P.embeddings.forward = functools.partial(type(P.embeddings).forward, P.embeddings, mask_index=mask_index)
+    try:
+        with torch.no_grad():
+            context = model(ctx_pixels, skip_predictor=True).last_hidden_state
+            ids_c = [torch.arange(N_CTX, device="cuda")[None].expand(B, -1)]
+            ids_t = [torch.arange(N_CTX, 2 * N_CTX, device="cuda")[None].expand(B, -1)]
+            return P(encoder_hidden_states=context, context_mask=ids_c, target_mask=ids_t).last_hidden_state
+    finally:
+        if mask_index is not None:
+            del P.embeddings.forward
 
 
 # --- new for the browser -----------------------------------------------------------------------------------------------
@@ -195,6 +207,80 @@ def ep5_sets(n_motion: int, n_perm: int, n_nfp: int) -> dict:
         "nfp_speed": [f"cf{s:04d}_{k}" for s in steer[:n_nfp] for k in (0, 1)],
         "removal": [f"m{s:04d}" for s in steer],
     }
+
+
+def removal(model, proc, dicts, sets, out, say, n_removal, n_random, batch, max_features, mask_index):
+    """Step 4: remove each active feature at its block from the 8-frame context pass, against matched random removals;
+    writes out/removal.npz after every clip."""
+    import numpy as np
+    import torch
+
+    active = {}
+    for b in BLOCKS:
+        tab = json.load(open(f"{N1}/results/w1_vitl_b{b}_bsf8_s0.json"))
+        active[b] = [i for i, a in enumerate(tab["active"]) if a][:max_features]
+    spec = np.load(f"{N1}/specs/spec_main_vitl_b23.npz", allow_pickle=True)
+    W = torch.as_tensor(spec["probe_W"], dtype=torch.float32, device="cuda")  # Ep 5's readout: vx, vy, speed
+    bias = torch.as_tensor(spec["probe_b"], dtype=torch.float32, device="cuda")
+    rng = np.random.default_rng(0)
+    rand_dirs = {
+        b: torch.nn.functional.normalize(
+            torch.as_tensor(rng.standard_normal((256, n_random, 1024)), dtype=torch.float32, device="cuda"), dim=-1
+        )
+        for b in BLOCKS
+    }
+    shape = lambda b, *e: (len(active[b]), 1 + n_random, n_removal, *e)  # noqa: E731
+    rel = {b: np.full(shape(b), np.nan, np.float32) for b in BLOCKS}
+    read = {b: np.full(shape(b, 3), np.nan, np.float32) for b in BLOCKS}
+    norms = {b: np.zeros((len(active[b]), n_removal), np.float32) for b in BLOCKS}
+    base_read = np.zeros((n_removal, 3), np.float32)
+    for ci, cid in enumerate(sets["removal"][:n_removal]):
+        rgb, mask = load_ep5_clip(cid)
+        fut = torch.as_tensor(dilate(object_tokens(mask))[4:].reshape(-1), device="cuda")
+        ctx = to_pixels(proc, rgb).cuda()[:, :8]
+        with Hooks(model) as hk, torch.no_grad():
+            g0 = predict(model, ctx, hk, mask_index)[0]
+            Hc = {b: hk.captured[b][0].clone() for b in BLOCKS}  # (1024, D) context-pass block outputs
+        base_read[ci] = (W @ g0[fut].mean(0) + bias).cpu().numpy()
+        n0 = g0[fut].norm()
+        for b in BLOCKS:
+            m, mean, scale_b = dicts[b]
+            with torch.no_grad():
+                z = m.encode((Hc[b] - mean) * scale_b)  # (1024, 256, 8)
+                atoms = m.W_dec.view(256, 8, -1)
+                adds, keys = [], []
+                for fi, f in enumerate(active[b]):
+                    contrib = (z[:, f] @ atoms[f]) / scale_b  # (1024, D) in the block's raw space
+                    rown = contrib.norm(dim=-1, keepdim=True)
+                    norms[b][fi, ci] = float(rown.mean())
+                    adds.append(-contrib)
+                    keys.append((fi, 0))
+                    for r in range(n_random):
+                        adds.append(-rown * rand_dirs[b][f, r][None])
+                        keys.append((fi, 1 + r))
+            for i in range(0, len(adds), batch):
+                chunk = torch.stack(adds[i : i + batch])
+                with Hooks(model) as hk:
+                    hk.add = {b: chunk}
+                    g = predict(model, ctx.expand(len(chunk), -1, -1, -1, -1), hk, mask_index)
+                d = ((g[:, fut] - g0[fut][None]).flatten(1).norm(dim=1) / n0).cpu().numpy()
+                rd = (g[:, fut].mean(1) @ W.T + bias).cpu().numpy()
+                for j, (fi, c) in enumerate(keys[i : i + batch]):
+                    rel[b][fi, c, ci] = d[j]
+                    read[b][fi, c, ci] = rd[j]
+        say("removal clip", ci + 1, "/", n_removal)
+        np.savez(
+            out / "removal.npz",
+            blocks=np.array(BLOCKS),
+            ids=np.array(sets["removal"][:n_removal]),
+            n_done=ci + 1,
+            base_read=base_read,
+            **{f"active_b{b}": np.array(active[b]) for b in BLOCKS},
+            **{f"rel_b{b}": rel[b] for b in BLOCKS},
+            **{f"read_b{b}": read[b] for b in BLOCKS},
+            **{f"norm_b{b}": norms[b] for b in BLOCKS},
+        )
+        volume.commit()
 
 
 @app.function(image=image, gpu="L40S", cpu=4, memory=49152, timeout=TIMEOUT_MIN * 60, volumes={VOL: volume})
@@ -293,73 +379,80 @@ def export(
     volume.commit()
     del dense
 
-    # 4: removal vs matched random removals -----------------------------------------------------------------------------
-    active = {}
-    for b in BLOCKS:
-        tab = json.load(open(f"{N1}/results/w1_vitl_b{b}_bsf8_s0.json"))
-        active[b] = [i for i, a in enumerate(tab["active"]) if a][:max_features]
-    spec = np.load(f"{N1}/specs/spec_main_vitl_b23.npz", allow_pickle=True)
-    W = torch.as_tensor(spec["probe_W"], dtype=torch.float32, device="cuda")  # Ep 5's readout: vx, vy, speed
-    bias = torch.as_tensor(spec["probe_b"], dtype=torch.float32, device="cuda")
-    rng = np.random.default_rng(0)
-    rand_dirs = {
-        b: torch.nn.functional.normalize(
-            torch.as_tensor(rng.standard_normal((256, n_random, 1024)), dtype=torch.float32, device="cuda"), dim=-1
+    removal(model, proc, dicts, sets, out, say, n_removal, n_random, batch, max_features, None)
+    secs = time.time() - t0
+    say("done", f"{secs:.0f}s", f"~${secs / 3600 * L40S_USD_PER_H:.2f} GPU")
+    with open(f"{VOL}/browser/ledger.jsonl", "a") as fh:
+        fh.write(
+            json.dumps({"tag": tag, "seconds": round(secs), "usd_gpu_est": round(secs / 3600 * L40S_USD_PER_H, 3)})
         )
-        for b in BLOCKS
-    }
-    shape = lambda b, *e: (len(active[b]), 1 + n_random, n_removal, *e)  # noqa: E731
-    rel = {b: np.full(shape(b), np.nan, np.float32) for b in BLOCKS}
-    read = {b: np.full(shape(b, 3), np.nan, np.float32) for b in BLOCKS}
-    norms = {b: np.zeros((len(active[b]), n_removal), np.float32) for b in BLOCKS}
-    base_read = np.zeros((n_removal, 3), np.float32)
-    for ci, cid in enumerate(sets["removal"][:n_removal]):
-        rgb, mask = load_ep5_clip(cid)
-        fut = torch.as_tensor(dilate(object_tokens(mask))[4:].reshape(-1), device="cuda")
-        ctx = to_pixels(proc, rgb).cuda()[:, :8]
-        with Hooks(model) as hk, torch.no_grad():
-            g0 = predict(model, ctx, hk)[0]
-            Hc = {b: hk.captured[b][0].clone() for b in BLOCKS}  # (1024, D) context-pass block outputs
-        base_read[ci] = (W @ g0[fut].mean(0) + bias).cpu().numpy()
-        n0 = g0[fut].norm()
-        for b in BLOCKS:
-            m, mean, scale_b = dicts[b]
+        fh.write("\n")
+    volume.commit()
+    return {"seconds": secs}
+
+
+@app.function(image=image, gpu="L40S", cpu=4, memory=49152, timeout=TIMEOUT_MIN * 60, volumes={VOL: volume})
+def rerun_mask(
+    tag: str = "mask0",
+    mask_index: int = 0,
+    n_removal: int = 16,
+    n_random: int = 5,
+    max_features: int | None = None,
+    n_extra: int | None = None,
+    batch: int = 24,
+):
+    """Predictor-side outputs again with an explicit mask token: the surprise lane for the shown sets (ep5, ep6, ep9)
+    and the removal step. Encoder activations do not depend on the mask token and are not recomputed."""
+    import numpy as np
+    import torch
+
+    t0 = time.time()
+    volume.reload()
+    out = Path(f"{VOL}/browser/{tag}")
+    out.mkdir(parents=True, exist_ok=True)
+    log = open(out / "log.txt", "a")
+
+    def say(*a):
+        msg = f"[{time.time() - t0:7.0f}s] " + " ".join(str(x) for x in a)
+        print(msg, flush=True)
+        log.write(msg + "\n")
+        log.flush()
+
+    model, proc = load_model()
+    norms = model.predictor.embeddings.mask_tokens.flatten(1).norm(dim=1).tolist()
+    say("mask_index", mask_index, "mask token norms", [round(x, 3) for x in norms])
+    dicts = load_dicts()
+    sets = ep5_sets(240, 60, 100)
+    surprise = {}
+    for name in ("ep5", "ep6", "ep9"):
+        if name == "ep5":
+            ids = sets["ep5"][:n_extra]
+            clips = ((cid, load_ep5_clip(cid)[0]) for cid in ids)
+        else:
+            z = np.load(f"{VOL}/browser/extra/{name}.npz")
+            k = len(z["ids"]) if n_extra is None else n_extra
+            ids = [str(i) for i in z["ids"][:k]]
+            clips = ((cid, z["video"][i]) for i, cid in enumerate(ids))
+        S = []
+        for _cid, rgb in clips:
+            pix = to_pixels(proc, rgb).cuda()
             with torch.no_grad():
-                z = m.encode((Hc[b] - mean) * scale_b)  # (1024, 256, 8)
-                atoms = m.W_dec.view(256, 8, -1)
-                adds, keys = [], []
-                for fi, f in enumerate(active[b]):
-                    contrib = (z[:, f] @ atoms[f]) / scale_b  # (1024, D) in the block's raw space
-                    rown = contrib.norm(dim=-1, keepdim=True)
-                    norms[b][fi, ci] = float(rown.mean())
-                    adds.append(-contrib)
-                    keys.append((fi, 0))
-                    for r in range(n_random):
-                        adds.append(-rown * rand_dirs[b][f, r][None])
-                        keys.append((fi, 1 + r))
-            for i in range(0, len(adds), batch):
-                chunk = torch.stack(adds[i : i + batch])
-                with Hooks(model) as hk:
-                    hk.add = {b: chunk}
-                    g = predict(model, ctx.expand(len(chunk), -1, -1, -1, -1), hk)
-                d = ((g[:, fut] - g0[fut][None]).flatten(1).norm(dim=1) / n0).cpu().numpy()
-                rd = (g[:, fut].mean(1) @ W.T + bias).cpu().numpy()
-                for j, (fi, c) in enumerate(keys[i : i + batch]):
-                    rel[b][fi, c, ci] = d[j]
-                    read[b][fi, c, ci] = rd[j]
-        say("removal clip", ci + 1, "/", n_removal)
-        np.savez(
-            out / "removal.npz",
-            blocks=np.array(BLOCKS),
-            ids=np.array(sets["removal"][:n_removal]),
-            n_done=ci + 1,
-            base_read=base_read,
-            **{f"active_b{b}": np.array(active[b]) for b in BLOCKS},
-            **{f"rel_b{b}": rel[b] for b in BLOCKS},
-            **{f"read_b{b}": read[b] for b in BLOCKS},
-            **{f"norm_b{b}": norms[b] for b in BLOCKS},
-        )
-        volume.commit()
+                last = model(pix, skip_predictor=True).last_hidden_state[0]
+            tgt = torch.nn.functional.layer_norm(last[N_CTX:], (last.shape[-1],))
+            pred = predict(model, pix[:, :8], None, mask_index)[0]
+            S.append((pred - tgt).abs().mean(-1).half().cpu().numpy())
+        surprise[name] = (ids, np.stack(S))
+        say("surprise", name, len(ids))
+    np.savez(
+        out / "surprise.npz",
+        **{f"ids_{k}": np.array(v[0]) for k, v in surprise.items()},
+        **{f"s_{k}": v[1] for k, v in surprise.items()},
+        mask_index=mask_index,
+    )
+    volume.commit()
+    if n_extra is not None:
+        sets = {k: v[:n_extra] for k, v in sets.items()}
+    removal(model, proc, dicts, sets, out, say, n_removal, n_random, batch, max_features, mask_index)
     secs = time.time() - t0
     say("done", f"{secs:.0f}s", f"~${secs / 3600 * L40S_USD_PER_H:.2f} GPU")
     with open(f"{VOL}/browser/ledger.jsonl", "a") as fh:

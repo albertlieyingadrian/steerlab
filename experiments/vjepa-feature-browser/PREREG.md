@@ -104,3 +104,14 @@ plus dictionary encoding of all 2,048 tokens at five blocks (≈ 10 min), about 
 - **What changes.** Nothing in the scores: S2 is reported as run (26 of 44), with this caveat in the note and on the
   browser's removal, steering and surprise panels. C1 and S1 use encoder features only and are unaffected. A rerun of
   removal with index 0 is listed as a direction.
+
+## Amendment 3 (2026-12-28, the rerun Amendment 2 listed; changes S2's numbers, not its rule)
+
+- **What ran.** The removal step (same 16 clips, same 5 random directions per feature, same rule) and the surprise lane
+  again, with predictor mask token 0 (`rerun_mask`, tag `mask0`). Encoder activations, C1, S1 and S3 do not use the
+  predictor and were not recomputed.
+- **What is reported.** S2 is now scored on the rerun: 28 of 44 matter (64%), so it is still missed. The first run
+  (26 of 44, 59%) is kept in `results/summary.json` as `S2_mask1` and per feature as `removal_mask1`, and in the
+  note's appendix.
+- **Steering panel.** The browser's Ep 5 steering walk (mask token 1) is replaced by the steering-gate study's table
+  (mask token 0; `vjepa-steer-gate/results/effects_vitl*.json`, readout `fc-sal_mask0`).

@@ -8,7 +8,7 @@ dictionary (note 2's per-patch SAE, v2) plugs in by serving the same paths:
   manifest.json                          model, dictionaries, datasets, grid, summary counts
   <ds>/clips.json                        clip list with labels; sprites at <ds>/sprites/<clip>.jpg (4 x 4 frames)
   <ds>/s/<clip>.json                     predictor surprise per future tubelet and per token
-  ep5/walk.json                          nearest real clips along Ep 5's steering pushes
+  ep5/steer.json                         the steering gate's table: edit vs random, by layer (mask token 0)
   <dict>/features.json                   one record per feature: scores, controls, map position, neighbours
   <dict>/<ds>/f/<feature>.json           per feature and dataset: histogram, every clip's trace, top + quantile clips
   <dict>/<ds>/c/<clip>.b<block>.json     per clip and block: feature lanes (trace + heatmap), top-2 features per patch
@@ -163,57 +163,34 @@ def extra_clips(name, ids):
     return out
 
 
-def walk(clips_ep5):
-    """Ep 5's +0.30 m/s push (target 0) at x1, x4, x16, x64: the nearest cell of the predicted future, shown as a real
-    pool clip of that cell (or of the nearest cell by speed and direction bin)."""
-    spec = np.load(VOLD / "spec_main_vitl_b23.npz", allow_pickle=True)
-    tcell = {str(c): spec["target_cells"][i] for i, c in enumerate(spec["ids"])}
-    by_cell = {}
-    for c in clips_ep5:
-        if c["cell"] is not None and c["group"] == "rolling":
-            by_cell.setdefault(c["cell"], c["id"])
-
-    def rep(cell):
-        if cell in by_cell:
-            return by_cell[cell], True
-        sb, db = divmod(cell, 16)
-        best = min(by_cell, key=lambda k: abs(k // 16 - sb) + min(abs(k % 16 - db), 16 - abs(k % 16 - db)))
-        return by_cell[best], False
-
-    files = {1: "", 4: "_x4", 16: "_x16", 64: "_x64"}
-    recs = {
-        d: {json.loads(line)["id"]: json.loads(line) for line in open(VOLD / f"spec_main_vitl_b23{s}.jsonl")}
-        for d, s in files.items()
-    }
-    pool = {c["id"] for c in clips_ep5}
-    out = {}
-    for cid in recs[64]:
-        if cid not in pool:
+def steer():
+    """The steering gate's table (vjepa-steer-gate, predictor mask token 0): for direction and speed edits at layers
+    12/16/20/24 on the object's or all context tokens, the forecast's move toward the target divided by the mean move
+    of 20 random edits of the same size, read with the gate's primary readout (a probe trained on forecasts, "sal"
+    pooling; Amendment 1 there). Copied from experiments/vjepa-steer-gate/results/effects_vitl*.json into data/g0/."""
+    out = {"readout": "fc-sal_mask0", "source": "vjepa-steer-gate", "rows": []}
+    for net, fn in (("trained", "effects_vitl.json"), ("random weights", "effects_vitl-random.json")):
+        path = HERE / "data" / "g0" / fn
+        if not path.exists():
             continue
-        steps, base_nn = [], None
-        for d in files:
-            rows = recs[d][cid]["rows"]
-            base_nn = next(r["nn"] for r in rows if r["cond"] == "base")
-            step = {"dose": d}
-            for m in ("manifold", "linear"):
-                r = next(r for r in rows if r["cond"] == m and r["k"] == 0)
-                clip, exact = rep(r["nn"])
-                step[m] = {
-                    "cell": r["nn"],
-                    "clip": clip,
-                    "exact": exact,
-                    "speed_change": round(r["read"][2] - r["read0"][2], 4),
-                }
-            steps.append(step)
-        tc = int(tcell[cid][0])
-        out[cid] = {
-            "target": "+0.30 m/s, same direction",
-            "base_cell": base_nn,
-            "base_clip": rep(base_nn)[0],
-            "target_cell": tc,
-            "target_clip": rep(tc)[0],
-            "steps": steps,
-        }
+        E = json.loads(path.read_text())
+        if net == "trained":
+            out["n_clips"], out["n_random"] = E["n_clips"], E["n_random"]
+        else:
+            out["n_clips_twin"], out["n_random_twin"] = E["n_clips"], E["n_random"]
+        R = E[out["readout"]]
+        for L in (12, 16, 20, 24):
+            for toks in ("obj", "frame"):
+                cell = R.get(f"L{L}_{toks}")
+                if not cell:
+                    continue
+                for q in ("dir", "spd"):
+                    row = {"net": net, "layer": L, "tokens": toks, "quantity": q}
+                    for m in ("spline", "linear"):
+                        e = cell.get(f"{q}_{m}")
+                        if e:
+                            row[m] = {"ratio": round(e["ratio_to_random"], 2), "beats_2x": bool(e["beats_random_2x"])}
+                    out["rows"].append(row)
     return out
 
 
@@ -221,6 +198,7 @@ def main():
     ap = argparse.ArgumentParser()
     ap.add_argument("--tag", default="main")
     ap.add_argument("--out", default=str(HERE / "report" / "browser" / "data"))
+    ap.add_argument("--surprise-tag", default="mask0", help="run whose surprise.npz (mask token 0) replaces the lane")
     args = ap.parse_args()
     D = HERE / "data" / "browser" / args.tag
     out = Path(args.out)
@@ -237,6 +215,11 @@ def main():
         z = np.load(D / f"acts_{ds}.npz")
         ids = [str(i) for i in z["ids"]]
         acts, surprise = z["acts"], z["surprise"].astype(np.float32)  # (N, L, 2048, 256), (N, 1024)
+        sp = HERE / "data" / "browser" / args.surprise_tag / "surprise.npz"
+        if sp.exists():  # the rerun with the predictor's trained mask token
+            zs = np.load(sp)
+            assert [str(i) for i in zs[f"ids_{ds}"]] == ids, ds
+            surprise = zs[f"s_{ds}"].astype(np.float32)
         clips = ep5_clips(ids) if ds == "ep5" else extra_clips(ds, ids)
         N = n_by_ds[ds] = len(ids)
         (out / ds / "sprites").mkdir(parents=True, exist_ok=True)
@@ -375,8 +358,7 @@ def main():
     sizes["features.json"] = dump(
         out / DICT / "features.json", {"schema": "vfb/1", "dictionary": DICT, "features": ordered}
     )
-    clips_ep5 = json.loads((out / "ep5" / "clips.json").read_text())
-    dump(out / "ep5" / "walk.json", walk(clips_ep5))
+    dump(out / "ep5" / "steer.json", steer())
     summary = json.loads((HERE / "results" / "summary.json").read_text())
     manifest = {
         "schema": "vfb/1",

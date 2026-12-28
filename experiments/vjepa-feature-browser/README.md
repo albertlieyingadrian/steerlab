@@ -19,11 +19,11 @@ Ep 6 and Ep 9 show where the same features fire; they are not rescored. SayDo cl
 | Claim | Prediction | Result |
 |---|---|---|
 | C1 | ≤ 20% of active features beat every pixel cue by ≥ 0.10 | 44 / 495 = 8.9%: held |
-| S1 | ≥ 80% of those also beat the random-weight twin by 0.10 | see `results/summary.json` |
-| S2 | fewer than half of those matter more than random removal | see `results/summary.json` |
-| S3 | ≤ 10% flagged by the No-False-Positives temporal test | see `results/summary.json` |
+| S1 | ≥ 80% of those also beat the random-weight twin by 0.10 | 24 / 44 = 55%: missed |
+| S2 | fewer than half of those matter more than random removal | 28 / 44 = 64% with the trained mask token: missed (first run 26 / 44) |
+| S3 | ≤ 10% flagged by the No-False-Positives temporal test | 65 / 495 = 13%: missed |
 
-Amendment 1 (in PREREG.md) explains why the browser's temporal badge uses the speed arm only.
+Amendment 1 (in PREREG.md) explains why the browser's temporal badge uses the speed arm only. Amendments 2 and 3: the predictor's trained mask token is 0; removal and the surprise lane were rerun with it (`launch.py mask0`), and the steering panel shows the steering-gate study's table.
 
 ## Files
 

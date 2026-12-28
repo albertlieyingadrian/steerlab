@@ -26,9 +26,13 @@ if [[ "${1:-}" != "--local" ]]; then
   run python $X/launch.py smoke
   run python $X/launch.py main   # then: python $X/launch.py wait <call id>
   run modal volume get --force vjepa-physics /browser/main $X/data/browser/
+  # 3b. Amendment 3: removal and surprise again with predictor mask token 0
+  run python $X/launch.py mask0   # then: python $X/launch.py wait <call id>
+  run modal volume get --force vjepa-physics /browser/mask0 $X/data/browser/
   run modal app stop -y vjepa-feature-browser
 fi
 # 4. Scores (C1, S1-S3), the data bundle, screenshots
+run "mkdir -p $X/data/g0 && cp experiments/vjepa-steer-gate/results/effects_vitl*.json $X/data/g0/"   # the steering table
 run $PY $X/analyze.py --tag main
 run $PY $X/pack.py --tag main
 run "# serve: python3 -m http.server 8765 --directory $X/report/browser"

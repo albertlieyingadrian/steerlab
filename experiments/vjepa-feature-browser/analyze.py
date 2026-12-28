@@ -116,6 +116,10 @@ def static_control(ball_path: Path, label: str, rows: dict):
 def main():
     ap = argparse.ArgumentParser()
     ap.add_argument("--tag", default="main")
+    ap.add_argument("--removal-tag", default="mask0", help="run whose removal.npz is primary (predictor mask token 0)")
+    ap.add_argument(
+        "--old-removal-tag", default="main", help="first run (default mask token 1), kept as Amendment 3's record"
+    )
     args = ap.parse_args()
     out_dir = HERE / "data" / "browser" / args.tag
     recs = c1_records()
@@ -137,8 +141,7 @@ def main():
     summary["S1"] = {"n": len(s1), "of": len(passing), "share": len(s1) / max(len(passing), 1)}
     summary["S1"]["held"] = summary["S1"]["share"] >= 0.80
 
-    rem_path = out_dir / "removal.npz"
-    if rem_path.exists():
+    def removal_by_id(rem_path):
         R = np.load(rem_path)
         n_done = int(R["n_done"])
         by_id = {}
@@ -159,13 +162,27 @@ def main():
                     "norm": float(R[f"norm_b{b}"][fi, :n_done].mean()),
                     "clips": n_done,
                 }
+        return by_id, n_done
+
+    def s2_summary(key, n_done):
+        s2 = [r for r in passing if r.get(key) and r[key]["matters"]]
+        allm = [r for r in recs if r.get(key)]
+        s = {"n": len(s2), "of": len(passing), "share": len(s2) / max(len(passing), 1), "clips": n_done}
+        s["held"] = s["share"] < 0.5
+        s3 = [r for r in s2 if r["twin_r2"] is not None and r["physics_r2"] - r["twin_r2"] >= MARGIN]
+        s["all_three"] = {"n": len(s3), "ids": [r["id"] for r in s3]}
+        return s, {"n_matters": sum(r[key]["matters"] for r in allm), "of": len(allm)}
+
+    for key, tag in (("removal_mask1", args.old_removal_tag), ("removal", args.removal_tag)):
+        rem_path = HERE / "data" / "browser" / tag / "removal.npz"
+        if not rem_path.exists():
+            continue
+        by_id, n_done = removal_by_id(rem_path)
         for r in recs:
-            r["removal"] = by_id.get(r["id"])
-        s2 = [r for r in passing if r.get("removal") and r["removal"]["matters"]]
-        summary["S2"] = {"n": len(s2), "of": len(passing), "share": len(s2) / max(len(passing), 1), "clips": n_done}
-        summary["S2"]["held"] = summary["S2"]["share"] < 0.5
-        allm = [r for r in recs if r.get("removal")]
-        summary["removal_all"] = {"n_matters": sum(r["removal"]["matters"] for r in allm), "of": len(allm)}
+            r[key] = by_id.get(r["id"])
+        suffix = "" if key == "removal" else "_mask1"
+        summary["S2" + suffix], summary["removal_all" + suffix] = s2_summary(key, n_done)
+        summary["S2" + suffix]["run"] = tag
 
     if (out_dir / "ball_nfp_speed.npz").exists():
         rows = meta_rows()
