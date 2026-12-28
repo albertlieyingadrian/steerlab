@@ -18,7 +18,7 @@ from pathlib import Path
 
 os.environ.setdefault("MODAL_PROFILE", "albertlieyingadrian")
 assert os.environ["MODAL_PROFILE"] == "albertlieyingadrian", "this study runs on albertlieyingadrian only"
-import modal  # noqa: E402
+import modal
 
 HERE = Path(__file__).resolve().parent
 APP, VOLNAME = "vjepa-decoder", "vjepa-physics"
@@ -48,10 +48,22 @@ def main():
         call = modal.Function.from_name(APP, fn).spawn(**kwargs)
         (HERE / "results").mkdir(exist_ok=True)
         with open(HERE / "results" / "calls.jsonl", "a") as fh:
-            rec = {"time": time.strftime("%Y-%m-%dT%H:%M:%S"), "fn": fn, "kwargs": kwargs,
-                   "call_id": call.object_id, "ledger_before": round(spent, 3)}
-            fh.write(json.dumps({k: (v if k != "kwargs" or "ids" not in v else {**v, "ids": f"{len(v['ids'])} ids"})
-                                 for k, v in rec.items()}) + "\n")
+            rec = {
+                "time": time.strftime("%Y-%m-%dT%H:%M:%S"),
+                "fn": fn,
+                "kwargs": kwargs,
+                "call_id": call.object_id,
+                "ledger_before": round(spent, 3),
+            }
+            fh.write(
+                json.dumps(
+                    {
+                        k: (v if k != "kwargs" or "ids" not in v else {**v, "ids": f"{len(v['ids'])} ids"})
+                        for k, v in rec.items()
+                    }
+                )
+                + "\n"
+            )
         print(call.object_id)
     elif cmd == "wait":
         cid, timeout = sys.argv[2], float(sys.argv[3]) if len(sys.argv) > 3 else 4 * 3600

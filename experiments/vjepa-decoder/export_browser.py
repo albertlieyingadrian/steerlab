@@ -29,17 +29,23 @@ GROUPS = {
     "direction +45° (Episode 14 edits, trained query)": {
         "target": (0.0, 45.0),
         "cf": "cf_2",
-        "rows": [("base", "decoded, no edit"), ("L24_obj_dir_linear_2", "layer 24, ball tokens, probe push"),
-                 ("L24_frame_dir_linear_2", "layer 24, whole frame, probe push"),
-                 ("L12_obj_dir_spline_2", "layer 12, ball tokens, on-manifold"),
-                 ("L24_obj_dir_random_0", "layer 24, ball tokens, random")],
+        "rows": [
+            ("base", "decoded, no edit"),
+            ("L24_obj_dir_linear_2", "layer 24, ball tokens, probe push"),
+            ("L24_frame_dir_linear_2", "layer 24, whole frame, probe push"),
+            ("L12_obj_dir_spline_2", "layer 12, ball tokens, on-manifold"),
+            ("L24_obj_dir_random_0", "layer 24, ball tokens, random"),
+        ],
     },
     "speed +0.30 m/s (Episode 14 edits, trained query)": {
         "target": (0.30, 0.0),
         "cf": "cf_0",
-        "rows": [("base", "decoded, no edit"), ("L20_frame_spd_linear_1", "layer 20, whole frame, probe push"),
-                 ("L24_obj_spd_linear_1", "layer 24, ball tokens, probe push"),
-                 ("L20_frame_spd_random_0", "layer 20, whole frame, random")],
+        "rows": [
+            ("base", "decoded, no edit"),
+            ("L20_frame_spd_linear_1", "layer 20, whole frame, probe push"),
+            ("L24_obj_spd_linear_1", "layer 24, ball tokens, probe push"),
+            ("L20_frame_spd_random_0", "layer 20, whole frame, random"),
+        ],
     },
 }
 
@@ -70,18 +76,41 @@ def main():
             sim_t = A.sim(seed, spec["target"])[0]
             sprite(e[f"{cid}|{spec['cf']}"], OUT / "sprites" / cid / f"{spec['cf']}.jpg")
             rows = [
-                {"key": "real", "label": "real future", "kind": "real", "sprite": f"sprites/{cid}/real.jpg",
-                 "locator": None},
-                {"key": spec["cf"], "label": "simulator with the change", "kind": "simulator",
-                 "sprite": f"sprites/{cid}/{spec['cf']}.jpg", "locator": None},
+                {
+                    "key": "real",
+                    "label": "real future",
+                    "kind": "real",
+                    "sprite": f"sprites/{cid}/real.jpg",
+                    "locator": None,
+                },
+                {
+                    "key": spec["cf"],
+                    "label": "simulator with the change",
+                    "kind": "simulator",
+                    "sprite": f"sprites/{cid}/{spec['cf']}.jpg",
+                    "locator": None,
+                },
             ]
             for key, label in spec["rows"]:
                 sprite(g[f"{cid}|{key}"], OUT / "sprites" / cid / f"{key}.jpg")
-                rows.append({"key": key, "label": label, "kind": "decoded", "sprite": f"sprites/{cid}/{key}.jpg",
-                             "locator": rows_by_key[key]["pred_loc"]})
-            groups.append({"name": name, "target": {"d_speed_m_s": spec["target"][0], "d_dir_deg": spec["target"][1]},
-                           "sim_base": np.round(sim_b, 3).tolist(), "sim_target": np.round(sim_t, 3).tolist(),
-                           "rows": rows})
+                rows.append(
+                    {
+                        "key": key,
+                        "label": label,
+                        "kind": "decoded",
+                        "sprite": f"sprites/{cid}/{key}.jpg",
+                        "locator": rows_by_key[key]["pred_loc"],
+                    }
+                )
+            groups.append(
+                {
+                    "name": name,
+                    "target": {"d_speed_m_s": spec["target"][0], "d_dir_deg": spec["target"][1]},
+                    "sim_base": np.round(sim_b, 3).tolist(),
+                    "sim_target": np.round(sim_t, 3).tolist(),
+                    "rows": rows,
+                }
+            )
         clips.append({"id": cid, "groups": groups})
     doc = {
         "schema": "vjd/1",

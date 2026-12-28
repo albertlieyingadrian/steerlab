@@ -148,5 +148,3 @@ def target_latents(model, pixels):
     with torch.no_grad():
         h = model(pixels, skip_predictor=True).last_hidden_state[:, N_CTX:]
         return F.layer_norm(h, (h.shape[-1],))
-
-

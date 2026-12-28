@@ -101,8 +101,14 @@ def _down_mask(m):
 
 
 @app.function(timeout=TIMEOUT_MIN["extract"] * 60, **KW)
-def extract(ids: list[str], data: str = "main", shard_size: int = 50, batch: int = 8, mask_index: int | None = None,
-            only_pred: bool = False):
+def extract(
+    ids: list[str],
+    data: str = "main",
+    shard_size: int = 50,
+    batch: int = 8,
+    mask_index: int | None = None,
+    only_pred: bool = False,
+):
     """Per clip: layer-normed encoder output (2,048 tokens), predictor output for tokens 1024-2047, 64 x 64 frames and
     ball cover, true centres / 4. Shards are named by their first clip id; finished shards are skipped (resumable)."""
     _setup()
@@ -650,8 +656,14 @@ def decode_g0(
     done = {json.loads(x)["id"] for x in open(out_path)} if out_path.exists() else set()
     D = 1024
     strips: dict = {}
-    keep_strip = {(1, "obj", "dir", "spline", 2), (1, "frame", "dir", "spline", 2), (3, "obj", "dir", "spline", 2),
-                  (1, "obj", "spd", "spline", 1), (1, "obj", "dir", "random", 0), (1, "obj", "dir", "linear", 2)}
+    keep_strip = {
+        (1, "obj", "dir", "spline", 2),
+        (1, "frame", "dir", "spline", 2),
+        (3, "obj", "dir", "spline", 2),
+        (1, "obj", "spd", "spline", 1),
+        (1, "obj", "dir", "random", 0),
+        (1, "obj", "dir", "linear", 2),
+    }
     if strip_conds:  # e.g. [[3, "obj", "dir", "linear", 2], ...] (layer index into G0_LAYERS)
         keep_strip = {tuple(c) for c in strip_conds}
 
@@ -684,8 +696,9 @@ def decode_g0(
                 if a == "random":
                     vi = ("dir", "spd").index(v)
                     g = np.random.default_rng([seed, li, si, vi, k]).standard_normal(D)
-                    add[sets[s]] = torch.as_tensor(g / np.linalg.norm(g) * rnorm[li, si, vi], dtype=torch.float32,
-                                                   device="cuda")
+                    add[sets[s]] = torch.as_tensor(
+                        g / np.linalg.norm(g) * rnorm[li, si, vi], dtype=torch.float32, device="cuda"
+                    )
                 elif a == "background":
                     add[bg] = deltas[li, 0, arm_pos[(v, "spline", k)]]
                 else:
@@ -707,8 +720,9 @@ def decode_g0(
                     add = torch.stack([add_for(conds[i]) for i in chunk])
                     with vj.Hooks(model) as hk:
                         hk.add = {L - 1: add}
-                        Gs.append(vj.predict(model, pix[:, :8].expand(len(chunk), -1, -1, -1, -1), hk,
-                                             mask_index=mask_index))
+                        Gs.append(
+                            vj.predict(model, pix[:, :8].expand(len(chunk), -1, -1, -1, -1), hk, mask_index=mask_index)
+                        )
                     idx_all += chunk
             G = torch.cat(Gs)
             r1, r2 = [], []
@@ -729,9 +743,18 @@ def decode_g0(
             rec = {"id": cid, "seed": seed, "mask_index": mask_index, "n_obj": n_obj, "rows": []}
             for j, ci_ in enumerate(idx_all):
                 c = ("base",) if ci_ is None else conds[ci_]
-                rec["rows"].append({"cond": list(c), "r1": r3(r1[j]), "r2": r3(r2[j]), "pred_loc": r3(Pp["loc"][j]),
-                                    "pred_mask": r3(Pp["mask"][j]), "tgt_loc": r3(Pt["loc"][j]),
-                                    "peak": float(Pp["peak"][j].mean()), "area": float(Pp["area"][j].mean())})
+                rec["rows"].append(
+                    {
+                        "cond": list(c),
+                        "r1": r3(r1[j]),
+                        "r2": r3(r2[j]),
+                        "pred_loc": r3(Pp["loc"][j]),
+                        "pred_mask": r3(Pp["mask"][j]),
+                        "tgt_loc": r3(Pt["loc"][j]),
+                        "peak": float(Pp["peak"][j].mean()),
+                        "area": float(Pp["area"][j].mean()),
+                    }
+                )
             fh.write(json.dumps(rec) + "\n")
             fh.flush()
             if ci < n_strip:
