@@ -95,3 +95,12 @@ plus dictionary encoding of all 2,048 tokens at five blocks (≈ 10 min), about 
   t is still shown, with the reason it is set aside. A proper test needs a stimulus set built to the coverage
   condition (a job for note 2's extraction).
 - **Removal (S2).** Unaffected. (A partial S2 on the first 7 of 16 clips had been printed while the run finished: 25 of 44; the rule and the 16 clips are unchanged.)
+
+## Amendment 2 (2026-12-28, after the run; a caveat, no score changes)
+
+- **What we learned.** The V-JEPA 2 predictor's trained mask token is index 0; the library's default (`mask_index`
+  unset, index 1) is an untrained token. This run's removal (S2) and surprise lane, like Ep 5's forecasts, used the
+  default.
+- **What changes.** Nothing in the scores: S2 is reported as run (26 of 44), with this caveat in the note and on the
+  browser's removal, steering and surprise panels. C1 and S1 use encoder features only and are unaffected. A rerun of
+  removal with index 0 is listed as a direction.
