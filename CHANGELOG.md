@@ -7,6 +7,7 @@ All notable changes to this repo are recorded here, newest first. The format fol
 
 ### Changed
 
+- World models Ep 15 (vlm-physics-real): section 13, an exploratory addendum. A probe trained on the solidity videos alone scores 0.561, no better than a pixel probe on the same videos (0.533), and neither the other three violation types nor a simulated through-wall probe carries over to solidity; code in experiments/vlm-physics-real/solidity_check.py.
 - Value persistence under RL: section 13 gains a second pre-registered round. A hand-checked judge for "accepts the wrong answer" (the registered prompt failed its check; a revised prompt passed) puts the untouched 1.7B model at 52% and the trained models at about 25%, replacing follow-up 1's lower bounds, which are marked as superseded. A second seed of SDF + SFT at 4B did not repeat the first seed's drop under a hint. New subsection 13.4 and Figure 8: a 1.7B value trained on hinted examples held under the hint wordings it was trained on and almost stopped accepting wrong answers, but not under a new wording, and RL undid about half of it in one of two seeds. Modal $14.61. Earlier numbers kept.
 - Character persistence under RL: section 13, three fixes that need no stored data (KL, self-distillation, an activation anchor), with code and results in experiments/persistence-fixes.
 - Value persistence under RL and Character persistence under RL: fold in the follow-up checks (the value holds on calm questions only; new directions on pressure and fixes).

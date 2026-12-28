@@ -60,5 +60,6 @@ if [[ $FIG == 0 ]]; then
     data/answers/answers_physiq_0.jsonl > results/answers.jsonl   # every reply and readout, shipped in git
   # 4. Every number (laptop, CPU, a few minutes).
   run "$PY" analyze.py
+  run "$PY" solidity_check.py   # Amendment A2 (exploratory): solidity-only probes on the saved vectors
 fi
 run "$PY" make_figures.py
