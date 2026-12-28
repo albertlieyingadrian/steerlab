@@ -9,7 +9,7 @@ counterfactuals. Note: [report/index.html](report/index.html).
 | [`PREREG.md`](PREREG.md) | pre-registration, committed before any paid run, with four dated amendments |
 | [`vjtools.py`](vjtools.py) | V-JEPA 2 loading, clip loading, the predictor call (`predict(..., mask_index=0)` uses the trained query), edit hooks; shared with Episode 5 |
 | [`decoder.py`](decoder.py) | the decoder (per time step: a 4-layer transformer, then three upsampling stages; 2 frames plus a ball mask), the locator, the loss and `positions()` |
-| [`test_decoder.py`](test_decoder.py) | CPU test, no GPU: output shapes, a tiny run lowers the dev loss, the locator finds a synthetic ball |
+| [`test_decoder.py`](test_decoder.py) | CPU smoke test, no GPU: decoder and locator train for a few epochs on fake clips, output shapes, the blur helper (it prints, but does not assert, locator accuracy) |
 | [`modal_app.py`](modal_app.py) | GPU steps on Modal: `extract`, `train`, `validate`, `decode_edits` (Episode 5's edits), `decode_g0` (Episode 14's edits) |
 | [`run.py`](run.py) | spawn and wait on those steps with a cost cap; `spend` reads the per-call ledger |
 | [`analysis.py`](analysis.py) | laptop analysis: `fetch`, `validate`, `edits`, `edits_m0`, `g0`, `headline`, `predictions` |

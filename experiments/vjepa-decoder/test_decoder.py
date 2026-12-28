@@ -1,5 +1,5 @@
-"""CPU shape and learning test for decoder.py (no GPU, no Modal): a tiny run must lower the dev loss and the locator
-must find a synthetic ball. Run: .venv/bin/python experiments/vjepa-decoder/test_decoder.py"""
+"""CPU smoke test for decoder.py (no GPU, no Modal): the decoder and locator train for a few epochs on fake clips,
+outputs have the right shapes and the blur helper is the identity at sigma 0 (locator accuracy is printed, not asserted). Run: .venv/bin/python experiments/vjepa-decoder/test_decoder.py"""
 
 import numpy as np
 import torch

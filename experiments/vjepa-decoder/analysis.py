@@ -28,8 +28,16 @@ DATA = HERE / "data"
 RES = HERE / "results"
 EP5 = HERE.parent / "vjepa-physics-features"
 N_BOOT = 2000
-TARGETS = [(+0.30, 0.0), (-0.30, 0.0), (0.0, +45.0), (0.0, -45.0), (+0.30, +45.0), (+0.30, -45.0), (-0.30, +45.0),
-           (-0.30, -45.0)]
+TARGETS = [
+    (+0.30, 0.0),
+    (-0.30, 0.0),
+    (0.0, +45.0),
+    (0.0, -45.0),
+    (+0.30, +45.0),
+    (+0.30, -45.0),
+    (-0.30, +45.0),
+    (-0.30, -45.0),
+]
 G0_LAYERS = [12, 16, 20, 24]
 G0_DIR_ROT = [-90.0, -45.0, 45.0, 90.0, 180.0]
 G0_SPD = [("rel", -0.30), ("rel", +0.30), ("abs", 0.475), ("abs", 1.525)]
@@ -262,7 +270,14 @@ def ep5_table(spec: str, blk: int, tag: str = ""):
             for src in ("tgt_loc", "tgt_mask", "pred_loc"):
                 d = (np.asarray(cr[src][k + 1]) - np.asarray(cr[src][0])).mean(0)
                 rows.append(
-                    {"block": blk, "clip": ci, "id": rec["id"], "cond": f"cf_recon_{src}", "kk": k, "f": _frac(d, d_sim)}
+                    {
+                        "block": blk,
+                        "clip": ci,
+                        "id": rec["id"],
+                        "cond": f"cf_recon_{src}",
+                        "kk": k,
+                        "f": _frac(d, d_sim),
+                    }
                 )
     base_rows = [next(r for r in rec["rows"] if r["cond"] == "base") for rec in recs]
     checks = {
@@ -286,7 +301,7 @@ def spearman_boot(rows, xkey, ykey, seed=0):
         ok = np.isfinite(x) & np.isfinite(y)
         return spearmanr(x[ok], y[ok]).statistic if ok.sum() > 3 else np.nan
 
-    return boot_ci(stat, len(clips), seed) + [len(rows)]
+    return [*boot_ci(stat, len(clips), seed), len(rows)]
 
 
 def null_agreement(targeted, random_rows, group_keys, fd="f_dec_pred_loc"):
@@ -424,7 +439,7 @@ def edits(tag: str = ""):
 # =====================================================================================================================
 
 
-@functools.lru_cache(maxsize=None)
+@functools.cache
 def g0_target(seed: int, var: str, k: int):
     if var == "dir":
         return (0.0, G0_DIR_ROT[k])
@@ -480,7 +495,9 @@ def g0():
                 rot = tgt_change[1]
                 row["f_probe_g0"] = float(dang / rot) if abs(rot) < 179 else float(abs(dang) / 180.0)
             else:
-                row["f_probe_g0"] = float((e2[4] - b2[4]) / tgt_change[0]) if abs(tgt_change[0]) > 1e-6 else float("nan")
+                row["f_probe_g0"] = (
+                    float((e2[4] - b2[4]) / tgt_change[0]) if abs(tgt_change[0]) > 1e-6 else float("nan")
+                )
             rows.append(row)
     _sim_save()
     out: dict = {"n_clips": len(recs)}
@@ -536,8 +553,16 @@ def headline():
     rows = [json.loads(x) for x in gzip.open(RES / "edits_g0_rows.jsonl.gz", "rt")]
     g = json.loads((RES / "edits_g0.json").read_text())
     out: dict = {"cells": {}, "sim_shift_px": {}}
-    for L, s, v in [(24, "obj", "dir"), (24, "frame", "dir"), (20, "frame", "spd"), (24, "obj", "spd"),
-                    (12, "obj", "dir"), (16, "obj", "dir"), (20, "obj", "dir"), (20, "frame", "dir")]:
+    for L, s, v in [
+        (24, "obj", "dir"),
+        (24, "frame", "dir"),
+        (20, "frame", "spd"),
+        (24, "obj", "spd"),
+        (12, "obj", "dir"),
+        (16, "obj", "dir"),
+        (20, "obj", "dir"),
+        (20, "frame", "dir"),
+    ]:
         rr = [r for r in rows if r["arm"] == "random" and (r["layer"], r["set"], r["var"]) == (L, s, v)]
         p95 = float(np.percentile([abs(r["f_dec_pred_loc"]) for r in rr], 95))
         for a in ("linear", "spline", "shift"):
@@ -554,8 +579,14 @@ def headline():
                 "share_picture_moved": float(np.mean([abs(r["f_dec_pred_loc"]) > p95 for r in ss])),
             }
     seeds = sorted({r["clip"]: int(r["id"][1:]) for r in rows}.items())
-    for name, t in [("dir_+45", (0.0, 45.0)), ("dir_-45", (0.0, -45.0)), ("dir_+90", (0.0, 90.0)),
-                    ("dir_180", (0.0, 180.0)), ("spd_+0.30", (0.30, 0.0)), ("spd_-0.30", (-0.30, 0.0))]:
+    for name, t in [
+        ("dir_+45", (0.0, 45.0)),
+        ("dir_-45", (0.0, -45.0)),
+        ("dir_+90", (0.0, 90.0)),
+        ("dir_180", (0.0, 180.0)),
+        ("spd_+0.30", (0.30, 0.0)),
+        ("spd_-0.30", (-0.30, 0.0)),
+    ]:
         m, mf = [], []
         for _ci, sd in seeds:
             b = sim(sd, (0.0, 0.0))[0]
@@ -612,8 +643,15 @@ def predictions():
 
 if __name__ == "__main__":
     cmd = sys.argv[1] if len(sys.argv) > 1 else "all"
-    fns = {"fetch": fetch, "validate": validate, "edits": edits, "g0": g0, "predictions": predictions,
-           "edits_m0": lambda: edits("_m0"), "headline": headline}
+    fns = {
+        "fetch": fetch,
+        "validate": validate,
+        "edits": edits,
+        "g0": g0,
+        "predictions": predictions,
+        "edits_m0": lambda: edits("_m0"),
+        "headline": headline,
+    }
     if cmd == "all":
         for f in ("validate", "edits", "predictions"):
             fns[f]()

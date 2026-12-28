@@ -104,7 +104,6 @@ def validate_fig():
     rows = []
     for i in (0, 2, 4):
         cid = str(z["ids"][i])
-        c = z["centres"][i][8:]
         rows += [
             (z["real"][i][8:], f"{cid}  real", None, None),
             (z["tgt"][i][8:], "decoded target", None, None),
@@ -165,13 +164,21 @@ def endframes(var: str, path: Path):
     recs = {r["id"]: r for r in map(json.loads, open(DRES / "g0_spec_vitl_m0_lin6.jsonl"))}
     if var == "dir":
         target, cf_key = (0.0, 45.0), "cf_2"
-        cols = [("base", "decoded,\nno edit"), ("L24_obj_dir_linear_2", "layer 24 ball\nprobe push"),
-                ("L24_frame_dir_linear_2", "layer 24 frame\nprobe push"), ("L12_obj_dir_spline_2", "layer 12 ball\non-manifold"),
-                ("L24_obj_dir_random_0", "layer 24 ball\nrandom")]
+        cols = [
+            ("base", "decoded,\nno edit"),
+            ("L24_obj_dir_linear_2", "layer 24 ball\nprobe push"),
+            ("L24_frame_dir_linear_2", "layer 24 frame\nprobe push"),
+            ("L12_obj_dir_spline_2", "layer 12 ball\non-manifold"),
+            ("L24_obj_dir_random_0", "layer 24 ball\nrandom"),
+        ]
     else:
         target, cf_key = (0.30, 0.0), "cf_0"
-        cols = [("base", "decoded,\nno edit"), ("L20_frame_spd_linear_1", "layer 20 frame\nprobe push"),
-                ("L24_obj_spd_linear_1", "layer 24 ball\nprobe push"), ("L20_frame_spd_random_0", "layer 20 frame\nrandom")]
+        cols = [
+            ("base", "decoded,\nno edit"),
+            ("L20_frame_spd_linear_1", "layer 20 frame\nprobe push"),
+            ("L24_obj_spd_linear_1", "layer 24 ball\nprobe push"),
+            ("L20_frame_spd_random_0", "layer 20 frame\nrandom"),
+        ]
     ids = sorted({k.split("|")[0] for k in g.files})
     ncol = 2 + len(cols)
     fig, axes = plt.subplots(len(ids), ncol, figsize=(1.05 * ncol + 0.6, 1.05 * len(ids) + 0.5), squeeze=False)
@@ -181,9 +188,12 @@ def endframes(var: str, path: Path):
         c = A.sim(seed, target)[0][-1]
         mid = (b + c) / 2
         hw = max(9.0, float(np.abs(b - c).max()) / 2 + 6)
-        rows = {r["cond"][0] if r["cond"] == ["base"] else
-                f"L{[12, 16, 20, 24][r['cond'][0]]}_{r['cond'][1]}_{r['cond'][2]}_{r['cond'][3]}_{r['cond'][4]}": r
-                for r in recs[cid]["rows"]}
+        rows = {
+            r["cond"][0]
+            if r["cond"] == ["base"]
+            else f"L{[12, 16, 20, 24][r['cond'][0]]}_{r['cond'][1]}_{r['cond'][2]}_{r['cond'][3]}_{r['cond'][4]}": r
+            for r in recs[cid]["rows"]
+        }
         panels = [(g[f"{cid}|real"], "real future", None), (e[f"{cid}|{cf_key}"], "simulator\nwith the change", None)]
         panels += [(g[f"{cid}|{k}"], lab, rows[k]["pred_loc"][-1]) for k, lab in cols]
         for j, (fr, lab, loc) in enumerate(panels):
@@ -231,16 +241,25 @@ def cover():
     paper, ink, soft = "#faf6ef", "#1d1a17", "#7a7065"
     fig = plt.figure(figsize=(16, 9), facecolor=paper)
     fig.text(0.025, 0.945, f"WORLD MODELS · EPISODE {EPISODE}", color="#a85a22", fontsize=13, weight="bold")
-    fig.text(0.975, 0.945, "A PICTURE DECODER FOR V-JEPA 2'S FORECASTS", color=soft, fontsize=13, weight="bold",
-             ha="right")
+    fig.text(
+        0.975, 0.945, "A PICTURE DECODER FOR V-JEPA 2'S FORECASTS", color=soft, fontsize=13, weight="bold", ha="right"
+    )
     fig.text(0.025, 0.865, "Push V-JEPA 2's velocity code along a probe.", color=ink, fontsize=30, weight="bold")
-    fig.text(0.025, 0.805, "The probe reads a turn. The forecast, drawn as a picture, does not turn.", color="#5a5048",
-             fontsize=19, style="italic")
+    fig.text(
+        0.025,
+        0.805,
+        "The probe reads a turn. The forecast, drawn as a picture, does not turn.",
+        color="#5a5048",
+        fontsize=19,
+        style="italic",
+    )
     mid = (b + c) / 2
     hw = max(9.0, float(np.abs(b - c).max()) / 2 + 6)
-    panels = [(e[f"{cid}|cf_2"], "simulator:\nturned 45°", None), (g[f"{cid}|base"], "decoded forecast:\nno edit",
-              loc["base"]), (g[f"{cid}|L24_obj_dir_linear_2"], "decoded forecast:\nlayer-24 probe push",
-              loc["L24_obj_dir_linear_2"])]
+    panels = [
+        (e[f"{cid}|cf_2"], "simulator:\nturned 45°", None),
+        (g[f"{cid}|base"], "decoded forecast:\nno edit", loc["base"]),
+        (g[f"{cid}|L24_obj_dir_linear_2"], "decoded forecast:\nlayer-24 probe push", loc["L24_obj_dir_linear_2"]),
+    ]
     for j, (fr, lab, lc) in enumerate(panels):
         ax = fig.add_axes([0.025 + j * 0.19, 0.25, 0.175, 0.175 * 16 / 9])
         ax.imshow(fr[-1], extent=(0, 64, 64, 0), interpolation="nearest")
@@ -255,11 +274,19 @@ def cover():
         for sp in ax.spines.values():
             sp.set_visible(False)
         ax.set_title(lab, fontsize=14, color=ink, pad=8)
-    fig.text(0.025, 0.17, "frame 15 · white ring: no change · orange ring: where the turned ball is · blue cross: decoded ball",
-             color=soft, fontsize=12.5)
+    fig.text(
+        0.025,
+        0.17,
+        "frame 15 · white ring: no change · orange ring: where the turned ball is · blue cross: decoded ball",
+        color=soft,
+        fontsize=12.5,
+    )
     ax = fig.add_axes([0.62, 0.17, 0.35, 0.56], facecolor=paper)
-    cells = [("L24_obj_dir_linear", "turn, layer 24, ball tokens"), ("L24_frame_dir_linear", "turn, layer 24, whole frame"),
-             ("L20_frame_spd_linear", "speed, layer 20, whole frame")]
+    cells = [
+        ("L24_obj_dir_linear", "turn, layer 24, ball tokens"),
+        ("L24_frame_dir_linear", "turn, layer 24, whole frame"),
+        ("L20_frame_spd_linear", "speed, layer 20, whole frame"),
+    ]
     y = np.arange(len(cells))[::-1] * 1.0
     for yi, (k, lab) in zip(y, cells):
         fp, fd = h[k]["f_probe_g0_mean"][0], h[k]["f_dec_mean"][0]
@@ -276,11 +303,23 @@ def cover():
     for sp in ("top", "right", "left"):
         ax.spines[sp].set_visible(False)
     ax.set_title("share of the change the edit asked for", fontsize=14, color=soft, loc="left", pad=10)
-    ax.legend(handles=[Line2D([], [], marker="s", ls="", color=ORANGE, ms=12, label="velocity probe reads"),
-                       Line2D([], [], marker="s", ls="", color=BLUE, ms=12, label="decoded ball moves")],
-              frameon=False, fontsize=13, loc="lower right")
-    fig.text(0.025, 0.035, "V-JEPA 2 VIT-L · 50 MUJOCO CLIPS · EDITS THAT BEAT RANDOM ON THE PROBE · DECODER CHECKED ON "
-             "500 HELD-OUT CLIPS", color=soft, fontsize=10.5)
+    ax.legend(
+        handles=[
+            Line2D([], [], marker="s", ls="", color=ORANGE, ms=12, label="velocity probe reads"),
+            Line2D([], [], marker="s", ls="", color=BLUE, ms=12, label="decoded ball moves"),
+        ],
+        frameon=False,
+        fontsize=13,
+        loc="lower right",
+    )
+    fig.text(
+        0.025,
+        0.035,
+        "V-JEPA 2 VIT-L · 50 MUJOCO CLIPS · EDITS THAT BEAT RANDOM ON THE PROBE · DECODER CHECKED ON "
+        "500 HELD-OUT CLIPS",
+        color=soft,
+        fontsize=10.5,
+    )
     out = FIG / "hero.png"
     fig.savefig(out, dpi=100, facecolor=paper, bbox_inches=None)
     plt.close(fig)
@@ -321,38 +360,77 @@ def crossed_fig():
             n_off.append(y)
             ax.plot(x, ytop - 0.015, "^", ms=6, mfc=col, mec="white", mew=0.8, clip_on=False)
             continue
-        ax.errorbar(x, y, xerr=[[x - xl], [xh - x]], yerr=[[y - yl], [min(yh, ytop) - y]], fmt="none", ecolor=col,
-                    alpha=0.35, lw=0.8)
+        ax.errorbar(
+            x,
+            y,
+            xerr=[[x - xl], [xh - x]],
+            yerr=[[y - yl], [min(yh, ytop) - y]],
+            fmt="none",
+            ecolor=col,
+            alpha=0.35,
+            lw=0.8,
+        )
         ax.plot(x, y, markers[s], ms=5.5, mfc=col, mec="white", mew=0.8, alpha=0.95)
     lim = 1.75
     ax.plot([0, ytop], [0, ytop], "--", color=GREY, lw=0.9)
     ax.text(0.97, 1.13, "equal movement", color=SOFT, fontsize=7.5, rotation=0)
     if n_off:
-        ax.text(0.13, 1.13, f"{len(n_off)} cells above the frame ({min(n_off):.1f} to {max(n_off):.1f})", color=SOFT,
-                fontsize=7)
+        ax.text(
+            0.13,
+            1.13,
+            f"{len(n_off)} cells above the frame ({min(n_off):.1f} to {max(n_off):.1f})",
+            color=SOFT,
+            fontsize=7,
+        )
     ax.axhline(0, color=RULE, lw=0.8)
     ax.axvline(0, color=RULE, lw=0.8)
     ax.set_xlim(-0.12, lim)
     ax.set_ylim(-0.2, ytop)
     ax.set_xlabel("probe: fraction of the target velocity change it reads")
     ax.set_ylabel("decoded ball: fraction of the\nsimulator's shift it moves")
-    h = [Line2D([], [], marker="o", ls="", mfc=ORANGE, mec="white", ms=6, label="probe push"),
-         Line2D([], [], marker="o", ls="", mfc=BLUE, mec="white", ms=6, label="on-manifold edit")]
+    h = [
+        Line2D([], [], marker="o", ls="", mfc=ORANGE, mec="white", ms=6, label="probe push"),
+        Line2D([], [], marker="o", ls="", mfc=BLUE, mec="white", ms=6, label="on-manifold edit"),
+    ]
     h += [Line2D([], [], marker=m, ls="", mfc=GREY, mec="white", ms=6, label=s) for s, m in markers.items()]
     ax.legend(handles=h, frameon=False, fontsize=7.2, loc="center right", bbox_to_anchor=(1.0, 0.56))
     for x, _xl, _xh, y, _yl, _yh, _fam, s, k in pts:
         if s == "Episode 14 set (turns)" and k == "L24_obj_dir_linear":
-            ax.annotate("layer 24, ball tokens, probe push", (x, y), xytext=(0.06, -0.15), fontsize=7, color=INK,
-                        arrowprops={"arrowstyle": "-", "color": FAINT, "lw": 0.6})
+            ax.annotate(
+                "layer 24, ball tokens, probe push",
+                (x, y),
+                xytext=(0.06, -0.15),
+                fontsize=7,
+                color=INK,
+                arrowprops={"arrowstyle": "-", "color": FAINT, "lw": 0.6},
+            )
         if s == "Episode 14 set (turns)" and k == "L24_frame_dir_linear":
-            ax.annotate("layer 24, whole frame, probe push", (x, y), xytext=(0.8, -0.15), fontsize=7, color=INK,
-                        arrowprops={"arrowstyle": "-", "color": FAINT, "lw": 0.6})
+            ax.annotate(
+                "layer 24, whole frame, probe push",
+                (x, y),
+                xytext=(0.8, -0.15),
+                fontsize=7,
+                color=INK,
+                arrowprops={"arrowstyle": "-", "color": FAINT, "lw": 0.6},
+            )
         if s == "Episode 5 set, trained query" and k == "b23_x16_linear":
-            ax.annotate("Episode 5, block 23 probe push ×16", (x, y), xytext=(1.22, 0.32), fontsize=7, color=INK,
-                        arrowprops={"arrowstyle": "-", "color": FAINT, "lw": 0.6})
+            ax.annotate(
+                "Episode 5, block 23 probe push ×16",
+                (x, y),
+                xytext=(1.22, 0.32),
+                fontsize=7,
+                color=INK,
+                arrowprops={"arrowstyle": "-", "color": FAINT, "lw": 0.6},
+            )
         if s == "Episode 5 set, blank query" and k == "b23_x4_manifold":
-            ax.annotate("Episode 5, block 23 on-manifold ×4", (x, y), xytext=(0.2, 0.42), fontsize=7, color=INK,
-                        arrowprops={"arrowstyle": "-", "color": FAINT, "lw": 0.6})
+            ax.annotate(
+                "Episode 5, block 23 on-manifold ×4",
+                (x, y),
+                xytext=(0.2, 0.42),
+                fontsize=7,
+                color=INK,
+                arrowprops={"arrowstyle": "-", "color": FAINT, "lw": 0.6},
+            )
     fig.savefig(FIG / "crossed.png")
     plt.close(fig)
     return pts
@@ -368,8 +446,17 @@ def swap_fig():
         for key, col, who in (("f_dec", BLUE, "decoded ball"), ("f_probe", ORANGE, "probe")):
             y = np.array([e["swap_by_alpha"][a][key][:3] for a in al])
             ax.fill_between(x, y[:, 1], y[:, 2], color=col, alpha=0.12, lw=0)
-            ax.plot(x, y[:, 0], "-" if lab == "trained query" else ":", marker=m, color=col, lw=2, ms=5, mec="white",
-                    label=f"{who}, {lab}")
+            ax.plot(
+                x,
+                y[:, 0],
+                "-" if lab == "trained query" else ":",
+                marker=m,
+                color=col,
+                lw=2,
+                ms=5,
+                mec="white",
+                label=f"{who}, {lab}",
+            )
     ax.plot([0, 1], [0, 1], "--", color=GREY, lw=0.9)
     ax.text(0.66, 0.56, "perfect reading", color=SOFT, fontsize=7.5, rotation=27)
     ax.set_xlabel("share of the change: ball tokens moved from real toward the counterfactual (α)")
@@ -394,11 +481,24 @@ def main():
     ids = sorted({k.split("|")[0] for k in np.load(DRES / "g0_spec_vitl_m0_lin6_strips.npz").files})
     for c in ids:
         rd, rs = strips_g0(c)
-        _grid(rd, f"{c}: direction +45° (zoomed on the ball)", FIG / "strips" / f"{c}_gate_direction.png", zoom=True, dpi=110)
-        _grid(rs, f"{c}: speed +0.30 m/s (zoomed on the ball)", FIG / "strips" / f"{c}_gate_speed.png", zoom=True, dpi=110)
+        _grid(
+            rd,
+            f"{c}: direction +45° (zoomed on the ball)",
+            FIG / "strips" / f"{c}_gate_direction.png",
+            zoom=True,
+            dpi=110,
+        )
+        _grid(
+            rs, f"{c}: speed +0.30 m/s (zoomed on the ball)", FIG / "strips" / f"{c}_gate_speed.png", zoom=True, dpi=110
+        )
         for blk in (23, 16):
-            _grid(strips_ep5(c, blk), f"{c}: Episode 5, block {blk}, +45° (zoomed)", FIG / "strips" / f"{c}_ep5_b{blk}.png",
-                  zoom=True, dpi=110)
+            _grid(
+                strips_ep5(c, blk),
+                f"{c}: Episode 5, block {blk}, +45° (zoomed)",
+                FIG / "strips" / f"{c}_ep5_b{blk}.png",
+                zoom=True,
+                dpi=110,
+            )
     endframes("dir", FIG / "endframes_direction.png")
     endframes("spd", FIG / "endframes_speed.png")
     crossed_fig()
