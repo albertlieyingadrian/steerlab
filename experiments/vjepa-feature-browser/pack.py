@@ -168,7 +168,12 @@ def steer():
     12/16/20/24 on the object's or all context tokens, the forecast's move toward the target divided by the mean move
     of 20 random edits of the same size, read with the gate's primary readout (a probe trained on forecasts, "sal"
     pooling; Amendment 1 there). Copied from experiments/vjepa-steer-gate/results/effects_vitl*.json into data/g0/."""
-    out = {"readout": "fc-sal_mask0", "source": "vjepa-steer-gate", "rows": []}
+    out = {
+        "readout": "fc-sal_mask0",
+        "source": "vjepa-steer-gate",
+        "note": "../../../vjepa-steer-gate/report/",
+        "rows": [],
+    }
     for net, fn in (("trained", "effects_vitl.json"), ("random weights", "effects_vitl-random.json")):
         path = HERE / "data" / "g0" / fn
         if not path.exists():
