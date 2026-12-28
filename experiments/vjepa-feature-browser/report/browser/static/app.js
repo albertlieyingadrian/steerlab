@@ -63,10 +63,13 @@ function clipsOf(ds) {
 }
 const blockOf = (id) => +id.split("-")[0].slice(1);
 const dsMeta = (ds) => M.datasets.find((d) => d.id === ds);
+// A dictionary may list the clip sets it was exported for; the menu shows only those.
+const dsList = () => M.datasets.filter((d) => !DICT.datasets || DICT.datasets.includes(d.id));
 function verdict(f) {
   if (!f.beats_every_cue) return "cue";
   if (f.twin_r2 != null && f.physics_r2 - f.twin_r2 < 0.1) return "twin";
-  if (f.removal && f.removal.matters) return "holds";
+  if (!f.removal) return "untested";
+  if (f.removal.matters) return "holds";
   return "unused";
 }
 function featureList(block) {
@@ -142,7 +145,7 @@ function renderChrome(st) {
   const block = blockOf(st.feature);
   const nAt = F.filter((f) => f.block === block).length;
   $("#meta").replaceChildren(el("span", {}, `${M.model.name} · BSF-8 ${DICT.version} · ${DICT.n_active} features (${nAt} at block ${block})`));
-  $("#datasets").replaceChildren(...M.datasets.map((d) => el("button", {
+  $("#datasets").replaceChildren(...dsList().map((d) => el("button", {
     type: "button", "aria-pressed": String(d.id === st.ds), title: d.about,
     onclick: () => go({ ds: d.id, clip: null }),
   }, d.label)));
@@ -179,6 +182,9 @@ function verdictText(f) {
     if (f.category === "appearance" || f.category === "position" || f.category === "size") p.append(` Its best label overall is ${f.label_text}.`);
   } else if (v === "twin") {
     p.append(el("b", {}, "Beats every cue, but so does an untrained network."), ` The random-weight twin's best feature reads ${phys} at R² ${f2(f.twin_r2)}, within 0.10 of this one, so the architecture alone gets most of the way.`);
+  } else if (v === "untested") {
+    const twin = f.twin_r2 == null ? "The random-weight twin was not scored at this block. " : "";
+    p.append(el("b", {}, "Beats every pixel cue; not checked further."), ` It reads ${phys} at R² ${f2(f.physics_r2)}, at least 0.10 above ${f.best_cue_text} (R² ${f2(f.best_cue_r2)}). ${twin}Removing it was not tested for this dictionary.`);
   } else if (v === "unused") {
     p.append(el("b", {}, "Present, barely used."), ` It reads ${phys} better than any pixel cue or the untrained twin, but removing it changes the predicted future ${r ? `(${sig(r.effect)}) no more than the largest of 5 random removals of the same size (${sig(r.random_max)})` : "by an amount we did not measure"}.`);
   } else {
@@ -187,7 +193,13 @@ function verdictText(f) {
   return p;
 }
 function temporalText(f) {
-  if (!f.nfp) return null;
+  if (!f.nfp && f.nfp_n2 && f.nfp_n2.speed) {
+    const s = f.nfp_n2.speed;
+    return el("p", { class: "temporal-line" },
+      el("span", { class: "tag" + (f.temporal_flag_speed ? " temporal" : "") }, f.temporal_flag_speed ? "temporal flag" : "no temporal flag"), " ",
+      `No-False-Positives check (arXiv 2610.33353) from the study that trained this dictionary, on a moving disk whose speed changes: t = ${s.t.toFixed(1)} (p = ${pfmt(s.p)}). A flag is evidence the feature is not purely positional, not a guarantee; no flag shows nothing.`);
+  }
+  if (!f.nfp) return "";
   const s = f.nfp.speed, z = f.nfp.vz;
   const motion = MOTION.has(f.physics_label);
   return el("p", { class: "temporal-line" },
@@ -303,6 +315,7 @@ function verdictShort(f) {
   const v = verdict(f);
   if (v === "cue") return `Best physics label: ${f.physics_label_text}. A pixel cue (${f.best_cue_text}) does as well.`;
   if (v === "twin") return `Beats every pixel cue on ${f.physics_label_text}, but the untrained twin reads it almost as well.`;
+  if (v === "untested") return `Reads ${f.physics_label_text} better than every pixel cue; removal not tested.`;
   if (v === "unused") return `Reads ${f.physics_label_text} better than every pixel cue and the twin; removing it moves the prediction no more than random.`;
   return `Reads ${f.physics_label_text} better than every pixel cue and the twin, and removing it moves the prediction more than random.`;
 }
@@ -559,10 +572,10 @@ async function render() {
   clearInterval(timer);
   app._step = app._toggle = null;
   let st = parseHash();
-  if (!M.datasets.some((d) => d.id === st.ds) || !byId.has(st.feature)) {
+  if (!dsList().some((d) => d.id === st.ds) || !byId.has(st.feature)) {
     const margin = (f) => f.physics_r2 - f.best_cue_r2;
     const first = F.filter((f) => f.block === DICT.default_block && f.beats_every_cue).sort((a, b) => margin(b) - margin(a))[0] || F[0];
-    st = { ...st, ds: M.datasets.some((d) => d.id === st.ds) ? st.ds : M.datasets[0].id, feature: byId.has(st.feature) ? st.feature : first.id };
+    st = { ...st, ds: dsList().some((d) => d.id === st.ds) ? st.ds : dsList()[0].id, feature: byId.has(st.feature) ? st.feature : first.id };
     history.replaceState(null, "", `#/${st.layout}/${st.ds}/${st.feature}${st.clip ? "?clip=" + st.clip : ""}`);
   }
   renderChrome(st);
