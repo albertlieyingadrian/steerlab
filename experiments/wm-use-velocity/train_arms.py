@@ -17,7 +17,7 @@ import uvel as U
 
 ap = argparse.ArgumentParser()
 ap.add_argument("--world", choices=("base", "const"), required=True)
-ap.add_argument("--arm", choices=U.ARMS, required=True)
+ap.add_argument("--arm", choices=U.ARMS_ALL, required=True)
 ap.add_argument("--seed", type=int, required=True)
 ap.add_argument("--epochs", type=int, default=U.C1.EPOCHS)
 ap.add_argument("--lambda-aux", type=float, default=U.LAMBDA_AUX)

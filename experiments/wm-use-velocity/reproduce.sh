@@ -33,10 +33,15 @@ if [[ "$SCORE" == 0 ]]; then
     run bash $D/run_job.sh const probe $s "" test 100 --lambda-aux "${LAMBDA_AUX:-0.1}"
     run bash $D/run_job.sh const ic $s "" test 100 --lambda-aux 0.1 --lambda-ic "${LAMBDA_IC:-0.3}"
   done
+  # Addendum (amendment 4): ic with half of the edits on bounce-next frames, simulator targets; elastic world only
+  for s in 2610 2611 2612; do
+    run bash $D/run_job.sh base icb $s "" test 100
+  done
   run $PY $D/make_hook.py   # needs the elastic seed-2610 checkpoints
 fi
 run $PY $D/bounce_reference.py   # model-free reference points for the bounce-frame split (amendment 3)
 run $PY $D/summarize.py
 run $PY $D/summarize.py --pilot
+run $PY $D/summarize_bounce.py   # the amendment-4 addendum
 run $PY $D/make_figures.py
 run $PY $D/make_cover.py
