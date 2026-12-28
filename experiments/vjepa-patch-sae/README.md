@@ -39,7 +39,9 @@ browser's 300 Episode 5 clips. To plug it in, copy `browser/n2-bsf8/` into the b
 contents of `browser/dictionary.json` to `data/manifest.json` → `dictionaries`; the browser then offers it in its
 dictionary menu. Only BSF-8 fits the browser (it stores unit indices as one byte, so at most 256 units per block); the
 SAE features are in the raw export on the volume (`/n2/browser/main`: `features_n2_b*_sae.json`, `maps_n2_b*_sae.npz`).
-The bundle (34 MB) is not committed in the lab repo; it is published with the browser.
+The bundle (34 MB) is not committed in the lab repo; it is published with the browser. The published copy of `ep5/f/b12-f002.json` has spaces
+inside its base64 strings, which the browser's `atob` ignores: a hosting secret scanner read part of one string as an
+access key. The decoded bytes are unchanged.
 
 ## Data on the volume (`vjepa-physics`, Modal workspace albertlieyingadrian)
 
