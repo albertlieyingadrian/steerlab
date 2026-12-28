@@ -163,3 +163,67 @@ x $4.6/h. Cap **$16**, enforced in `run.py` (2 shards x 100-min timeout x $4.6/h
   No metric, threshold, prediction or rule changed.
 - Added after the main results, exploratory: whether a swap reverses the two-clip preference or only blurs it (mean of
   the order-averaged preference, `exploratory_preference_reverse_or_blur` in `results/summary.json`).
+
+### A3 (2026-12-28, after publishing, before any follow-up run): does the probe find what the model uses?
+
+The main run swapped the whole state of the violation-slice video tokens. At layer 12 that moved the two-clip choice as
+far as swapping the clips (R_fc 0.976), and the probe flipped by construction. It did not say whether the probe's own
+direction is the part the model reads. This follow-up swaps one direction's component only. Two-clip format, both
+orders, the same 200 pairs, the violation slices of both slots (the SWAP_V positions), layers 12 and 20.
+
+**Directions** (`directions.py`, from Ep 6's train activations, laptop; `results/directions_check.json`):
+- probe12: layer 12's own mean probe, Ep 6's recipe refitted on the layer-12 slice means Ep 6 saved (test AUROC
+  0.915; Ep 6's layer-20 probe: 0.986). Raw-space direction coef / scale, unit length.
+- probe20: Ep 6's layer-20 mean probe, the one the main run used.
+- diffmean: mean impossible minus mean possible train slice-mean, per layer.
+- Random unit vectors, fixed numpy seeds: one for RSWAP, three for RMATCH, per layer.
+- Measured before the run, on the held-out pairs' violation-slice means: the probe direction lies at |cos| 0.047
+  (layer 12) and 0.060 (layer 20) to the twin difference; diffmean 0.26 and 0.18; a random direction 0.015 and 0.008.
+  probe12 and probe20 are nearly orthogonal (cos 0.05).
+
+**Conditions** (h = recipient token, d = twin token at the same position, u = the layer's probe direction):
+
+| Row | New state | What it asks |
+|---|---|---|
+| NONE | no-op (as in the main run) | baseline row of the batch |
+| SWAP_V | d | the main run's full swap, re-measured |
+| PDIR | h + ((d - h)·u) u | does the probe's component alone move the choice? |
+| PORTH | d - ((d - h)·u) u | does everything except it move the choice? |
+| DMDIR | h + ((d - h)·m) m, m = diffmean | the simplest probe's component |
+| RSWAP | h + ((d - h)·q) q, q random | the same operation along a random direction |
+| RMATCH0-2 | h + ((d - h)·u) r_k, r_k random | the matched control: PDIR's signed size per token, along a random direction |
+| P20AT12 (layer 12 only) | PDIR with Ep 6's layer-20 direction | the literal "Ep 6's direction at layer 12" (expected inert: cos 0.05 with probe12) |
+
+**Metrics.** R_fc exactly as in the main run, against the batch's NONE row; RMATCH = the mean of its three seeds'
+numerators per pair. Change size = mean over patched tokens of |new - h| / |d - h|. Probe readout: Ep 6's layer-20
+probe projection (w = coef / scale) of each slot's violation-slice tokens after a layer-12 patch, as a share of the
+clean twin gap, R_probe20 = Σ aligned (s_patch - s_NONE) / Σ aligned (s_twin - s_recipient), aligned so "toward the
+twin" is positive, summed over orders and slots.
+
+**Checks (before any result is read):** NONE matches the clean pass (median |ΔLD_fc| ≤ 0.05); SWAP_V's R_fc within
+0.02 of the main run's at each layer (0.976, 0.297); after bf16 rounding, PDIR's component along u is the twin's
+(mean relative error ≤ 0.02; CPU test on real layer-20 slice means: 0.003); RMATCH's change size equals PDIR's
+within 2%.
+
+**Predictions** (confirmatory: Q1-Q7; every other cell exploratory):
+
+| # | Prediction | Threshold | Confidence |
+|---|---|---|---|
+| Q1 | The probe's component alone moves the choice little | R_fc(PDIR, layer 12) ≤ 0.15 | 70% |
+| Q2 | ...but more than a same-size random change | R_fc(PDIR) - R_fc(RMATCH) at layer 12 > 0, interval above 0 | 60% |
+| Q3 | Everything except the probe's component carries the choice | R_fc(PORTH, layer 12) ≥ 0.85 | 85% |
+| Q4 | The diffmean component moves it more than the probe's | R_fc(DMDIR) > R_fc(PDIR) at layer 12 (point) | 65% |
+| Q5 | At Ep 6's own probe layer the probe component moves little | R_fc(PDIR, layer 20) ≤ 0.10 | 75% |
+| Q6 | Ep 6's layer-20 direction is inert at layer 12 | \|R_fc(P20AT12)\| ≤ 0.05 | 70% |
+| Q7 | The layer-20 probe signal is rebuilt without layer 12's probe component | R_probe20(PORTH, layer 12) ≥ 0.70 | 75% |
+
+**Reading rule (fixed now).** "The probe finds what the model uses" if R_fc(PDIR, layer 12) ≥ 0.50 and Q2's
+interval is above 0. "A side trace" if R_fc(PDIR, layer 12) ≤ 0.15 and R_fc(PORTH, layer 12) ≥ 0.85. Anything
+else is "partly", reported with the numbers. If RMATCH moves the choice as much as PDIR (Q2's interval includes 0),
+PDIR's effect is not specific to the probe direction and is reported as such.
+
+**Cost.** Point estimate **$2.5**, cap **$5**: per pair 4 clean + 2 orders
+× (10 + 9) rows = 42 two-clip rows ≈ 84 single-clip passes × 0.096 s (the main run's measured rate) = 8.0 s; 200
+pairs + a 10-pair smoke + two model loads ≈ 2,030 H100-seconds × $4.48/h (the main run's billed rate). Enforced in
+code: the smoke and main functions' timeouts (12 + 45 min) × $4.6/h = $4.37. The smoke's readouts are used only for
+the checks above and to re-price; the main run re-scores those pairs.

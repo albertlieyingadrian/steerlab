@@ -8,11 +8,13 @@ Episode 6's probe.
 
 | File | What it is |
 |---|---|
-| [PREREG.md](PREREG.md) | Question, swaps, metrics, predictions P1-P8 and the kill rule, fixed before any run; amendment A1 after the smoke |
+| [PREREG.md](PREREG.md) | Question, swaps, metrics, predictions P1-P8 and the kill rule, fixed before any run; amendment A1 after the smoke; amendment A3 fixes the follow-up (probe direction alone) before its run |
 | [probe.py](probe.py) | Refits Episode 6's three layer-20 probes exactly ([results/probes.npz](results/probes.npz), check in [results/probe_check.json](results/probe_check.json)) |
 | [modal_app.py](modal_app.py) | The swaps on a rented H100: one clean pass per pair, then one batched pass per direction or order and layer |
 | [run.py](run.py) | Builds [results/items.jsonl](results/items.jsonl) and launches the smoke and main runs under a $16 cap |
 | [analyze.py](analyze.py) | Every number: [results/summary.json](results/summary.json); merged runs: [results/patch.jsonl](results/patch.jsonl) |
+| [directions.py](directions.py) | Follow-up (A3): the layer-12 probe refit, mean-difference and seeded random directions ([results/directions.npz](results/directions.npz), check in [results/directions_check.json](results/directions_check.json)) |
+| [analyze_dir.py](analyze_dir.py) | Follow-up numbers: [results/summary_dir.json](results/summary_dir.json); runs: [results/dir.jsonl](results/dir.jsonl) |
 | [make_figures.py](make_figures.py), [reproduce.sh](reproduce.sh) | Redraw the figures; `reproduce.sh --analysis` recomputes everything from the saved runs at $0 |
 
 ## Field guide
@@ -42,6 +44,13 @@ position after the violation starts; `NONE` = no swap (slices that are identical
 `single[direction][layer][swap]` and `pair[order][layer][swap]` hold the readouts: `ly`/`ln` log-probabilities of
 yes/no (summed over casings), `l1`/`l2` of "1"/"2", `top` the most likely first word, `pm`/`ps`/`pt` the per-slice
 contributions of the mean, shuffled-label and per-slice probes.
+
+`results/summary_dir.json` (follow-up, amendment A3): `fc[layer][swap]` with `R_fc`, `pairs_choice_follows_swap` and
+`change_size_vs_full_swap`; `R_probe20_after_layer12_patch` (Episode 6's layer-20 probe after a layer-12 swap, share of
+the clean gap); `predictions` Q1-Q7; `reading_rule` (verdict: "a side trace"); `checks`; `exploratory`. Swap names:
+`PDIR` the probe direction's component only, `PORTH` everything except it, `DMDIR` the mean-difference direction's
+component, `RSWAP` a random direction's component, `RMATCH0`-`2` a random direction moved by PDIR's signed amount,
+`P20AT12` Episode 6's layer-20 direction applied at layer 12.
 
 ## Rerun
 

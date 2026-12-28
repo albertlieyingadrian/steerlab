@@ -462,3 +462,235 @@ def patch(tag: str, shard: int = 0, n_shards: int = 1, limit: int = 0, checks: b
         f.write(json.dumps(r) + "\n")
     vol.commit()
     return r
+
+
+# ---------------------------------------------------------------------------------------------------------------------
+# Follow-up (PREREG.md, amendment A3): swap only one direction's component of the violation-slice video tokens.
+# Two-clip format only, layers 12 and 20. `patch` above is the main run's step and is left unchanged.
+# ---------------------------------------------------------------------------------------------------------------------
+DIR_CONDS = {
+    11: ("NONE", "SWAP_V", "PDIR", "PORTH", "DMDIR", "RSWAP", "RMATCH0", "RMATCH1", "RMATCH2", "P20AT12"),
+    19: ("NONE", "SWAP_V", "PDIR", "PORTH", "DMDIR", "RSWAP", "RMATCH0", "RMATCH1", "RMATCH2"),
+}
+
+
+def component_src(h_r, h_t, kind: str, u, v=None):
+    """New states for the recipient tokens h_r (n x d), given the twin's h_t at the same positions (float32 math).
+
+    PDIR    h_r + ((h_t - h_r) . u) u          swap only the component along unit u
+    PORTH   h_t - ((h_t - h_r) . u) u          swap everything except that component
+    RMATCH  h_r + ((h_t - h_r) . u) v          the same signed size, along another unit vector v
+    """
+    d = h_t.float() - h_r.float()
+    a = (d @ u)[:, None]
+    if kind == "PDIR":
+        return h_r.float() + a * u
+    if kind == "PORTH":
+        return h_t.float() - a * u
+    if kind == "RMATCH":
+        return h_r.float() + a * v
+    raise ValueError(kind)
+
+
+def _patch_dir(tag: str, limit: int, checks: bool) -> dict:
+    import numpy as np
+    import torch
+    from transformers import AutoProcessor, Qwen3VLForConditionalGeneration
+
+    t0 = time.time()
+    _reload()
+    items = [json.loads(x) for x in Path("/data/items.jsonl").read_text().splitlines()]
+    if limit:
+        items = items[:limit]
+    out = Path(f"/data/out/{tag}")
+    out.mkdir(parents=True, exist_ok=True)
+    res_path = out / "dir_0.jsonl"
+    done = {json.loads(x)["base"] for x in res_path.read_text().splitlines()} if res_path.exists() else set()
+    todo = [it for it in items if it["base"] not in done]
+
+    proc = AutoProcessor.from_pretrained(VLM)
+    tok = proc.tokenizer
+    model = Qwen3VLForConditionalGeneration.from_pretrained(
+        VLM, dtype=torch.bfloat16, device_map="cuda", attn_implementation="sdpa"
+    ).eval()
+    load_s = time.time() - t0
+    vid_id = model.config.video_token_id
+    one, two = (tok.encode(w, add_special_tokens=False) for w in ("1", "2"))
+    assert len(one) == 1 and len(two) == 1
+    one, two = one[0], two[0]
+
+    dz = np.load("/data/directions.npz")
+    Dv = {k: torch.tensor(dz[k], device="cuda", dtype=torch.float32) for k in dz.files}
+    pz = np.load("/data/probes.npz")
+    w20 = torch.tensor(pz["mean__coef"] / pz["mean__scale"], device="cuda", dtype=torch.float32)  # raw-space, unscaled
+    U = {11: Dv["probe12"], 19: Dv["probe20"]}
+    M = {11: Dv["diffmean12"], 19: Dv["diffmean20"]}
+    Q = {11: Dv["rswap12"], 19: Dv["rswap20"]}
+    RM = {11: Dv["rmatch12"], 19: Dv["rmatch20"]}
+
+    state: dict = {"patch": {}, "capture": set()}
+    cap: dict = {}
+
+    def make(li):
+        def hook(module, args, output):
+            h = output[0] if isinstance(output, tuple) else output
+            if h.shape[1] <= 1:
+                return None
+            p = state["patch"].get(li)
+            if p is not None:
+                mask, src = p
+                h = torch.where(mask[..., None], src, h)
+            if li in state["capture"]:
+                cap[li] = h.detach().clone()
+            if p is None:
+                return None
+            return (h, *output[1:]) if isinstance(output, tuple) else h
+
+        return hook
+
+    layers = model.model.language_model.layers
+    for li in (11, 19):
+        layers[li].register_forward_hook(make(li))
+
+    def forward(inp, patch=None, capture=()):
+        state["patch"], state["capture"] = patch or {}, set(capture)
+        with torch.inference_mode():
+            o = model(**inp, logits_to_keep=1, use_cache=False)
+        state["patch"], state["capture"] = {}, set()
+        return torch.log_softmax(o.logits[:, -1, :].float(), -1)
+
+    def bool_mask(L, *groups):
+        m = torch.zeros(L, dtype=torch.bool, device="cuda")
+        for g_ in groups:
+            m[g_] = True
+        return m
+
+    def probe20(h20, viol1, viol2):
+        """Ep 6's layer-20 probe projection (raw w = coef / scale) of each slot's violation-slice tokens, per row."""
+        return [
+            [round(float(x), 4) for x in (h20[:, viol1, :].float() @ w20).mean(1)],
+            [round(float(x), 4) for x in (h20[:, viol2, :].float() @ w20).mean(1)],
+        ]
+
+    stats = {"pairs": 0, "batches": 0, "rows": 0}
+    check_out: dict = {"projection_error": [], "size_vs_swap": {}}
+    for n_it, it in enumerate(todo):
+        base, T = it["base"], int(it["tubelet"])
+        t_pair = time.time()
+        rec: dict = {"base": base, "tubelet": T, "pair": {}, "size": {}, "probe20": {}}
+        Pv, Iv = _video(base, "possible"), _video(base, "impossible")
+        inp2 = _inputs(proc, "pair", [[Iv, Pv], [Pv, Iv]]).to("cuda")
+        assert bool(inp2["attention_mask"].all())
+        ids = inp2["input_ids"]
+        L = ids.shape[1]
+        vpos = (ids[0] == vid_id).nonzero().flatten()
+        assert len(vpos) == 16 * SLICE, len(vpos)
+        s1 = [vpos[SLICE * k : SLICE * (k + 1)] for k in range(8)]
+        s2 = [vpos[SLICE * (8 + k) : SLICE * (9 + k)] for k in range(8)]
+        viol1, viol2 = torch.cat(s1[T:]), torch.cat(s2[T:])
+        lp = forward(inp2, capture=(11, 19))
+        clean = {li: cap[li] for li in (11, 19)}
+        rec["pair"]["clean"] = {
+            o: {"l1": float(lp[j, one]), "l2": float(lp[j, two]), "top": tok.decode([int(lp[j].argmax())])}
+            for j, o in enumerate(("IP", "PI"))
+        }
+        rec["probe20"]["clean"] = probe20(clean[19], viol1, viol2)
+        m_none = bool_mask(L, *s1[:T])
+        m_viol = bool_mask(L, *s1[T:], *s2[T:])
+        idx = m_viol.nonzero().flatten()
+        one_inp = {k: v[:1] for k, v in inp2.items() if k != "pixel_values_videos"}
+        per_row = inp2["pixel_values_videos"].shape[0] // 2
+        for order, (r, t) in {"IP": (0, 1), "PI": (1, 0)}.items():
+            row_inp = dict(one_inp)
+            row_inp["pixel_values_videos"] = inp2["pixel_values_videos"][r * per_row : (r + 1) * per_row]
+            row_inp["video_grid_thw"] = inp2["video_grid_thw"][2 * r : 2 * r + 2]
+            rec["pair"][order], rec["size"][order], rec["probe20"][order] = {}, {}, {}
+            for li, conds in DIR_CONDS.items():
+                C = clean[li]
+                hr, ht = C[r][idx], C[t][idx]
+                u = U[li]
+                news = {
+                    "PDIR": component_src(hr, ht, "PDIR", u),
+                    "PORTH": component_src(hr, ht, "PORTH", u),
+                    "DMDIR": component_src(hr, ht, "PDIR", M[li]),
+                    "RSWAP": component_src(hr, ht, "PDIR", Q[li]),
+                    **{f"RMATCH{k}": component_src(hr, ht, "RMATCH", u, RM[li][k]) for k in range(3)},
+                }
+                if li == 11:
+                    news["P20AT12"] = component_src(hr, ht, "PDIR", U[19])
+                srcs, masks, size = [], [], {}
+                dn = (ht.float() - hr.float()).norm(dim=-1)
+                for c in conds:
+                    if c == "NONE":
+                        srcs.append(C[t])
+                        masks.append(m_none)
+                        continue
+                    s = C[r].clone()
+                    s[idx] = ht if c == "SWAP_V" else news[c].to(C.dtype)
+                    srcs.append(s)
+                    masks.append(m_viol)
+                    size[c] = round(float(((s[idx].float() - hr.float()).norm(dim=-1) / dn).mean()), 5)
+                    if c == "PDIR":  # after bf16 rounding, is the component along u the donor's?
+                        a_new = (s[idx].float() - ht.float()) @ u
+                        a_old = (hr.float() - ht.float()) @ u
+                        check_out["projection_error"].append(float(a_new.abs().mean() / a_old.abs().mean()))
+                tiled = _tile(row_inp, len(conds))
+                lp = forward(tiled, patch={li: (torch.stack(masks), torch.stack(srcs))}, capture=(19,))
+                rec["pair"][order][str(li + 1)] = {
+                    c: {"l1": float(lp[j, one]), "l2": float(lp[j, two]), "top": tok.decode([int(lp[j].argmax())])}
+                    for j, c in enumerate(conds)
+                }
+                rec["size"][order][str(li + 1)] = size
+                pr = probe20(cap[19], viol1, viol2)
+                rec["probe20"][order][str(li + 1)] = {c: [pr[0][j], pr[1][j]] for j, c in enumerate(conds)}
+                stats["batches"] += 1
+                stats["rows"] += len(conds)
+                del srcs
+        del clean
+        torch.cuda.empty_cache()
+        rec["seconds"] = round(time.time() - t_pair, 1)
+        with res_path.open("a") as f:
+            f.write(json.dumps(rec) + "\n")
+        stats["pairs"] += 1
+        if stats["pairs"] % 10 == 0 or n_it == len(todo) - 1:
+            vol.commit()
+        print(base, f"{rec['seconds']}s", f"total {time.time() - t0:.0f}s", flush=True)
+
+    if checks:
+        pe = check_out["projection_error"]
+        check_out["projection_error"] = {"mean": float(np.mean(pe)), "max": float(np.max(pe)), "n": len(pe)}
+        check_out["peak_mem_gb"] = round(torch.cuda.max_memory_allocated() / 1e9, 1)
+        (out / "dir_checks.json").write_text(json.dumps(check_out, indent=1))
+    r_ = {
+        "tag": tag,
+        "step": "dir",
+        "pairs_total": len(items),
+        "load_s": round(load_s),
+        "seconds": round(time.time() - t0),
+    }
+    r_.update(stats)
+    with (out / "dir_ledger.jsonl").open("a") as f:
+        f.write(json.dumps(r_) + "\n")
+    vol.commit()
+    return r_
+
+
+_DIR_KW = {
+    "image": hf_image,
+    "gpu": "H100",
+    "memory": 65536,
+    "volumes": {"/data": vol},
+    "secrets": SECRETS,
+    "retries": 0,
+    "single_use_containers": True,
+}
+
+
+@app.function(timeout=12 * 60, **_DIR_KW)
+def dir_smoke(limit: int = 10) -> dict:
+    return _patch_dir("dir_smoke", limit, checks=True)
+
+
+@app.function(timeout=45 * 60, **_DIR_KW)
+def dir_main() -> dict:
+    return _patch_dir("dir_main", 0, checks=True)
