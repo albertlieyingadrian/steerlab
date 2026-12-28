@@ -411,7 +411,7 @@ async function renderTracks(st, token) {
   });
   const work = el("section", { class: "work", "aria-label": "Clip and its feature lanes" }, viewer,
     el("div", { class: "lanes" }, head, surpriseLane, laneEls),
-    el("p", { class: "note", style: "margin-top:8px" }, "Surprise is the predictor's error on the second half of the clip, guessed from the first 8 frames; the first four steps are its input, so they have none. Lane values run from 0 to each feature's maximum over every clip shown here."));
+    el("p", { class: "note", style: "margin-top:8px" }, "Surprise is the predictor's error on the second half of the clip, guessed from the first 8 frames; the first four steps are its input, so they have none. Lane values run from 0 to each feature's maximum over every clip shown here. The predictor ran with its default, untrained “fill in here” token, so treat the surprise row as rough."));
   if (walk && walk[clipId]) work.append(walkBlock(walk[clipId]));
   const r = f.removal;
   const mx = Math.max(r?.effect || 0, r?.random_max || 0, 1e-9);
@@ -421,7 +421,7 @@ async function renderTracks(st, token) {
       ...PHYS.map((k) => ({ k, v: f.physics[k] })).sort((a, b) => b.v - a.v).slice(0, 3),
       { group: "Pixel shortcuts" }, ...Object.entries(f.cues).sort((a, b) => b[1] - a[1]).slice(0, 2).map(([k, v]) => ({ k: k.replace("_", " "), v, grey: true })),
       { group: "Random-weight twin, best feature" }, { k: f.physics_label, v: f.twin_r2, grey: true }]),
-    el("div", {}, el("h3", {}, "If we remove it"), el("p", {}, "Change in the predicted future, against 5 random removals of the same size, over 16 clips.")),
+    el("div", {}, el("h3", {}, "If we remove it"), el("p", {}, "Change in the predicted future, against 5 random removals of the same size, over 16 clips."), el("p", { class: "note" }, "Caveat: the predictor ran with its default “fill in here” token, which is untrained; the trained one would give other numbers. Encoder features and their scores are not affected.")),
     r ? bars([{ k: "this feature", v: r.effect / mx, fmt: () => sig(r.effect) }, { k: "random, max", v: r.random_max / mx, fmt: () => sig(r.random_max), grey: true }]) : el("p", { class: "note" }, "Not measured."),
     temporalText(f),
     el("div", {}, el("h3", { style: "margin-bottom:6px" }, "By patch"), patchBox),
@@ -451,7 +451,7 @@ function walkBlock(w) {
       el("thead", {}, el("tr", {}, el("th", {}, "push size"), el("th", {}, "manifold push"), el("th", {}, "linear push"))),
       el("tbody", {}, el("tr", {}, el("th", { scope: "row" }, "start"), el("td", { colspan: 2 }, pic(w.base_clip, w.base_cell, "no push"))),
         rows, el("tr", {}, el("th", { scope: "row" }, "asked"), el("td", { colspan: 2 }, pic(w.target_clip, w.target_cell, "where a faster ball would land")))))),
-    el("p", { class: "note", style: "margin-top:6px" }, "Speed bins are 0.15 m/s wide, so +0.30 m/s is two bins. ×1 is the registered push; ×4 to ×64 are exploratory doses on the first 50 steering clips."));
+    el("p", { class: "note", style: "margin-top:6px" }, "Speed bins are 0.15 m/s wide, so +0.30 m/s is two bins. ×1 is the registered push; ×4 to ×64 are exploratory doses on the first 50 steering clips. Caveat: the predictor ran with its default “fill in here” token, which is untrained; the trained one would give other numbers. Encoder features and their scores are not affected."));
 }
 
 // ---------- Feature map ----------
