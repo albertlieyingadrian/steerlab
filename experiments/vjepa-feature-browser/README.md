@@ -23,7 +23,7 @@ Ep 6 and Ep 9 show where the same features fire; they are not rescored. SayDo cl
 | S2 | fewer than half of those matter more than random removal | 28 / 44 = 64% with the trained mask token: missed (first run 26 / 44) |
 | S3 | ≤ 10% flagged by the No-False-Positives temporal test | 65 / 495 = 13%: missed |
 
-Amendment 1 (in PREREG.md) explains why the browser's temporal badge uses the speed arm only. Amendments 2 and 3: the predictor's trained mask token is 0; removal and the surprise lane were rerun with it (`launch.py mask0`), and the steering panel shows the steering-gate study's table.
+Amendment 1 (in PREREG.md) explains why the browser's temporal badge uses the speed arm only. Amendments 2 and 3: the predictor's trained mask token is 0; removal and the surprise lane were rerun with it (`launch.py mask0`), and the steering panel shows the steering-gate study's table. Next to it, on six rolling-ball clips, a decoded panel shows the picture decoder's strips (World models Episode 16, `experiments/vjepa-decoder/`): real future, simulator counterfactual, and each edit's probe and picture shares.
 
 ## Files
 
@@ -42,7 +42,7 @@ Amendment 1 (in PREREG.md) explains why the browser's temporal badge uses the sp
 ## Data interface
 
 `static/data.js` exports `DataSource(base)`. Everything the layouts read goes through it: the manifest,
-the feature table, per-feature files, per-clip files, surprise, the steering walk and the sprites.
+the feature table, per-feature files, per-clip files, surprise, the steering table, the decoded strips and the sprites.
 A local live mode only has to serve the same paths (or replace `DataSource`), and a new dictionary
 (for example a per-patch v2) is a new entry in `manifest.json` → `dictionaries`, with its own
 `<dict>/features.json` and per-feature files. The layouts need no changes.

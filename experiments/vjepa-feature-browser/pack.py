@@ -9,6 +9,7 @@ dictionary (note 2's per-patch SAE, v2) plugs in by serving the same paths:
   <ds>/clips.json                        clip list with labels; sprites at <ds>/sprites/<clip>.jpg (4 x 4 frames)
   <ds>/s/<clip>.json                     predictor surprise per future tubelet and per token
   ep5/steer.json                         the steering gate's table: edit vs random, by layer (mask token 0)
+  ep5/decoded.json, ep5/decoded/<clip>/   the picture decoder's strips (vjd/1) with probe and picture shares
   <dict>/features.json                   one record per feature: scores, controls, map position, neighbours
   <dict>/<ds>/f/<feature>.json           per feature and dataset: histogram, every clip's trace, top + quantile clips
   <dict>/<ds>/c/<clip>.b<block>.json     per clip and block: feature lanes (trace + heatmap), top-2 features per patch
@@ -199,6 +200,42 @@ def steer():
     return out
 
 
+def decoded(out: Path) -> dict | None:
+    """The picture decoder's strips (vjepa-decoder, schema vjd/1; copied into data/n3/): per clip and target, the real
+    future, the simulator's counterfactual and decoded forecasts (no edit, probe pushes, an on-manifold edit, a random
+    edit), each with its probe share and picture share from edits_g0_rows.jsonl.gz (the same layer, token set,
+    quantity, kind and target index). Sprites are copied to ep5/decoded/<clip>/."""
+    import gzip
+    import re
+
+    src = HERE / "data" / "n3"
+    if not (src / "decoded.json").exists():
+        return None
+    D = json.loads((src / "decoded.json").read_text())
+    rows = {}
+    for line in gzip.open(src / "edits_g0_rows.jsonl.gz", "rt"):
+        r = json.loads(line)
+        rows[(r["id"], r["layer"], r["set"], r["var"], r["arm"], r["k"])] = r
+    pat = re.compile(r"L(\d+)_(obj|frame)_(dir|spd)_(linear|spline|shift|random)_(\d+)$")
+    for c in D["clips"]:
+        for g in c["groups"]:
+            for row in g["rows"]:
+                name = Path(row["sprite"]).name
+                dst = out / "ep5" / "decoded" / c["id"] / name
+                dst.parent.mkdir(parents=True, exist_ok=True)
+                shutil.copy(src / row["sprite"], dst)
+                row["sprite"] = f"decoded/{c['id']}/{name}"
+                m = pat.match(row["key"])
+                if m:
+                    r = rows.get((c["id"], int(m[1]), m[2], m[3], m[4], int(m[5])))
+                    if r and r.get("valid", True):
+                        row["probe_share"] = round(r["f_probe"], 3)
+                        row["picture_share"] = round(r["f_dec_pred_loc"], 3)
+                        row["shift_px"] = round(r["shift_px_pred_loc"], 3)
+    D["note"] = "../../../vjepa-decoder/report/"
+    return D
+
+
 def main():
     ap = argparse.ArgumentParser()
     ap.add_argument("--tag", default="main")
@@ -364,6 +401,9 @@ def main():
         out / DICT / "features.json", {"schema": "vfb/1", "dictionary": DICT, "features": ordered}
     )
     dump(out / "ep5" / "steer.json", steer())
+    dec = decoded(out)
+    if dec:
+        sizes["ep5/decoded"] = dump(out / "ep5" / "decoded.json", dec)
     summary = json.loads((HERE / "results" / "summary.json").read_text())
     manifest = {
         "schema": "vfb/1",

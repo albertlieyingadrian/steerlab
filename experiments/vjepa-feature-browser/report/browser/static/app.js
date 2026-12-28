@@ -313,7 +313,7 @@ async function renderTracks(st, token) {
   const clipId = st.clip && clips.some((c) => c.id === st.clip) ? st.clip : clips[(rec.top[0] || { i: 0 }).i].id;
   const ci = clips.findIndex((c) => c.id === clipId);
   const clip = clips[ci];
-  const [cf, sp, img, steer] = await Promise.all([src.clip(DICT.id, st.ds, clipId, block), src.surprise(st.ds, clipId), sprite(src.spriteUrl(st.ds, clipId)), st.ds === "ep5" ? src.steer("ep5") : null]);
+  const [cf, sp, img, steer, dec] = await Promise.all([src.clip(DICT.id, st.ds, clipId, block), src.surprise(st.ds, clipId), sprite(src.spriteUrl(st.ds, clipId)), st.ds === "ep5" ? src.steer("ep5") : null, st.ds === "ep5" ? src.decoded("ep5") : null]);
   if (token !== renderToken) return;
   const tr = bytes(rec.traces);
   const lanes = cf.lanes.slice();
@@ -413,7 +413,10 @@ async function renderTracks(st, token) {
   const work = el("section", { class: "work", "aria-label": "Clip and its feature lanes" }, viewer,
     el("div", { class: "lanes" }, head, surpriseLane, laneEls),
     el("p", { class: "note", style: "margin-top:8px" }, "Surprise is the predictor's error on the second half of the clip, guessed from the first 8 frames; the first four steps are its input, so they have none. Lane values run from 0 to each feature's maximum over every clip shown here. The predictor uses its trained “fill in here” token."));
-  if (steer && steer.rows && steer.rows.length) work.append(steerBlock(steer));
+  const pair = el("div", { class: "steerpair" });
+  if (steer && steer.rows && steer.rows.length) pair.append(steerBlock(steer));
+  if (dec && dec.clips) pair.append(decodedBlock(dec, clipId, f.id));
+  if (pair.children.length) work.append(pair);
   const r = f.removal;
   const mx = Math.max(r?.effect || 0, r?.random_max || 0, 1e-9);
   const rail = el("aside", { class: "rail", "aria-label": "Selected feature" },
@@ -451,6 +454,31 @@ function steerBlock(t) {
     table(rows),
     el("p", { class: "note", style: "margin-top:6px" }, best.length ? `At least twice random: ${best.join("; ")}.` : "No edit reached twice random."),
     twin.length ? el("details", {}, el("summary", {}, `The same edits on the random-weight network (${t.n_clips_twin} clips, ${t.n_random_twin} random edits)`), table(twin)) : null);
+}
+
+function decodedBlock(d, clipId, fid) {
+  const pct = (x) => `${x >= 0 ? "+" : "−"}${Math.abs(Math.round(x * 100))}%`;
+  const head = el("div", { class: "sec-h" }, el("h3", {}, "Decoded: what the forecast looks like"),
+    el("span", { class: "note" }, d.note ? el("a", { href: d.note }, "Our picture decoder") : "Our picture decoder",
+      " turns the predictor's guess for frames 9–16 into 64 × 64 pictures. Next to the simulator's answer, each edit shows how far it moved the velocity probe and the decoded ball toward the target (100% = all the way)."));
+  const c = d.clips.find((x) => x.id === clipId);
+  if (!c) {
+    return el("div", { class: "walk decoded" }, head,
+      el("p", { class: "note" }, "Decoded strips exist for 6 clips: ",
+        ...d.clips.flatMap((x, i) => [i ? ", " : "", el("a", { href: `#/tracks/ep5/${fid}?clip=${x.id}` }, x.id)]), "."));
+  }
+  const groups = c.groups.map((g) => {
+    const rows = g.rows.map((r) => {
+      const img = el("img", { src: src.fileUrl("ep5", r.sprite), alt: `${r.label}: 8 decoded frames`, width: 512, height: 64, loading: "lazy" });
+      const read = r.probe_share != null
+        ? el("span", { class: "dread" }, el("span", {}, `probe ${pct(r.probe_share)}`), el("span", { class: "ball" }, `ball ${pct(r.picture_share)}`))
+        : el("span", { class: "dread note" }, r.kind === "simulator" ? "the answer" : r.kind === "real" ? "what happened" : "reference");
+      return el("div", { class: "drow " + r.kind }, el("div", { class: "dlab" }, r.label), img, read);
+    });
+    return el("div", { class: "dgroup" }, el("h4", {}, g.name.replace(/ \(.*\)$/, "")), ...rows);
+  });
+  return el("div", { class: "walk decoded" }, head, ...groups,
+    el("p", { class: "note", style: "margin-top:6px" }, "Probe pushes move the probe a long way but leave the decoded ball on its course, no further than a random edit of the same size. Predictor with its trained “fill in here” token."));
 }
 
 // ---------- Feature map ----------
