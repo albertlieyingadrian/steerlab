@@ -55,3 +55,18 @@ fi
 # 4. Every number and figure (laptop).
 if [[ $ANA == 1 ]]; then run "$PY" analyze.py none; else run "$PY" analyze.py main; fi
 run "$PY" make_figures.py
+# 5. Follow-up (PREREG amendment A3): one direction's component swapped at layers 12 and 20 (Modal H100, about $2.5).
+if [[ $ANA == 0 ]]; then
+  run "$PY" directions.py
+  run "$MODAL" volume put -f "$VOL" results/directions.npz /directions.npz
+  run "$MODAL" deploy modal_app.py
+  run "$PY" run.py dir_smoke 10
+  wait_last dir_smoke 12 1
+  run "$PY" run.py dir_main
+  wait_last dir_main 45 1
+  run mkdir -p data/dir_main data/dir_smoke
+  run "$MODAL" volume get --force "$VOL" /out/dir_main/ data/
+  run "$MODAL" volume get --force "$VOL" /out/dir_smoke/ data/
+  run "$MODAL" app stop -y "$VOL"
+fi
+run "$PY" analyze_dir.py

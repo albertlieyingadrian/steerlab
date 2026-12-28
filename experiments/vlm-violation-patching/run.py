@@ -6,9 +6,12 @@ results/calls.jsonl before anything else, so a dropped laptop never loses track 
     python run.py smoke [n_pairs]                patch + checks on the first n pairs (default 10), one H100
     python run.py main <n_shards>                patch on every pair, one H100 per shard
     python run.py wait <call_id> [minutes]       block until a call finishes (or the minutes run out); prints result
+    python run.py dir_smoke [n_pairs]            follow-up (PREREG A3): direction swaps on the first n pairs (default 10)
+    python run.py dir_main                       follow-up (PREREG A3): direction swaps on all 200 pairs, one H100
 
 Hard cap (A3): the patch function's 100-min timeout x $4.6/h (H100 + memory + CPU, the rate Ep 6 and revelio-physics
 were billed) x containers must stay under the $16 cap, so `main` refuses more than 2 shards.
+Follow-up cap (A3): $5; the two follow-up functions' timeouts (12 + 45 min) x $4.6/h = $4.37, checked before launch.
 """
 
 import json
@@ -27,6 +30,7 @@ RES = HERE / "results"
 CALLS = RES / "calls.jsonl"
 APP = "vlm-violation-patching"
 CAP_USD, RATE_USD_H, TIMEOUT_H = 16.0, 4.6, 100 / 60
+DIR_CAP_USD, DIR_TIMEOUTS_H = 5.0, (12 / 60, 45 / 60)  # follow-up (A3): dir_smoke, dir_main
 
 
 def build_items() -> None:
@@ -88,6 +92,18 @@ def main() -> None:
         for shard in range(n):
             call = fn.spawn(tag="main", shard=shard, n_shards=n)
             log_call("main", call, tag="main", shard=shard, n_shards=n)
+    elif cmd in ("dir_smoke", "dir_main"):
+        worst = sum(DIR_TIMEOUTS_H) * RATE_USD_H
+        if worst > DIR_CAP_USD:
+            raise SystemExit(f"refused: worst case ${worst:.2f} > cap ${DIR_CAP_USD}")
+        f = modal.Function.from_name(APP, cmd)
+        if cmd == "dir_smoke":
+            n = int(args[0]) if args else 10
+            call = f.spawn(limit=n)
+            log_call(cmd, call, limit=n)
+        else:
+            call = f.spawn()
+            log_call(cmd, call)
     elif cmd == "wait":
         minutes = float(args[1]) if len(args) > 1 else 120
         call = modal.FunctionCall.from_id(args[0])
