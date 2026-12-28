@@ -66,7 +66,9 @@ def clips() -> None:
 def pairs() -> None:
     d = load("follow_up")
     fig, ax = plt.subplots(figsize=(6.4, 3.1))
-    looks = (("small-gap token", "V-JEPA 2's guess, small-gap token", ACCENT, "o"), ("large-gap token", "V-JEPA 2's guess, large-gap token (default)", LIGHT, "o"), ("last frame held still", "Last picture held still", GREY, "s"))  # fmt: skip
+    # 2026-12-28 correction: the "small-gap" token is mask token 0, the only trained one; the "large-gap" token is token 1,
+    # all zeros, which transformers uses by default. The keys in follow_up.json keep their first names.
+    looks = (("small-gap token", "V-JEPA 2's guess, trained mask token 0", ACCENT, "o"), ("large-gap token", "V-JEPA 2's guess, default token 1 (untrained, all zeros)", LIGHT, "o"), ("last frame held still", "Last picture held still", GREY, "s"))  # fmt: skip
     for i, (k, label, color, mark) in enumerate(looks):
         e = d[f"{k}/all patches/own"]
         for j, kind in enumerate(NAMES):
@@ -84,7 +86,8 @@ def pairs() -> None:
 
 
 def judges() -> None:
-    t = load("summary")["test"]
+    name = "summary_m0" if (HERE / "results" / "summary_m0.json").exists() else "summary"  # trained mask token 0
+    t = load(name)["test"]
     rows = (("Opus, with the rules", "Claude Opus, given the rules", GREY), ("AutoEval", "AutoEval, trained on human ratings", GREY), ("Qwen3-VL head", "Small judge on Qwen3-VL's features", GREY), ("WorldModelBench judge", "WorldModelBench's judge", GREY), ("surprise", "V-JEPA 2 surprise, no labels", ACCENT), ("V-JEPA 2 head", "Small judge on V-JEPA 2's features", ACCENT), ("random network head", "Small judge on an untrained network", GREY), ("Qwen3-VL's answer", "Qwen3-VL, asked directly", GREY), ("motion only", "Amount of motion", GREY), ("random network surprise", "Surprise of an untrained network", GREY))  # fmt: skip
     fig, ax = plt.subplots(figsize=(6.0, 3.5))
     for i, (k, label, color) in enumerate(rows):

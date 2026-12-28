@@ -33,7 +33,9 @@ plt.rcParams.update({"xtick.color": SOFT, "ytick.color": INK, "axes.spines.top":
 
 
 def load(name: str) -> dict:
-    return json.loads((HERE / "results" / f"{name}.json").read_text())
+    """Amendment A4: figures use the trained mask token 0 (`<name>_m0.json`) when that file exists."""
+    path = HERE / "results" / f"{name}_m0.json"
+    return json.loads((path if path.exists() else HERE / "results" / f"{name}.json").read_text())
 
 
 def save(fig: plt.Figure, name: str) -> None:

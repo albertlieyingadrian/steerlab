@@ -166,3 +166,40 @@ smoke run.
   only if it works for the slowest, a middle and the fastest speed as well as the clip's own. The object's start radius
   is 18-26 px whatever its depth. This change was made before the main render and before any activation existed, but
   it was not written here until now. The audit above (Spearman −0.038) is on the main set.
+
+## Amendment 3 (2026-12-28, mask-token correction; written before any rerun number was read)
+
+- **What was wrong.** The V-JEPA 2-L predictor has 10 mask tokens ("fill in here" query vectors). In the released
+  checkpoint only token 0 is trained (norm 0.769); tokens 1-9 are all zeros (`vjepa-steer-gate/results/mask_tokens.json`).
+  transformers 5.22.2 calls the predictor embeddings with `mask_index=1` by default, and `predict()` in `modal_app.py`
+  used that default. So every W2 forecast (registered block-23 steering, the exploratory block-16 run, the dose runs
+  and the hidden-velocity check) asked the predictor its question with an untrained, all-zero query token. W1 never calls
+  the predictor (`skip_predictor=True` throughout) and is unaffected. Found by the G0 study (`vjepa-steer-gate`).
+- **What is rerun.** The same specs on the volume (`/n1/specs/*.npz`, unchanged), the same clips, readout probes,
+  random directions and background draws, with `mask_index=0`: block-23 steering (200 clips), block-16 steering
+  (exploratory, 200 clips), the dose runs (×4, ×16, ×64 on the first 50 clips), the hidden-velocity check. Outputs carry
+  the suffix `_m0`; the published token-1 files stay as they are. The analysis (`analysis.py`, `N1_SUFFIX=_m0`) and the
+  P4-P6 scoring rules are unchanged.
+- **Not rerun: the random-init twin.** Its config sets `pred_zero_init_mask_tokens=True`, so all 10 of its tokens are
+  zero and token 0 equals token 1; its steering numbers are identical by construction (asserted in the smoke run).
+- **Parity checks (smoke, 2 clips).** `mask_index=1` must reproduce the published token-1 rows; `mask_index=0` must
+  reproduce the probe readings of the trained-token rerun of the same edits in `vjepa-decoder`
+  (`results/edits_ep5_m0_rows.jsonl.gz`, scale 1).
+- **Prior.** `vjepa-decoder` already reran these edits with token 0 on the first 50 clips: the fraction of the 0.30 m/s
+  asked that the probe moved was 0.007 for the manifold push and 0.336 for the linear push (token 1: −0.001 and 0.069),
+  random 0.057.
+- **Predictions for the rerun (200 clips, block 23), with probabilities:**
+
+| # | Prediction | p |
+|---|---|---|
+| C1 | P4 still fails: manifold speed effect < 3 × linear | 0.95 |
+| C2 | The linear push now moves the speed readout above the random 95th percentile (CI lower bound above it) | 0.80 |
+| C3 | The manifold push stays below the random 95th percentile | 0.70 |
+| C4 | P6 still holds: manifold fraction of the way ≤ 0.10 | 0.95 |
+| C5 | The do-nothing rerun is exact (`noop_max` = 0) | 0.95 |
+
+- **Reporting.** If any of P4-P6 or a headline number changes, the published note gets a dated correction box, its
+  numbers are replaced with the token-0 ones, and the token-1 numbers move to an appendix amendment. The headline rule
+  stays as registered (P4 decides whether steering leads).
+- **Cost.** Point estimate $3.10 for this amendment and the Ep 9 and Ep 10 checks (first written $2.00, revised before any spend when the Ep 9 feature pass was added), cap $7 (raised from $5 before the Ep 9 run: worst-case timeouts of its four parallel parts)
+  (`docs/tracker/costs.md`, E-wm-ep5c).

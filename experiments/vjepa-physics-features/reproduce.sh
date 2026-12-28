@@ -50,6 +50,12 @@ if [[ $SCORE == 0 ]]; then
   for x in 4 16 64; do spawn_wait steer "{\"spec_name\": \"spec_main_vitl_b23\", \"scale\": $x, \"limit\": 50}"; done
   run "$PY" -c "from analysis import build_spec; build_spec('main', 'vitl', block=16, name='spec_main_vitl_b16')"
   spawn_wait steer '{"spec_name": "spec_main_vitl_b16"}'
+  # 7. Amendment 3 (2026-12-28): the same steering with the predictor's trained mask token 0
+  #    (transformers defaults to token 1, which is all zeros). Outputs get the suffix _m0.
+  spawn_wait steer '{"spec_name": "spec_main_vitl_b23", "mask_index": 0, "suffix": "_m0"}'
+  spawn_wait steer '{"spec_name": "spec_main_vitl_b16", "mask_index": 0, "suffix": "_m0"}'
+  for x in 4 16 64; do spawn_wait steer "{\"spec_name\": \"spec_main_vitl_b23\", \"scale\": $x, \"limit\": 50, \"mask_index\": 0, \"suffix\": \"_m0\"}"; done
+  spawn_wait hidden_check '{"spec_name": "spec_main_vitl_b23", "meta_tag": "main", "mask_index": 0, "suffix": "_m0"}'
   run modal app stop -y vjepa-physics
 fi
 run "$PY" analysis.py fetch main
@@ -59,4 +65,9 @@ run "$PY" analysis.py w2 main
 run "$PY" analysis.py dose main
 run "$PY" analysis.py depthcheck main
 run "$PY" analysis.py predictions main
+# Amendment 3: the token-0 numbers (w2_main_m0.json, dose_main_m0.json, predictions_main_m0.json, w2_per_target_main_m0.json).
+run env N1_SUFFIX=_m0 "$PY" analysis.py w2 main
+run env N1_SUFFIX=_m0 "$PY" analysis.py dose main
+run env N1_SUFFIX=_m0 "$PY" analysis.py predictions main
+run env N1_SUFFIX=_m0 "$PY" analysis.py per_target main
 run "$PY" make_figures.py

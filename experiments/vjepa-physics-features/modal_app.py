@@ -84,6 +84,11 @@ def _ledger(name: str, t0: float, gpu: bool, extra: dict | None = None):
     Path(OUT).mkdir(parents=True, exist_ok=True)
     with open(f"{OUT}/ledger.jsonl", "a") as fh:
         fh.write(json.dumps(rec) + "\n")
+    if (extra or {}).get("suffix"):
+        # Amendment 3: one ledger file per call, so parallel containers cannot overwrite each other (GPU lesson A29)
+        cid = modal.current_function_call_id() or f"local-{int(t0)}"
+        Path(f"{OUT}/ledger_amend3").mkdir(parents=True, exist_ok=True)
+        Path(f"{OUT}/ledger_amend3/{cid}.json").write_text(json.dumps(rec | {"call_id": cid}) + "\n")
 
 
 # =====================================================================================================================
@@ -370,9 +375,15 @@ class Hooks:
             h.remove()
 
 
-def predict(model, ctx_pixels, hooks: Hooks | None = None):
+def predict(model, ctx_pixels, hooks: Hooks | None = None, mask_index: int | None = None):
     """(B, 1024, D): the predictor's guess for tokens 1024-2047 from the 8-frame context . Hooks act
-    during the context pass only, because the context pass is the only encoder pass here."""
+    during the context pass only, because the context pass is the only encoder pass here.
+
+    Mask token (PREREG Amendment 3): the checkpoint trains only predictor mask token 0; tokens 1-9 are zeros, and
+    transformers 5.22.2 uses index 1 when no index is given. mask_index=None keeps the published call (token 1);
+    mask_index=0 routes the trained token through, the way vjepa-steer-gate and vjepa-decoder do it."""
+    import functools
+
     import torch
 
     B = ctx_pixels.shape[0]
@@ -380,7 +391,20 @@ def predict(model, ctx_pixels, hooks: Hooks | None = None):
         context = model(ctx_pixels, skip_predictor=True).last_hidden_state
         ids_c = [torch.arange(N_CTX, device="cuda")[None].expand(B, -1)]
         ids_t = [torch.arange(N_CTX, 2 * N_CTX, device="cuda")[None].expand(B, -1)]
-        return model.predictor(encoder_hidden_states=context, context_mask=ids_c, target_mask=ids_t).last_hidden_state
+        if mask_index is None:
+            return model.predictor(
+                encoder_hidden_states=context, context_mask=ids_c, target_mask=ids_t
+            ).last_hidden_state
+        P = model.predictor
+        P.embeddings.forward = functools.partial(type(P.embeddings).forward, P.embeddings, mask_index=mask_index)
+        try:
+            return P(encoder_hidden_states=context, context_mask=ids_c, target_mask=ids_t).last_hidden_state
+        finally:
+            del P.embeddings.forward
+
+
+def mask_token_norms(model) -> list[float]:
+    return [round(float(x), 4) for x in model.predictor.embeddings.mask_tokens.flatten(1).norm(dim=1)]
 
 
 def target_latents(model, pixels):
@@ -639,10 +663,18 @@ def featurize(
 
 
 @app.function(image=gpu_image, gpu="L40S", cpu=4, memory=32768, timeout=STEER_TIMEOUT_MIN * 60, **KW)
-def steer(spec_name: str, batch: int = 16, scale: float = 1.0, limit: int | None = None):
+def steer(
+    spec_name: str,
+    batch: int = 16,
+    scale: float = 1.0,
+    limit: int | None = None,
+    mask_index: int | None = None,
+    suffix: str = "",
+):
     """Run the W2 interventions described by /vol/n1/specs/<spec_name>.npz (written by analysis.py). Resumable.
     Exploratory dose check (not registered): `scale` multiplies every push, `limit` keeps the first clips; the output
-    then goes to <spec_name>_x<scale>.jsonl."""
+    then goes to <spec_name>_x<scale>.jsonl. Amendment 3: `mask_index` picks the predictor's mask token (None = the
+    library default, token 1); `suffix` is appended to the output name (e.g. "_m0")."""
     import numpy as np
     import torch
 
@@ -651,13 +683,17 @@ def steer(spec_name: str, batch: int = 16, scale: float = 1.0, limit: int | None
     S = dict(np.load(f"{OUT}/specs/{spec_name}.npz", allow_pickle=True))
     tag, block = str(S["tag"]), int(S["block"])
     model, proc = load_model(tag)
+    norms = mask_token_norms(model)
+    print("mask_index", mask_index, "mask token norms", norms, flush=True)
+    if tag.endswith("random"):
+        assert max(norms) == 0.0, "random-init twin: expected all-zero mask tokens"
     W, bias = S["probe_W"], S["probe_b"]
     cent = S["cell_centroids"] / np.linalg.norm(S["cell_centroids"], axis=1, keepdims=True)
     for key in ("manifold", "linear", "random"):
         S[key] = S[key] * scale
     if limit:
         S["ids"] = S["ids"][:limit]
-    out_path = Path(f"{OUT}/results/{spec_name}{'' if scale == 1.0 else f'_x{scale:g}'}.jsonl")
+    out_path = Path(f"{OUT}/results/{spec_name}{'' if scale == 1.0 else f'_x{scale:g}'}{suffix}.jsonl")
     done = {json.loads(line)["id"] for line in open(out_path)} if out_path.exists() else set()
     D = S["manifold"].shape[-1]
 
@@ -669,7 +705,7 @@ def steer(spec_name: str, batch: int = 16, scale: float = 1.0, limit: int | None
             add = torch.stack([a if a is not None else torch.zeros(N_CTX, D, device="cuda") for a in chunk])
             with Hooks(model) as hk:
                 hk.add = {block: add}
-                res.append(predict(model, pix, hk))
+                res.append(predict(model, pix, hk, mask_index=mask_index))
         return torch.cat(res)
 
     def add_on(mask, vec):
@@ -710,6 +746,7 @@ def steer(spec_name: str, batch: int = 16, scale: float = 1.0, limit: int | None
             rec = {
                 "id": cid,
                 "seed": seed,
+                "mask_index": mask_index,
                 "n_ctx_obj": n_obj,
                 "noop_max": float((preds[1] - g0).abs().max()),
                 "rows": [],
@@ -747,12 +784,14 @@ def steer(spec_name: str, batch: int = 16, scale: float = 1.0, limit: int | None
                 volume.commit()
                 print(f"{ci + 1}/{len(S['ids'])} {time.time() - t0:.0f}s", flush=True)
     volume.commit()
-    _ledger("steer", t0, True, {"spec": spec_name, "scale": scale})
+    _ledger("steer", t0, True, {"spec": spec_name, "scale": scale, "mask_index": mask_index, "suffix": suffix})
     return {"seconds": time.time() - t0}
 
 
 @app.function(image=gpu_image, gpu="L40S", cpu=4, memory=32768, timeout=STEER_TIMEOUT_MIN * 60, **KW)
-def hidden_check(spec_name: str, n_random: int = 5, meta_tag: str = "main"):
+def hidden_check(
+    spec_name: str, n_random: int = 5, meta_tag: str = "main", mask_index: int | None = None, suffix: str = ""
+):
     """W2 step 8 (exploratory): push the ball's last visible context tokens by a +0.30 m/s manifold delta and compare
     the predicted reappearance shift (a per-token ball-presence probe on target latents) with the simulated one."""
     import numpy as np
@@ -819,7 +858,7 @@ def hidden_check(spec_name: str, n_random: int = 5, meta_tag: str = "main"):
         pix = to_pixels(proc, rgb).cuda()[:, :8].expand(len(adds), -1, -1, -1, -1)
         with Hooks(model) as hk:
             hk.add = {block: torch.stack(adds)}
-            preds = predict(model, pix, hk)
+            preds = predict(model, pix, hk, mask_index=mask_index)
         prob = torch.sigmoid(preds.float() @ w + b).reshape(len(adds), 4, 256)
         true_vis = token_cover(vis)[4:] >= 0.5
         base_px, cf_px = px[cid]
@@ -845,11 +884,11 @@ def hidden_check(spec_name: str, n_random: int = 5, meta_tag: str = "main"):
                 "rows": rows,
             }
         )
-    res = {"probe_train_acc": acc_train, "clips": out}
-    with open(f"{OUT}/results/{spec_name}_hidden.json", "w") as fh:
+    res = {"probe_train_acc": acc_train, "mask_index": mask_index, "clips": out}
+    with open(f"{OUT}/results/{spec_name}_hidden{suffix}.json", "w") as fh:
         json.dump(res, fh)
     volume.commit()
-    _ledger("hidden_check", t0, True, {"spec": spec_name})
+    _ledger("hidden_check", t0, True, {"spec": spec_name, "mask_index": mask_index, "suffix": suffix})
     return {"seconds": time.time() - t0, "probe_train_acc": acc_train}
 
 

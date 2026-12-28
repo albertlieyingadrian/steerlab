@@ -9,6 +9,10 @@ and writes small JSON results into results/ (committed).
     python analysis.py w1 [tag]          W1 tables: physics blocks, categories, recon R², circle test, floors
     python analysis.py w2 [tag]          W2 effects, controls, hidden check
     python analysis.py predictions       score P1-P6 into results/predictions.json
+
+Amendment 3 (mask-token rerun): N1_SUFFIX=_m0 makes `w2`, `dose` and `predictions` read the `*_m0` steering outputs
+(predictor mask token 0, the trained one) and write `w2_main_m0.json`, `dose_main_m0.json`, `predictions_main_m0.json`.
+The random-init twin was not rerun: its 10 mask tokens are all zero, so its token-1 file is reused and flagged.
 """
 
 from __future__ import annotations
@@ -40,6 +44,7 @@ TARGETS = [
     (-0.30, -45.0),
 ]
 SPEED_T, DIR_T = [0, 1, 4, 5, 6, 7], [2, 3, 4, 5, 6, 7]
+SUF = os.environ.get("N1_SUFFIX", "")
 PHYSICS = ["vx", "vy", "vz", "speed", "direction", "depth", "hidden"]
 SHORTCUT = ["row", "col", "area", "area_change", "pix_speed", "pix_direction", "colour", "texture", "shape", "bright"]
 
@@ -96,6 +101,9 @@ def fetch(tag="main"):
     for name in vls("/n1/results"):
         if name.endswith((".json", ".jsonl")):
             vget(f"/n1/results/{name}", DATA / "results" / name)
+    for name in vls("/n1/specs"):
+        if name.endswith(".npz") and not (DATA / "specs" / name).exists():
+            vget(f"/n1/specs/{name}", DATA / "specs" / name)
 
 
 def fetch_pooled(name):
@@ -604,14 +612,18 @@ def w2(tag="main"):
         if not spec:
             continue
         name = spec[0].stem
-        if (DATA / "results" / f"{name}.jsonl").exists():
-            out[model] = w2_effects(DATA / "results" / f"{name}.jsonl", spec[0])
-        if (DATA / "results" / f"{name}_hidden.json").exists():
-            out[model + "_hidden"] = hidden_summary(DATA / "results" / f"{name}_hidden.json")
+        f = DATA / "results" / f"{name}{SUF}.jsonl"
+        if SUF and not f.exists() and "random" in model:
+            f = DATA / "results" / f"{name}.jsonl"  # twin: all-zero mask tokens, token 0 == token 1 (Amendment 3)
+        if f.exists():
+            out[model] = w2_effects(f, spec[0])
+            out[model]["source"] = f.name
+        if (DATA / "results" / f"{name}_hidden{SUF}.json").exists():
+            out[model + "_hidden"] = hidden_summary(DATA / "results" / f"{name}_hidden{SUF}.json")
     b16 = DATA / "specs" / f"spec_{tag}_vitl_b16.npz"  # exploratory, not registered: push at block 16
-    if tag == "main" and (DATA / "results" / f"{b16.stem}.jsonl").exists():
-        out["vitl_b16_exploratory"] = w2_effects(DATA / "results" / f"{b16.stem}.jsonl", b16)
-    save(f"w2_{tag}.json", out)
+    if tag == "main" and (DATA / "results" / f"{b16.stem}{SUF}.jsonl").exists():
+        out["vitl_b16_exploratory"] = w2_effects(DATA / "results" / f"{b16.stem}{SUF}.jsonl", b16)
+    save(f"w2_{tag}{SUF}.json", out)
     for m, v in out.items():
         if "hidden" in m:
             print(m, v)
@@ -629,10 +641,33 @@ def w2(tag="main"):
         print("  random p95 speed", round(v["random"]["speed_abs_p95"], 4), "dir", round(v["random"]["dir_abs_p95"], 2))
 
 
+def per_target(tag="main"):
+    """Amendment 3 check: mean speed-readout change per target and push (signed), block 23 and 16, plus random."""
+    out = {}
+    for spec in (f"spec_{tag}_vitl_b23", f"spec_{tag}_vitl_b16"):
+        f = DATA / "results" / f"{spec}{SUF}.jsonl"
+        recs = [json.loads(line) for line in f.read_text().splitlines() if line.strip()]
+        d = {}
+        for m in ("manifold", "linear", "background"):
+            per = {k: [] for k in range(8)}
+            for r in recs:
+                for row in r["rows"]:
+                    if row["cond"] == m:
+                        per[row["k"]].append(row["read"][2] - row["read0"][2])
+            d[m] = {f"{TARGETS[k][0]:+.2f} m/s, {TARGETS[k][1]:+.0f} deg": float(np.mean(v)) for k, v in per.items()}
+        rs = []
+        for r in recs:
+            b0 = next(x for x in r["rows"] if x["cond"] == "base")["read"][2]
+            rs += [row["read"][2] - b0 for row in r["rows"] if row["cond"] == "random"]
+        d["random"] = {"signed_mean": float(np.mean(rs)), "abs_mean": float(np.mean(np.abs(rs)))}
+        out[spec] = d | {"n_clips": len(recs)}
+    save(f"w2_per_target_{tag}{SUF}.json", out)
+
+
 def dose(tag="main"):
     """Exploratory, not registered: the same pushes on the first 50 steering clips, multiplied by 4, 16 and 64."""
     spec = DATA / "specs" / f"spec_{tag}_vitl_b23.npz"
-    base = json.loads((RES / f"w2_{tag}.json").read_text())["vitl"]
+    base = json.loads((RES / f"w2_{tag}{SUF}.json").read_text())["vitl"]
     ids50 = base["per_clip"]["ids"][:50]
     out = {"1": {m: boot_mean(base["per_clip"][m]["speed"][:50]) for m in ("manifold", "linear", "background")}}
     out["1"]["random_abs"] = boot_mean(base["per_clip"]["random_speed_abs"][:50])
@@ -640,8 +675,8 @@ def dose(tag="main"):
     out["1"]["manifold_dir"] = boot_mean(base["per_clip"]["manifold"]["dir"][:50])
     out["1"]["linear_dir"] = boot_mean(base["per_clip"]["linear"]["dir"][:50])
     for x in ("4", "16", "64"):
-        vget(f"/n1/results/{spec.stem}_x{x}.jsonl", DATA / "results" / f"{spec.stem}_x{x}.jsonl")
-        f = DATA / "results" / f"{spec.stem}_x{x}.jsonl"
+        vget(f"/n1/results/{spec.stem}_x{x}{SUF}.jsonl", DATA / "results" / f"{spec.stem}_x{x}{SUF}.jsonl")
+        f = DATA / "results" / f"{spec.stem}_x{x}{SUF}.jsonl"
         if not f.exists():
             continue
         E = w2_effects(f, spec)
@@ -654,7 +689,7 @@ def dose(tag="main"):
         out[x]["linear_dir"] = E["linear"]["dir"]
         out[x]["manifold_cross_dir"] = E["manifold"]["cross_dir"]
         out[x]["linear_cross_dir"] = E["linear"]["cross_dir"]
-    save(f"dose_{tag}.json", out)
+    save(f"dose_{tag}{SUF}.json", out)
     for x, v in out.items():
         print("x" + x, {k: [round(a, 4) for a in val[:3]] for k, val in v.items() if isinstance(val, list)})
 
@@ -822,7 +857,7 @@ def circle_test(tag="main"):
 
 def predictions(tag="main"):
     W1 = json.loads((RES / f"w1_{tag}.json").read_text())
-    W2 = json.loads((RES / f"w2_{tag}.json").read_text())
+    W2 = json.loads((RES / f"w2_{tag}{SUF}.json").read_text())
     pre = "smoke-" if tag == "smoke" else ""
     pooled = W1[f"pooled_{pre}vitl_bsf8"]
     r2s = {
@@ -862,7 +897,7 @@ def predictions(tag="main"):
         },
         "P6": {"manifold_frac": m["frac"], "held": m["frac"][0] <= 0.10},
     }
-    save(f"predictions_{tag}.json", P)
+    save(f"predictions_{tag}{SUF}.json", P)
     print(json.dumps({k: v["held"] for k, v in P.items()}))
 
 
@@ -878,5 +913,6 @@ if __name__ == "__main__":
         "w2": w2,
         "predictions": predictions,
         "dose": dose,
+        "per_target": per_target,
         "depthcheck": depthcheck,
     }[cmd](arg)

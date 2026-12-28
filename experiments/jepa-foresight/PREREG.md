@@ -70,3 +70,30 @@ Estimate $2 (one L40S for about 45 minutes, from vjepa-physics-features), cap $8
   where the ball is in the last picture.
   (c) A readout can fail because predictions look different from real features. Without any readout: is a prediction closer to its own future than to its twin's?
   (d) The readout fitted on "glass" pairs only.
+
+## Amendment A4 (2026-12-28, mask-token correction; written before any rerun number was read)
+
+- **What was wrong.** A2 said the predictor has "two trained mask tokens, for small and large gaps" and put the main
+  results on the library's default, token 1. That was a misreading: the checkpoint has 10 mask tokens, only token 0 is
+  trained (norm 0.769), and tokens 1-9 are all zeros (found by `vjepa-steer-gate`, `results/mask_tokens.json`). So
+  predictions 2-4, the hole-filling check and the whole A3 follow-up (leak-free surprise, own-vs-twin match) asked the
+  predictor with an untrained, all-zero query. The token-0 numbers reported as "small-gap token" were the trained ones.
+- **What is rerun.** The clips were not kept, so all 800 pairs are made again with `worlds.py` (same seeds; MuJoCo
+  3.17.0 on the laptop). `features.py run` on all four parts (unchanged except a token-0 hole check, `hole_small`), and
+  `follow_up` once with token 1 and once with token 0. The analysis scores predictions 2-4 and the A3 checks with token
+  0 as the main reading (`analyse.py`/`follow_up.py` with `JF_TOKEN=0`); the token-1 numbers stay as the record.
+- **Parity check.** Token 1 on the remade clips must reproduce the published token-1 numbers (`results/summary.json`,
+  `results/follow_up.json`) within 1 point; if not, the remade clips differ and both tokens are reported from the rerun.
+- **Not changed.** The random-weights twin: all 10 of its mask tokens are zero, so token 0 equals token 1 there.
+- **Predictions (token 0, shortest cut unless said), with probabilities:**
+
+| # | Prediction | p |
+|---|---|---|
+| D1 | Parity: token 1 reproduces the published imagined/0, retrained/0 and surprise-after numbers within 1 point | 0.80 |
+| D2 | Prediction 3 fails with token 0: retrained is more than 5 points above context at one cut or more | 0.70 |
+| D3 | Prediction 2 holds with token 0 (imagined ≥ 65%, interval above 50%, ≥ 5 points above frozen) | 0.40 |
+| D4 | Prediction 4 holds with token 0 | 0.30 |
+| D5 | In accident clips the token-0 prediction is closer to its own future than to the safe twin's in more than 22% of pairs (token 1: 12%) | 0.60 |
+
+- **Cost.** Inside the mask-token correction's estimate ($3.10 for Ep 5, Ep 9 and Ep 10; Ep 9's share $1.70) and its
+  $7 hard cap; `features.py` refuses a launch whose worst case (calls × 15 min × L40S × 1.3) passes $3.50.

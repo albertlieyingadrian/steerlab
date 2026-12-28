@@ -1,12 +1,20 @@
 """Every number in the note. Reads the two files from the volume and the old judges' scores; writes results/summary.json and results/scores.csv.
 
 python analyse.py <folder with jepa_0.pkl, jepa_1.pkl and vlm.pkl>
+
+Amendment (2026-12-28, mask-token correction): the predictor's mask token 1, which `modal_app.py` passed for the main
+"surprise" because it is transformers' default, is all zeros; only token 0 (stored under `*_small`) is trained.
+JC_TOKEN=0 makes token 0 the main surprise (pairs, generated videos, ranking, predictions), picks the tuned reading
+among token-0 readings only, and writes results/summary_m0.json and results/scores_m0.csv. The random-network
+surprise is unchanged (its mask tokens are all zero, so token 0 equals token 1). The leak-free reading was computed
+with token 1 only and is left out of the token-0 choice.
 """
 
 from __future__ import annotations
 
 import csv
 import json
+import os
 import pickle
 import sys
 import warnings
@@ -24,6 +32,9 @@ HERE = Path(__file__).resolve().parent
 OLD = HERE.parent / "physics-judge" / "results"
 SRC = Path(sys.argv[1])
 DRAWS = 2000
+TOKEN0 = os.environ.get("JC_TOKEN", "1") == "0"
+SUF = "_m0" if TOKEN0 else ""
+MAIN = "short_small" if TOKEN0 else "short_surprise"
 GENERATORS = ("cogvideo", "cosmos", "hunyuan", "ray2", "videocrafter", "wan")
 KINDS = ("through_wall", "teleport", "vanish", "gravity", "identity")
 
@@ -120,11 +131,13 @@ S = {
 }
 for r in READINGS + EXTRA:
     S[label(r)] = np.array([read(jepa[v], *r) for v in ids])
-S["surprise"] = S["short_surprise/all patches/max"]
+S["surprise"] = S[f"{MAIN}/all patches/max"]
 S["random network surprise"] = S["short_blank/all patches/max"]
-best = max((label(r) for r in READINGS), key=lambda k: auroc(y[dev], S[k][dev]))
+CHOICE = [r for r in READINGS if not TOKEN0 or r[0] in ("short_small", "long_small")]
+best = max((label(r) for r in CHOICE), key=lambda k: auroc(y[dev], S[k][dev]))
 S["tuned surprise"] = S[best]
 out["tuned"] = {"reading": best, "dev": round(auroc(y[dev], S[best][dev]), 3)}
+out["mask_token"] = 0 if TOKEN0 else "1 (library default)"
 S["Qwen3-VL's answer"] = np.array([vlm[v]["no"] / (vlm[v]["yes"] + vlm[v]["no"]) for v in ids])
 
 
@@ -224,7 +237,7 @@ for k in ("people", "Opus, with the rules", "AutoEval", "V-JEPA 2 head", "Qwen3-
     }
 
 t, v = out["test"], out["versus"]
-p = out["pairs"]["short_surprise/all patches/max"]
+p = out["pairs"][f"{MAIN}/all patches/max"]
 lo_hi = {k: x["ci"] for k, x in v.items()}
 out["predictions"] = {
     "1 surprise works on matched pairs": bool(p["all"] >= 75 and p["ci"][0] > 50),
@@ -242,9 +255,9 @@ out["predictions"] = {
         out["ranking"]["surprise"]["spearman"] < 0.5 and out["ranking"]["Opus, with the rules"]["spearman"] >= 0.8
     ),
 }
-(HERE / "results" / "summary.json").write_text(json.dumps(out, indent=1) + "\n")
+(HERE / "results" / f"summary{SUF}.json").write_text(json.dumps(out, indent=1) + "\n")
 keep = [k for k in S if "/" not in k]
-with (HERE / "results" / "scores.csv").open("w", newline="") as f:
+with (HERE / "results" / f"scores{SUF}.csv").open("w", newline="") as f:
     w = csv.writer(f)
     w.writerow(["video", "split", "generator", "prompt", "human_rating", "violation", *keep])
     for i, r in enumerate(rows):

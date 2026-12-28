@@ -247,7 +247,7 @@ def circle_fig(W):
     print("circle", {k: v for k, v in c.items() if not isinstance(v, dict)})
 
 
-def steer_fig(S):
+def steer_fig(S, out="steer.png"):
     V = S["vitl"]
     rows = [
         ("manifold", V["manifold"], ACCENT),
@@ -272,11 +272,11 @@ def steer_fig(S):
     axes[0].set_title("speed pushes (asked: ±0.30 m/s)", fontsize=8.5, loc="left")
     axes[1].set_title("direction pushes (asked: ±45°)", fontsize=8.5, loc="left")
     fig.tight_layout()
-    fig.savefig(FIG / "steer.png")
+    fig.savefig(FIG / out)
     plt.close(fig)
 
 
-def cross_fig(S):
+def cross_fig(S, out="cross.png"):
     pc = S["vitl"]["per_clip"]
     fig, ax = plt.subplots(figsize=(4.2, 3.2))
     for m, col in (("linear", BLUE), ("manifold", ACCENT)):
@@ -294,7 +294,7 @@ def cross_fig(S):
     ax.legend(frameon=False, fontsize=7)
     style(ax)
     fig.tight_layout()
-    fig.savefig(FIG / "cross.png")
+    fig.savefig(FIG / out)
     plt.close(fig)
 
 
@@ -326,6 +326,10 @@ def main():
     circle_fig(W)
     steer_fig(S)
     cross_fig(S)
+    if (R / "w2_main_m0.json").exists():  # Amendment 3: the same figures with the predictor's trained mask token 0
+        S0 = load("w2_main_m0.json")
+        steer_fig(S0, "steer_m0.png")
+        cross_fig(S0, "cross_m0.png")
     cover()
     print("predictions", {k: v["held"] for k, v in load("predictions_main.json").items()})
 
