@@ -192,3 +192,37 @@ post hoc checks to find a boring explanation. All are labelled exploratory in `r
 
 Also logged here: a duration cue was checked before the main run (frame count AUROC 0.506), so file length is not a
 shortcut; this was in the execution log but not written as an amendment at the time.
+
+**A2 (2026-12-28, after the note was published, before this check was run). Exploratory, CPU only, $0; no registered
+number changes.** The refit probe scored 0.53 on solidity (292 videos, 73 scenes, 8 games) against 0.72 to 0.91 on the
+other three violation types. Two readings: the video tokens do not carry solidity in a linearly readable form, or the
+probe trained on all four types pooled together does not use it. `solidity_check.py` reruns the readouts on the saved
+vectors (no new model calls) and writes `results/solidity_check.json`:
+
+1. A probe refit on solidity videos only, with the same nested scene-grouped CV as the main probe (5 outer folds, 4
+   inner, layer x C over the same grid), scored on held-out solidity scenes: mean-pooled, time-local (max over
+   tubelets, at each fold's chosen layer and C) and last-token versions, plus pairwise twin accuracy.
+2. The same solidity-only probe per layer at C = 0.01.
+3. A probe trained on the other three types and tested on solidity (does the general direction carry over).
+4. Episode 6's simulator probe refit on its `through_wall` clips only (80 train clips, layer 20, C = 0.1) and applied
+   unchanged to the solidity videos.
+5. Controls inside the solidity subset: labels shuffled within each scene, the trained pixel probe, and a positive
+   control (camera fixed vs moving, 124 vs 168 videos, which is close to game identity, so a weak check that the
+   subset size is enough to read something).
+
+Predictions, written before running:
+
+- S1: the solidity-only mean-pooled probe stays below 0.65 AUROC (60%).
+- S2: the camera positive control inside the subset reaches at least 0.90 (85%).
+- S3: Episode 6's through-wall probe scores at most 0.60 on solidity (75%).
+- S4: the probe trained on the other three types scores at most 0.60 on solidity (80%).
+- S5: the time-local (max over tubelets) solidity probe beats the mean-pooled one by at least 0.05 (30%; a contact
+  event is brief and averaging may wash it out, but P6 already missed for all types).
+
+Reading: if S1 fails with the interval's low end above 0.55, the pooled probe was hiding a solidity signal; if S1
+holds while S2 holds, solidity is not linearly readable from these pooled tokens at this sample size (which does not
+show it is absent from the model).
+
+Corrections after running (counts only; no prediction or threshold changed): the solidity subset has 188 moving-camera
+and 104 fixed-camera videos, not 124 and 168; Episode 6's through-wall training set is 80 scenes, that is 160 clips
+(one possible and one impossible each), not 80 clips. Results: `results/solidity_check.json`; S1 to S4 held, S5 missed.
