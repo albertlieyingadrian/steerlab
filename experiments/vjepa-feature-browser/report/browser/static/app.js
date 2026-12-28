@@ -167,7 +167,8 @@ function scoreTiles(f) {
       el("div", { class: "s" }, `its best feature for “${f.physics_label_text}”`)),
     el("div", {}, el("div", { class: "k" }, "Removing it moves the prediction"),
       el("div", { class: "big" + (r && r.matters ? " on" : "") }, r ? sig(r.effect) : "–"),
-      el("div", { class: "s" }, r ? `5 random removals, same size: max ${sig(r.random_max)}` : "not measured")));
+      el("div", { class: "s" }, r ? `5 random removals, same size: max ${sig(r.random_max)}` : "not measured"),
+      f.removal_mask1 ? el("div", { class: "s" }, `First run, untrained fill-in token: ${sig(f.removal_mask1.effect)} vs ${sig(f.removal_mask1.random_max)}`) : null));
 }
 function verdictText(f) {
   const v = verdict(f), r = f.removal;
@@ -312,7 +313,7 @@ async function renderTracks(st, token) {
   const clipId = st.clip && clips.some((c) => c.id === st.clip) ? st.clip : clips[(rec.top[0] || { i: 0 }).i].id;
   const ci = clips.findIndex((c) => c.id === clipId);
   const clip = clips[ci];
-  const [cf, sp, img, walk] = await Promise.all([src.clip(DICT.id, st.ds, clipId, block), src.surprise(st.ds, clipId), sprite(src.spriteUrl(st.ds, clipId)), st.ds === "ep5" ? src.walk("ep5") : {}]);
+  const [cf, sp, img, steer] = await Promise.all([src.clip(DICT.id, st.ds, clipId, block), src.surprise(st.ds, clipId), sprite(src.spriteUrl(st.ds, clipId)), st.ds === "ep5" ? src.steer("ep5") : null]);
   if (token !== renderToken) return;
   const tr = bytes(rec.traces);
   const lanes = cf.lanes.slice();
@@ -411,8 +412,8 @@ async function renderTracks(st, token) {
   });
   const work = el("section", { class: "work", "aria-label": "Clip and its feature lanes" }, viewer,
     el("div", { class: "lanes" }, head, surpriseLane, laneEls),
-    el("p", { class: "note", style: "margin-top:8px" }, "Surprise is the predictor's error on the second half of the clip, guessed from the first 8 frames; the first four steps are its input, so they have none. Lane values run from 0 to each feature's maximum over every clip shown here. The predictor ran with its default, untrained “fill in here” token, so treat the surprise row as rough."));
-  if (walk && walk[clipId]) work.append(walkBlock(walk[clipId]));
+    el("p", { class: "note", style: "margin-top:8px" }, "Surprise is the predictor's error on the second half of the clip, guessed from the first 8 frames; the first four steps are its input, so they have none. Lane values run from 0 to each feature's maximum over every clip shown here. The predictor uses its trained “fill in here” token."));
+  if (steer && steer.rows && steer.rows.length) work.append(steerBlock(steer));
   const r = f.removal;
   const mx = Math.max(r?.effect || 0, r?.random_max || 0, 1e-9);
   const rail = el("aside", { class: "rail", "aria-label": "Selected feature" },
@@ -421,8 +422,9 @@ async function renderTracks(st, token) {
       ...PHYS.map((k) => ({ k, v: f.physics[k] })).sort((a, b) => b.v - a.v).slice(0, 3),
       { group: "Pixel shortcuts" }, ...Object.entries(f.cues).sort((a, b) => b[1] - a[1]).slice(0, 2).map(([k, v]) => ({ k: k.replace("_", " "), v, grey: true })),
       { group: "Random-weight twin, best feature" }, { k: f.physics_label, v: f.twin_r2, grey: true }]),
-    el("div", {}, el("h3", {}, "If we remove it"), el("p", {}, "Change in the predicted future, against 5 random removals of the same size, over 16 clips."), el("p", { class: "note" }, "Caveat: the predictor ran with its default “fill in here” token, which is untrained; the trained one would give other numbers. Encoder features and their scores are not affected.")),
+    el("div", {}, el("h3", {}, "If we remove it"), el("p", {}, "Change in the predicted future, against 5 random removals of the same size, over 16 clips, with the predictor's trained “fill in here” token.")),
     r ? bars([{ k: "this feature", v: r.effect / mx, fmt: () => sig(r.effect) }, { k: "random, max", v: r.random_max / mx, fmt: () => sig(r.random_max), grey: true }]) : el("p", { class: "note" }, "Not measured."),
+    f.removal_mask1 ? el("p", { class: "note" }, `First run, with the untrained default token: ${sig(f.removal_mask1.effect)} against ${sig(f.removal_mask1.random_max)} (${f.removal_mask1.matters ? "matters" : "does not matter"}).`) : null,
     temporalText(f),
     el("div", {}, el("h3", { style: "margin-bottom:6px" }, "By patch"), patchBox),
     el("a", { class: "btn", href: `#/evidence/${st.ds}/${f.id}`, style: "align-self:flex-start" }, `Open ${f.id} in the Evidence board`),
@@ -434,24 +436,21 @@ async function renderTracks(st, token) {
   setPlay(S.playing);
   say(`Clip ${clipId}, feature ${f.id}`);
 }
-function walkBlock(w) {
-  const pic = (id, cell, extra) => {
-    const cv = canvasFor(56);
-    sprite(src.spriteUrl("ep5", id)).then((img) => drawFrame(cv.getContext("2d"), img, 15, null, 0, cv.width)).catch(() => {});
-    const sb = Math.floor(cell / 16), db = cell % 16;
-    return el("div", { class: "cellpic" }, cv, el("span", {}, `speed bin ${sb + 1}, direction bin ${db + 1}`, extra ? el("br") : null, extra || null));
-  };
-  const dsp = (x) => `Δ speed read ${x >= 0 ? "+" : "−"}${Math.abs(x).toFixed(3)} m/s`;
-  const rows = w.steps.map((s) => el("tr", {}, el("th", { scope: "row" }, `×${s.dose}`),
-    el("td", {}, pic(s.manifold.clip, s.manifold.cell, dsp(s.manifold.speed_change))),
-    el("td", {}, pic(s.linear.clip, s.linear.cell, dsp(s.linear.speed_change)))));
+function steerBlock(t) {
+  const Q = { dir: "direction", spd: "speed" };
+  const cell = (c) => c ? el("td", { class: c.beats_2x ? "on" : "" }, `${c.ratio.toFixed(2)}×`) : el("td", {}, "–");
+  const rows = t.rows.filter((r) => r.net === "trained");
+  const twin = t.rows.filter((r) => r.net !== "trained");
+  const table = (rs) => el("div", { class: "tw" }, el("table", { class: "steer" },
+    el("thead", {}, el("tr", {}, el("th", {}, "edit"), el("th", {}, "layer"), el("th", {}, "tokens"), el("th", {}, "on-manifold (spline)"), el("th", {}, "linear"))),
+    el("tbody", {}, ...rs.map((r) => el("tr", {}, el("th", { scope: "row" }, Q[r.quantity]), el("td", {}, `L${r.layer}`), el("td", {}, r.tokens === "obj" ? "ball" : "all"), cell(r.spline), cell(r.linear))))));
+  const best = rows.flatMap((r) => ["spline", "linear"].filter((m) => r[m] && r[m].beats_2x).map((m) => `${Q[r.quantity]} ${m} L${r.layer} (${r.tokens === "obj" ? "ball" : "all"} tokens)`));
   return el("div", { class: "walk" },
-    el("div", { class: "sec-h" }, el("h3", {}, "Steering walk: nearest real clips"), el("span", { class: "note" }, `Our earlier study pushed this ball's tokens at block 23 toward ${w.target}. Each cell shows the real clip nearest to the predicted future (its last frame).`)),
-    el("div", { class: "tw" }, el("table", {},
-      el("thead", {}, el("tr", {}, el("th", {}, "push size"), el("th", {}, "manifold push"), el("th", {}, "linear push"))),
-      el("tbody", {}, el("tr", {}, el("th", { scope: "row" }, "start"), el("td", { colspan: 2 }, pic(w.base_clip, w.base_cell, "no push"))),
-        rows, el("tr", {}, el("th", { scope: "row" }, "asked"), el("td", { colspan: 2 }, pic(w.target_clip, w.target_cell, "where a faster ball would land")))))),
-    el("p", { class: "note", style: "margin-top:6px" }, "Speed bins are 0.15 m/s wide, so +0.30 m/s is two bins. ×1 is the registered push; ×4 to ×64 are exploratory doses on the first 50 steering clips. Caveat: the predictor ran with its default “fill in here” token, which is untrained; the trained one would give other numbers. Encoder features and their scores are not affected."));
+    el("div", { class: "sec-h" }, el("h3", {}, "Steering: which edits move the forecast"),
+      el("span", { class: "note" }, `From our steering-gate study on ${t.n_clips} rolling-ball clips: how far an edit of the ball's direction or speed moves the predicted future toward the target, divided by the move of ${t.n_random} random edits of the same size. Orange: at least twice random, by that study's rule. Predictor with its trained “fill in here” token.`)),
+    table(rows),
+    el("p", { class: "note", style: "margin-top:6px" }, best.length ? `At least twice random: ${best.join("; ")}.` : "No edit reached twice random."),
+    twin.length ? el("details", {}, el("summary", {}, `The same edits on the random-weight network (${t.n_clips_twin} clips, ${t.n_random_twin} random edits)`), table(twin)) : null);
 }
 
 // ---------- Feature map ----------
