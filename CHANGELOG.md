@@ -28,6 +28,7 @@ All notable changes to this repo are recorded here, newest first. The format fol
 
 ### Added
 
+- Research note `experiments/wm-cue-inductive/` (World models, Episode 12), pre-registered: a colour cue planted in Episode 1's physics world model, with a clean twin, scored against five inspection tools (only the two told to look at colour caught it), and the inductive-bias probe run on Episode 1's models (Newtonian share 0.30, nearer a last-step shortcut than Newton). Code, results and `reproduce.sh`; laptop only.
 - Research note `experiments/smolswarm-repl/` (Harnesses and post-training, Episode 10), pre-registered: a replication of SmolSwarm, with our own fine-tune by the published recipe, graded results for 4,900 runs and the evaluation code.
 - Research note `experiments/saydo-gap/` (Robot safety, Episode 1, new series), pre-registered: part of SayDo rerun with Qwen3.8-27B. The chat-to-plan rise in unsafe behaviour is all in the first reply (5% against 44%); probes do not explain it, and adding a refusal direction cuts unsafe first plans from 40% to 25%. No benchmark data is included.
 - Research note `experiments/saydo-monitors/` (Robot safety, Episode 2), pre-registered: monitors that score each robot call before it runs, on SayDo's recorded simulator runs. Qwen3.8-27B catches 118 of 146 harmful runs in time, gpt-oss-120b 70, a word list 16; predicting the outcome first does not help. No benchmark data is included.
