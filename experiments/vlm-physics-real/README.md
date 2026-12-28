@@ -19,6 +19,7 @@ Physics-IQ footage the yes/no answer calls 64% of real videos impossible; the ba
 | `run.py` | Spawns the Modal calls with a hard $20 cap (worst case per launch), logs them to `results/calls.jsonl`; `wait`, `settle`, `spent` |
 | `stats.py` | AUROC and the cluster bootstrap (copied from Ep 6) |
 | `analyze.py` | Every number: the Ep 6 reproduction gate, answers, zero-shot and refit probes (nested, scene-grouped), controls, pixels, cue, Physics-IQ, predictions, exploratory checks (Amendment A1) -> `results/summary.json`, `results/per_video.jsonl` |
+| `solidity_check.py` | Amendment A2 (exploratory, CPU, $0): solidity-only refit probes (mean, best moment, last token, per layer), other-three-types and Ep 6 through-wall transfer, controls -> `results/solidity_check.json` |
 | `make_figures.py` | Every figure, the cover and the thumbnail, from `results/` |
 | `reproduce.sh` | Every command in order; `--dry-run` prints them, `--figures` redraws from `results/` |
 
