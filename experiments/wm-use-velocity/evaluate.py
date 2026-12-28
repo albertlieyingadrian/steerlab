@@ -305,7 +305,7 @@ def evaluate(world, arm, seed, tag, split_name, device, n_random, n_frames):
 if __name__ == "__main__":
     ap = argparse.ArgumentParser()
     ap.add_argument("--world", choices=("base", "const"), required=True)
-    ap.add_argument("--arm", choices=U.ARMS, required=True)
+    ap.add_argument("--arm", choices=U.ARMS_ALL, required=True)
     ap.add_argument("--seed", type=int, required=True)
     ap.add_argument("--tag", default="")
     ap.add_argument("--split", default="test", help="test (registered) or val (pilot only)")

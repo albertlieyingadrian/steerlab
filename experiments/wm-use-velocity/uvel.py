@@ -20,6 +20,10 @@ Arms (all start from the same initial weights and see the same batches in the sa
                 (the edit leaves gravity's pull unchanged). Only frames where the counterfactual stays a free flight
                 (no wall or ball contact in (t, t+1] before or after the edit) are used. Collision frames are never
                 trained on, so steering on them is a held-out test.
+    icb       addendum (amendment 4, after the registered study): ic, but half of each batch's edits (where the episode
+                has one) go on a frame with a bounce next, contact in (t, t+1], and the target there is the simulator's
+                own one-step counterfactual (physics.simulate rerun from the edited velocity). Free-frame edits are
+                exactly as in ic. Elastic world only; it makes the bounce test an in-distribution test.
 
 Big files (checkpoints) go to data/ (gitignored); small result tables go to results/.
 """
@@ -50,7 +54,9 @@ for _p in (DATA, MODELS, RESULTS, FIGURES):
 
 DT = wm.DT
 SITE = 1  # block whose output gets the aux head and the edit: velocity is readable here (Ep 1 R^2 0.88) but barely used
-ARMS = ("control", "probe", "ic")
+ARMS = ("control", "probe", "ic")  # the registered arms
+ARMS_ALL = (*ARMS, "icb")  # + the amendment-4 addendum arm
+P_BOUNCE = 0.5  # icb: share of edits placed on a bounce-next frame (amendment 4)
 LAMBDA_AUX = 0.1  # registered, kept by amendment 1 (pilot rule)
 LAMBDA_IC = 0.3  # amendment 1 (pilot rule); registered before it as 1.0
 DV_STD = 0.25  # per-coordinate std of the training edits (velocity units); the test edits are single coordinates, 0.25
@@ -91,6 +97,27 @@ def free_frames(world: str, data) -> np.ndarray:
     m = ~c & ~prev
     m[:, :T_MIN] = False
     return m
+
+
+def bounce_frames(data) -> np.ndarray:
+    """[E, 63] bool over input frames t = 0..62: a contact in (t, t+1] (t < T_MIN False). Same frames as the
+    evaluator's 'collision' kind."""
+    m = data["collides_next"].any(axis=2)[:, :63].copy()
+    m[:, :T_MIN] = False
+    return m
+
+
+def sim_counterfactual(pos, vel, dv) -> np.ndarray:
+    """Next-position change [n, 6] / DT when each frame's velocities vel [n, 3, 2] change by dv [n, 6]: the simulator's
+    one-step rerun from the edited velocity minus its rerun from the recorded one (bounces included)."""
+    import physics as ph
+
+    out = np.empty((len(pos), 6))
+    for i in range(len(pos)):
+        base = ph.simulate(pos[i], vel[i], n_frames=2)["positions"][1]
+        edit = ph.simulate(pos[i], vel[i] + dv[i].reshape(3, 2), n_frames=2)["positions"][1]
+        out[i] = (edit - base).reshape(6) / DT
+    return out
 
 
 def cf_scale(world: str, data) -> np.ndarray:
@@ -178,7 +205,8 @@ def train_arm(
     Returns (model, aux head or None, curve dict)."""
     import torch
 
-    assert arm in ARMS, arm
+    assert arm in ARMS_ALL, arm
+    assert arm != "icb" or world == "base", "icb is the elastic-world addendum only"
     tr, va = split(world, "train"), split(world, "val")
     rng = np.random.default_rng(seed)  # batch order: identical to Episode 1 and across arms
     gen = torch.Generator().manual_seed(SEEDS["ic_sampling"] + seed)  # IC frames and edits: separate stream
@@ -190,6 +218,8 @@ def train_arm(
     V = torch.as_tensor(np.asarray(tr["velocities"], np.float32).reshape(len(X), 64, 6), device=device)
     v_mu, v_sd = V[:, 1:63].reshape(-1, 6).mean(0), V[:, 1:63].reshape(-1, 6).std(0)
     free = torch.as_tensor(free_frames(world, tr)[:, :63], dtype=torch.float32)  # [E, 63], CPU
+    bnc = torch.as_tensor(bounce_frames(tr), dtype=torch.float32) if arm == "icb" else None
+    P_np, V_np = np.asarray(tr["positions"]), np.asarray(tr["velocities"])  # simulator inputs (float64)
     kfac = torch.as_tensor(cf_scale(world, tr), dtype=torch.float32, device=device)
 
     steps_per_epoch = math.ceil(len(X) / batch)
@@ -198,18 +228,21 @@ def train_arm(
     sched = torch.optim.lr_scheduler.LambdaLR(
         opt, lambda s: min(1.0, (s + 1) / warmup) * 0.5 * (1 + math.cos(math.pi * min(s, total) / total))
     )
-    curve = {k: [] for k in ("epoch", "train_next", "train_aux", "train_ic", "ic_valid_share", "val_next", "seconds")}
+    keys = ("epoch", "train_next", "train_aux", "train_ic", "ic_valid_share", "val_next", "seconds")
+    if arm == "icb":
+        keys += ("train_ic_free", "train_ic_bounce", "bounce_share")
+    curve = {k: [] for k in keys}
     started = time.monotonic()
     for epoch in range(epochs):
         order = torch.from_numpy(rng.permutation(len(X))).to(device)
-        sums = {"next": 0.0, "aux": 0.0, "ic": 0.0, "valid": 0.0}
+        sums = {"next": 0.0, "aux": 0.0, "ic": 0.0, "valid": 0.0, "ic_free": 0.0, "ic_bounce": 0.0, "bshare": 0.0}
         for s in range(steps_per_epoch):
             idx = order[s * batch : (s + 1) * batch]
             x = X[idx]
             xin = x[:, :-1]
             h, finish = forward_parts(model, xin)
             loss_aux = loss_ic = torch.zeros((), device=device)
-            if arm == "ic":
+            if arm in ("ic", "icb"):
                 B = len(idx)
                 w = free[idx.cpu()]
                 has = w.sum(1) > 0
@@ -221,6 +254,23 @@ def train_arm(
                 cur = x[ar, t].view(B, 3, 2)
                 vt = V[idx][ar, t].view(B, 3, 2)
                 ok = has.to(device) & still_free(cur, vt + dv.view(B, 3, 2), kfac[idx])
+                target = (kfac[idx] / DT)[:, None] * dv
+                if arm == "icb":
+                    wb = bnc[idx.cpu()]
+                    hasb = wb.sum(1) > 0
+                    tb = torch.multinomial(torch.where(hasb[:, None], wb, torch.ones_like(wb)), 1, generator=gen)
+                    use_b = hasb & (torch.rand(B, generator=gen) < P_BOUNCE)
+                    t = torch.where(use_b.to(device), tb.squeeze(1).to(device), t)
+                    ub = use_b.numpy()
+                    if ub.any():
+                        e_np, t_np = idx.cpu().numpy()[ub], t.cpu().numpy()[ub]
+                        tcf = sim_counterfactual(P_np[e_np, t_np], V_np[e_np, t_np], dv.cpu().numpy()[ub])
+                        target = target.clone()
+                        target[torch.as_tensor(ub, device=device)] = torch.as_tensor(
+                            tcf, dtype=target.dtype, device=device
+                        )
+                    ok = ok | use_b.to(device)  # every bounce edit has a simulator target
+                    ubt = use_b.to(device).float()
                 dh = min_norm_edit(aux.weight.detach(), dv / v_sd)  # head reading (raw units) changes by exactly dv
                 onehot = torch.zeros(B, h.shape[1], 1, device=device)
                 onehot[ar, t] = 1.0
@@ -228,11 +278,15 @@ def train_arm(
                 both = finish(torch.cat([h, h_edit]), torch.cat([xin, xin]))
                 pred, pred_e = both[:B], both[B:]
                 change = (pred_e[ar, t] - pred[ar, t].detach()) / DT
-                target = (kfac[idx] / DT)[:, None] * dv
                 err = ((change - target) ** 2).mean(1)
                 okf = ok.float()
                 loss_ic = (err * okf).sum() / okf.sum().clamp_min(1.0)
                 sums["valid"] += float(okf.mean())
+                if arm == "icb":
+                    fr = okf * (1 - ubt)
+                    sums["ic_free"] += float((err * fr).detach().sum() / fr.sum().clamp_min(1.0))
+                    sums["ic_bounce"] += float((err * ubt).detach().sum() / ubt.sum().clamp_min(1.0))
+                    sums["bshare"] += float(ubt.mean())
             else:
                 pred = finish(h, xin)
             loss_next = wm.step_loss(pred, x[:, 1:])
@@ -241,7 +295,7 @@ def train_arm(
                 z = (V[idx][:, 1:63] - v_mu) / v_sd
                 loss_aux = ((aux(h[:, 1:63]) - z) ** 2).mean()
                 loss = loss + lambda_aux * loss_aux
-            if arm == "ic":
+            if arm in ("ic", "icb"):
                 loss = loss + lambda_ic * loss_ic
             opt.zero_grad(set_to_none=True)
             loss.backward()
@@ -260,6 +314,10 @@ def train_arm(
         curve["train_ic"].append(sums["ic"] / steps_per_epoch)
         curve["ic_valid_share"].append(sums["valid"] / steps_per_epoch)
         curve["val_next"].append(val)
+        if arm == "icb":
+            curve["train_ic_free"].append(sums["ic_free"] / steps_per_epoch)
+            curve["train_ic_bounce"].append(sums["ic_bounce"] / steps_per_epoch)
+            curve["bounce_share"].append(sums["bshare"] / steps_per_epoch)
         curve["seconds"].append(round(time.monotonic() - started, 1))
         if log_every and (epoch + 1) % log_every == 0:
             print(

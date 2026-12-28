@@ -159,8 +159,53 @@ def fig_bounce():
     plt.close(fig)
 
 
+def fig_addendum():
+    """Figure 5 (amendment 4 addendum): edit training with bounce frames added (`icb`) against plain and edit training,
+    same seeds. Left: block-1 response on bounce frames split into the straight-line and bounce-following parts.
+    Right: test forecast error against plain training, on free-flight and on bounce frames."""
+    path = R / "addendum_bounce.json"
+    if not path.exists():
+        return
+    A = json.loads(path.read_text())
+    arms = [("control", "plain"), ("ic", "edit"), ("icb", "edit +\nbounces")]
+    fig, (ax, bx) = plt.subplots(1, 2, figsize=(9.2, 3.3), gridspec_kw={"width_ratios": [1.25, 1]})
+    w = 0.36
+    for gi, (arm, _name) in enumerate(arms):
+        for pi, (key, label, col) in enumerate(
+            (("straight", "as if the ball flew straight", GREY), ("physics", "following the bounce", EMBER))
+        ):
+            v = np.array([r[key][1] for r in A["split_per_seed"][arm]], dtype=float)
+            x = gi + (pi - 0.5) * w
+            ax.bar(x, v.mean(), width=w * 0.92, color=col, edgecolor=INK, lw=0.4, label=label if gi == 0 else None)
+            ax.scatter(np.full(len(v), x), v, color="white", edgecolor=INK, s=10, lw=0.5, zorder=3)
+            print(f"[fig5] {arm} block 1 {key}: {v.round(3)} mean {v.mean():.3f}")
+    ax.axhline(0, color=INK, lw=0.6)
+    ax.set_xticks(range(len(arms)), [a[1] for a in arms])
+    ax.set_ylabel("forecast's move after an edit\non bounce frames, block 1")
+    ax.set_ylim(-0.1, 1.0)
+    ax.legend(frameon=False, fontsize=7.5, loc="upper left")
+    t = A["arms"]
+    kinds = (("onestep_test_free", "free-flight frames", LIGHT), ("onestep_test_bounce", "bounce frames", EMBER))
+    for gi, (arm, _name) in enumerate(arms[1:]):
+        for pi, (key, label, col) in enumerate(kinds):
+            v = t[arm][key] / t["control"][key]
+            x = gi + (pi - 0.5) * w
+            bx.bar(x, v, width=w * 0.92, color=col, edgecolor=INK, lw=0.4, label=label if gi == 0 else None)
+            bx.text(x, v + 0.03, f"{v:.2f}", ha="center", fontsize=7.5)
+            print(f"[fig5] {arm} {key} vs plain: {v:.3f}")
+    bx.axhline(1, color=INK, lw=0.6, ls=":")
+    bx.set_xticks(range(2), [a[1] for a in arms[1:]])
+    bx.set_ylabel("test forecast error,\ntimes plain training's")
+    bx.set_ylim(0, max(2.6, bx.get_ylim()[1]))
+    bx.legend(frameon=False, fontsize=7.5, loc="upper left")
+    fig.tight_layout()
+    fig.savefig(FIG / "fig5_addendum.png", dpi=200)
+    plt.close(fig)
+
+
 if __name__ == "__main__":
     fig_steer()
     fig_read_vs_use()
     fig_forecast()
     fig_bounce()
+    fig_addendum()

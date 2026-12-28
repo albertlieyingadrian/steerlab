@@ -170,3 +170,29 @@ simulator. It scores no prediction; P4 is scored as registered.
 
 **Public-copy edit (2026-12-28, after the runs; no design change).** Hardware, account and tracker names in the compute
 section and two amendments were reworded or moved into lab-only tags so the public copy names no company.
+
+**Amendment 4 (2026-12-28, 10:00 UTC, after the registered study was published; before any run of the new arm). A
+follow-up arm, registered here with its own predictions; it changes nothing above.** The note's recommendation: at a
+bounce, the edit-trained model's response is mostly straight flight (0.66 straight + 0.17 bounce at block 1). Is that
+because no training edit ever sat on a bounce (missing data), or because a block-1 edit cannot carry a bounce at this
+loss weight (a limit of the method)?
+
+- *Arm* `icb` (`uvel.py`): the `ic` arm, but in each batch half of the edits (where the episode has one) go on a frame
+  with a contact next, in (t, t+1], the same kind of frame the bounce test uses, and their target is the simulator's own
+  one-step counterfactual (`physics.simulate` rerun from the edited velocity, minus its rerun from the recorded one).
+  Free-frame edits, λ_aux 0.1, λ_ic 0.3, edit size, schedule and batch order are unchanged. Elastic world, seeds 2610,
+  2611, 2612, compared pair by pair with the registered `ic` and `control` runs of the same seeds. Checks run before
+  training: on free frames the simulator target equals the `ic` target (largest difference 2e-15); a zero edit gives a
+  zero target; on bounce frames it differs from the straight-line target by 62% of the edit, on average.
+- *Evaluation*: `evaluate.py` unchanged (`--arm icb`); the bounce test now covers the kind of frame the arm trained on,
+  but in held-out test episodes. Scored in `summarize_bounce.py` into `results/addendum_bounce.json`.
+- *Predictions* (block 1, means of 3 seeds; confidence in brackets):
+  - B1: the gain on bounce frames is at least 0.80 (`ic` 0.617) and above `ic` on all three seeds. [60%]
+  - B2: the bounce-following part of the split (amendment 3) is at least 0.50 (`ic` 0.17). [55%]
+  - B3: the free-flight gain stays at least 0.80 (`ic` 0.878). [75%]
+  - B4: test one-step forecast error is no higher than `ic`'s (ratio to `ic` at most 1.00). [45%]
+- *Reading*: B1 and B2 both hit means the straight-line habit was missing data. If they miss while the training IC loss
+  on bounce edits (`train_ic_bounce`) stays well above the loss on free edits (`train_ic_free`) at the end, it is a
+  limit of the method at this weight; if they miss with the two losses close, the model learned bounces on training
+  edits that do not carry to test episodes.
+- *Compute*: the same desktop as the registered runs if its load allows, else the laptop. $0.

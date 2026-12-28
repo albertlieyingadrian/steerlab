@@ -13,6 +13,9 @@ initial weights and batch order, three seeds each, in two worlds (elastic; gravi
 - **edit** (`ic`, interventional consistency): plus an edit along that read-out during training, with the forecast
   required to move as the simulator says it would (free-flight frames only).
 
+An addendum (amendment 4, after publication) adds a fourth arm, **edit + bounces** (`icb`): edit training with half of
+the edits on bounce frames, scored by the simulator's rerun (elastic world, seeds 2610-2612).
+
 Then it measures, with probes fitted after training: readability (R²), use (the forecast's response to velocity edits,
 against random edits of the same size, on free-flight frames and on bounce frames that no arm trained on), forecast
 error, and extrapolation to faster balls and stronger gravity.
@@ -24,10 +27,11 @@ error, and extrapolation to faster balls and stronger gravity.
 - `train_arms.py`: train one arm. `evaluate.py`: every measure for one trained model. `run_job.sh`: train then evaluate.
 - `summarize.py`: per-arm means, per-seed values, the ruler check and the scored predictions (`results/summary.json`);
   `--pilot` for the pilot table (`results/pilot_summary.json`).
+- `summarize_bounce.py`: the addendum's comparison and its four predictions (`results/addendum_bounce.json`).
 - `bounce_reference.py`: model-free reference points for the bounce-frame split (`results/bounce_reference.json`).
 - `make_hook.py`: one velocity edit on 12 test frames for every elastic seed-2610 model (`results/hook.json`).
 - `make_figures.py`: the note's figures from `results/summary.json`. `make_cover.py`: the cover and thumbnail.
-- `schedule_jobs.py`: runs every registered job on one Mac without swapping (trainings on the GPU, evaluations on the
+- `schedule_jobs.py`: runs every registered job on one 24 GB desktop without swapping (trainings on the GPU, evaluations on the
   CPU with capped threads).
 - `reproduce.sh`: every command in order (`--dry-run` prints them; `--score` rebuilds the summary and figures only).
 - `results/`: `train_*.json` (loss curves), `eval_*.json` (every measure per model), the summaries. Checkpoints
