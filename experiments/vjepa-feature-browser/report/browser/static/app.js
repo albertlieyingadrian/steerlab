@@ -447,7 +447,7 @@ function steerBlock(t) {
   const best = rows.flatMap((r) => ["spline", "linear"].filter((m) => r[m] && r[m].beats_2x).map((m) => `${Q[r.quantity]} ${m} L${r.layer} (${r.tokens === "obj" ? "ball" : "all"} tokens)`));
   return el("div", { class: "walk" },
     el("div", { class: "sec-h" }, el("h3", {}, "Steering: which edits move the forecast"),
-      el("span", { class: "note" }, `From our steering-gate study on ${t.n_clips} rolling-ball clips: how far an edit of the ball's direction or speed moves the predicted future toward the target, divided by the move of ${t.n_random} random edits of the same size. Orange: at least twice random, by that study's rule. Predictor with its trained “fill in here” token.`)),
+      el("span", { class: "note" }, t.note ? el("a", { href: t.note }, "Our steering-gate study") : "Our steering-gate study", ` on ${t.n_clips} rolling-ball clips: how far an edit of the ball's direction or speed moves the predicted future toward the target, divided by the move of ${t.n_random} random edits of the same size. Orange: at least twice random, by that study's rule. Predictor with its trained “fill in here” token.`)),
     table(rows),
     el("p", { class: "note", style: "margin-top:6px" }, best.length ? `At least twice random: ${best.join("; ")}.` : "No edit reached twice random."),
     twin.length ? el("details", {}, el("summary", {}, `The same edits on the random-weight network (${t.n_clips_twin} clips, ${t.n_random_twin} random edits)`), table(twin)) : null);
