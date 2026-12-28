@@ -28,6 +28,7 @@ All notable changes to this repo are recorded here, newest first. The format fol
 
 ### Added
 
+- Research note `experiments/vlm-violation-patching/` (World models, Episode 13), pre-registered: Qwen3-VL-8B’s activations for the frames where physics breaks, swapped between the twins of Episode 6’s 200 held-out pairs at layers 12, 20 and 28. The two-clip answer swaps with them at layer 12 (98% of the margin); at layer 20, where Episode 6’s probe reads, the video carries 30% and the text after it 68%; at layer 28 only the text matters.
 - Research note `experiments/wm-cue-inductive/` (World models, Episode 12), pre-registered: a colour cue planted in Episode 1's physics world model, with a clean twin, scored against five inspection tools (only the two told to look at colour caught it), and the inductive-bias probe run on Episode 1's models (Newtonian share 0.30, nearer a last-step shortcut than Newton). Code, results and `reproduce.sh`; laptop only.
 - Research note `experiments/smolswarm-repl/` (Harnesses and post-training, Episode 10), pre-registered: a replication of SmolSwarm, with our own fine-tune by the published recipe, graded results for 4,900 runs and the evaluation code.
 - Research note `experiments/saydo-gap/` (Robot safety, Episode 1, new series), pre-registered: part of SayDo rerun with Qwen3.8-27B. The chat-to-plan rise in unsafe behaviour is all in the first reply (5% against 44%); probes do not explain it, and adding a refusal direction cuts unsafe first plans from 40% to 25%. No benchmark data is included.
