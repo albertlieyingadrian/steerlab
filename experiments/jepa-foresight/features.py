@@ -1,6 +1,11 @@
 """Encoder features, predictions and surprise for every clip (COSTS MONEY: one L40S).
 
 MODAL_PROFILE=<profile> modal run features.py --out <dir> [--smoke]
+
+Mask token (Amendment A4, 2026-12-28): the predictor's 10 mask tokens are not "one for small gaps and one for large
+gaps". Only token 0 is trained; tokens 1-9 are zeros, and token 1 is what transformers uses by default. `run` already
+computed both (token 1 under the plain names, token 0 under `*_small`); A4 adds the hole-filling check with token 0
+(`hole_small`) and lets `follow_up` use either token. Hard timeouts and a cost check in `main` (GPU lesson A3).
 """
 
 from __future__ import annotations
@@ -11,6 +16,7 @@ import modal
 
 NAME = "facebook/vjepa2-vitl-fpc64-256"
 CUTS, AHEAD, PATCHES = (0, 2, 4), 4, 256
+TIMEOUT_MIN, L40S_USD_PER_H, OVERHEAD, CAP_USD = 15, 1.95, 1.3, 3.5  # A4 cap: Ep 9 share of E-wm-ep5c in costs.md
 app = modal.App("jepa-foresight")
 hf_cache = modal.Volume.from_name("autohoney-hf", create_if_missing=True)
 image = (
@@ -22,7 +28,9 @@ image = (
 )
 
 
-@app.function(image=image, gpu="L40S", cpu=4.0, memory=32768, timeout=60 * 60, retries=0, volumes={"/hf": hf_cache})
+@app.function(
+    image=image, gpu="L40S", cpu=4.0, memory=32768, timeout=TIMEOUT_MIN * 60, retries=0, volumes={"/hf": hf_cache}
+)
 def run(video: bytes) -> bytes:
     import io
 
@@ -63,6 +71,7 @@ def run(video: bytes) -> bytes:
             "imagined_small",
             "surprise_small",
             "hole",
+            "hole_small",
             "hole_base",
         )
     }
@@ -86,14 +95,17 @@ def run(video: bytes) -> bytes:
             flat = true.reshape(-1, true.shape[-1])
             fill, truth = predict(encode(model, v), *rest, 1).reshape(flat[spot].shape), flat[spot]
             out["hole"].append((fill - truth).abs().mean().item())
+            fill0 = predict(encode(model, v), *rest, 0).reshape(flat[spot].shape)  # A4: the trained token
+            out["hole_small"].append((fill0 - truth).abs().mean().item())
             out["hole_base"].append((flat[~spot].mean(0) - truth).abs().mean().item())
-            row: dict = {k: [] for k in out if k not in ("seen", "hole", "hole_base")}
+            row: dict = {k: [] for k in out if k not in ("seen", "hole", "hole_small", "hole_base")}
             for cut in CUTS:
                 n = w - cut  # whole steps the model gets to see
                 h = encode(model, v[: 2 * n])
                 a = torch.arange(n * PATCHES).cuda()[None]
                 b = torch.arange(n * PATCHES, (w + AHEAD) * PATCHES).cuda()[None]
-                # two trained "fill in here" tokens: 1 for large gaps (the library's default, the main results), 0 for small ones
+                # "fill in here" tokens: 1 is the library's default (all zeros, untrained; the first main results), 0 the
+                # only trained one (named "small" before Amendment A4)
                 p, small = (predict(h, a, b, token).reshape(-1, PATCHES, h.shape[-1]) for token in (1, 0))
                 still = np.concatenate([v[: 2 * n], np.repeat(v[2 * n - 1 : 2 * n], len(v) - 2 * n, 0)])
                 f = steps(encode(model, still))
@@ -116,10 +128,13 @@ def run(video: bytes) -> bytes:
     return buf.getvalue()
 
 
-@app.function(image=image, gpu="L40S", cpu=4.0, memory=32768, timeout=60 * 60, retries=0, volumes={"/hf": hf_cache})
-def follow_up(video: bytes) -> bytes:
+@app.function(
+    image=image, gpu="L40S", cpu=4.0, memory=32768, timeout=TIMEOUT_MIN * 60, retries=0, volumes={"/hf": hf_cache}
+)
+def follow_up(video: bytes, token: int | None = None) -> bytes:
     """Amendment A3, test pairs only. (1) Surprise against pictures seen so far, so that no later picture leaks in.
-    (2) No probe: is each prediction closer to its own future than to its twin's?"""
+    (2) No probe: is each prediction closer to its own future than to its twin's?
+    Amendment A4: `token` is the predictor's mask token (None = the library default, token 1, as first published)."""
     import io
 
     import numpy as np
@@ -129,6 +144,9 @@ def follow_up(video: bytes) -> bytes:
     z = np.load(io.BytesIO(video))
     clips, when = z["video"], z["meta"][:, 3].astype(int)
     model = AutoModel.from_pretrained(NAME, dtype=torch.float32).cuda().eval()
+    if token is not None:
+        place = model.predictor.embeddings.forward
+        model.predictor.embeddings.forward = lambda x, c, t, *_, **__: place(x, c, t, mask_index=token)
     mean = torch.tensor([0.485, 0.456, 0.406]).view(1, 1, 3, 1, 1).cuda()
     std = torch.tensor([0.229, 0.224, 0.225]).view(1, 1, 3, 1, 1).cuda()
 
@@ -190,12 +208,31 @@ def follow_up(video: bytes) -> bytes:
     return buf.getvalue()
 
 
+def _check_cost(n_calls: int) -> None:
+    worst = n_calls * TIMEOUT_MIN / 60 * L40S_USD_PER_H * OVERHEAD
+    if worst > CAP_USD:
+        raise SystemExit(f"refused: worst case ${worst:.2f} for {n_calls} calls > cap ${CAP_USD}")
+    print(f"worst case ${worst:.2f} for {n_calls} calls (cap ${CAP_USD})", flush=True)
+
+
 @app.local_entrypoint()
-def main(src: str, parts: str, follow: bool = False):
+def main(src: str, parts: str, follow: bool = False, tokens: str = ""):
+    """tokens (follow-up only, Amendment A4): e.g. "1,0" runs the follow-up once per token into g_<part>_m<token>.npz;
+    empty keeps the first behaviour (library default) and writes g_<part>.npz."""
     if follow:
-        (Path(src) / f"g_{parts}.npz").write_bytes(follow_up.remote((Path(src) / f"c_{parts}.npz").read_bytes()))
-        return print("saved follow-up")
+        video = (Path(src) / f"c_{parts}.npz").read_bytes()
+        if not tokens:
+            _check_cost(1)
+            (Path(src) / f"g_{parts}.npz").write_bytes(follow_up.remote(video))
+            return print("saved follow-up")
+        toks = [int(t) for t in tokens.split(",")]
+        _check_cost(len(toks))
+        for t, got in zip(toks, follow_up.starmap([(video, t) for t in toks]), strict=True):
+            (Path(src) / f"g_{parts}_m{t}.npz").write_bytes(got)
+            print("saved follow-up, token", t, flush=True)
+        return None
     names = [p for p in parts.split(",") if not (Path(src) / f"f_{p}.npz").exists()]
+    _check_cost(len(names))
     clips = [(Path(src) / f"c_{p}.npz").read_bytes() for p in names]
     for p, got in zip(names, run.map(clips), strict=True):
         (Path(src) / f"f_{p}.npz").write_bytes(got)

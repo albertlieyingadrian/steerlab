@@ -63,3 +63,12 @@ Estimate $4 (one L40S at $1.95 an hour for about 2 hours in all, judged from jep
   eight other scenes of the same kind (how easy is each future for a guess that has not seen this scene?); the difference of the two; each also on the 8 patches per step where the two futures differ most.
 - **A2 (same day; exploratory, no new model run).** Does surprise add to Opus? Logistic regression on dev labels, Opus alone against Opus with surprise. And surprise with motion regressed out.
 - The GPU run was restarted once, split in two resumable parts, because it was slower than estimated. Nothing about the scores changed.
+- **A3 (2026-12-28, mask-token correction; re-analysis, no model run, $0).** The primary score used the predictor's mask token 1, the transformers default
+  (`VJEPA2PredictorEmbeddings.forward(mask_index=1)`), described above as "the token for large gaps". In `facebook/vjepa2-vitl-fpc64-256` only token 0 of ten is
+  trained (norm 0.77); tokens 1 to 9 are all zeros (found in World models Episode 14, vjepa-steer-gate). The original run already saved the token-0 reading
+  (`short_small`, `long_small`) for every clip, so the correction re-runs `analyse.py` and `follow_up.py` with `JC_TOKEN=0`: the primary reading becomes
+  `short_small/all patches/max`, and "tuned surprise" may only choose among token-0 readings. Outputs: `results/summary_m0.json`, `results/scores_m0.csv`,
+  `results/follow_up_m0.json`; the first files are kept unchanged. Parity: with `JC_TOKEN=1` both scripts reproduce the published files exactly (summary.json
+  gains only a `mask_token` key). Unchanged by construction: the random network (its config zero-initialises all ten tokens), the feature heads, Opus and the
+  other judges (none uses the predictor's token), and A1 (it already reports both tokens). The leak-free reading exists only for token 1 and is not rerun.
+  No predictions were written before this re-analysis; the six predictions above are re-scored against the token-0 numbers (all still fail).

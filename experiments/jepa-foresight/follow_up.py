@@ -1,22 +1,29 @@
 """Exploratory checks of Amendment A3 (laptop, $0).
 
 python follow_up.py <dir with c_*, f_* and g_test.npz> results/follow_up.json
+
+Amendment A4: JF_TOKEN=0 reads g_test_m0.npz (follow-up with the trained mask token 0) and scores the token-0 arrays;
+JF_TOKEN=1 reads g_test_m1.npz when it exists (the rerun with token 1), else g_test.npz (the first run).
 """
 
 from __future__ import annotations
 
 import json
+import os
 import sys
 from pathlib import Path
 
 import numpy as np
 
-from analyse import CUTS, choose, load
+from analyse import CUTS, TOKEN0, choose, load
 
 
 def main() -> None:
     src, dst = Path(sys.argv[1]), sys.argv[2]
-    tr, te, g = load(src, "train"), load(src, "test"), np.load(src / "g_test.npz")
+    gname = "g_test_m0.npz" if TOKEN0 else ("g_test_m1.npz" if (src / "g_test_m1.npz").exists() else "g_test.npz")
+    if os.environ.get("JF_TOKEN") == "1":
+        assert gname == "g_test_m1.npz", "JF_TOKEN=1 expects the rerun's g_test_m1.npz"
+    tr, te, g = load(src, "train"), load(src, "test"), np.load(src / gname)
     kind = te["meta"][0::2, 0].astype(int)
     rng = np.random.default_rng(0)
 
@@ -99,8 +106,9 @@ def main() -> None:
                 ],
             }
     z = [np.load(p) for p in sorted(src.glob("f_t*.npz"))]
+    hk = "hole_small" if TOKEN0 else "hole"
     out["hole"] = {
-        "predictor": float(np.mean([q["hole"].mean() for q in z])),
+        "predictor": float(np.mean([q[hk].mean() for q in z])),
         "average patch": float(np.mean([q["hole_base"].mean() for q in z])),
     }
     Path(dst).write_text(json.dumps(out, indent=1) + "\n")

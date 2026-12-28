@@ -1,11 +1,16 @@
 """Who sees the accident coming? (laptop, $0)
 
 python analyse.py <dir with c_*.npz and f_*.npz> results/summary.json
+
+Amendment A4 (mask-token correction): JF_TOKEN=0 scores everything with the predictor's trained mask token 0, by
+reading `imagined_small`, `surprise_small` and `hole_small` under the plain names (the token-1 arrays stay available as
+`*_tok1`). Without it the first, token-1 reading is kept.
 """
 
 from __future__ import annotations
 
 import json
+import os
 import sys
 from pathlib import Path
 
@@ -20,6 +25,7 @@ from sklearn.preprocessing import StandardScaler
 from worlds import CUP, FPS, R
 
 CUTS, CS = (0, 2, 4), (1e-4, 1e-3, 1e-2, 1e-1)
+TOKEN0 = os.environ.get("JF_TOKEN", "1") == "0"
 
 
 def load(d: Path, part: str) -> dict:
@@ -27,6 +33,10 @@ def load(d: Path, part: str) -> dict:
     for c in sorted(d.glob(f"c_{part}*.npz")):
         z, f = np.load(c), np.load(c.with_name(c.name.replace("c_", "f_")))
         got = {k: f[k].astype(np.float32) for k in f.files} | {"pos": z["pos"], "meta": z["meta"]}
+        if TOKEN0:
+            for k in ("imagined", "surprise", "hole"):
+                if f"{k}_small" in got:
+                    got[f"{k}_tok1"], got[k] = got[k], got[f"{k}_small"]
         video, when = z["video"], z["meta"][:, 3].astype(int)
         grey = video.reshape(len(video), 32, 16, 16, 16, 16, 3).mean((3, 5, 6))  # 16 x 16 grey pictures
         got["pixels"] = np.stack(
