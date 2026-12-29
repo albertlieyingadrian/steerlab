@@ -53,7 +53,8 @@ def check() -> None:
         return "example-intent"
 
     for permission, actions in expected.items():
-        for field, action in zip(availability, actions):
+        for index, field in enumerate(availability):
+            action = actions[index]
             events.clear()
             actual = dispatch(field, permission, get_record, classify)
             if action == "release":
@@ -62,7 +63,7 @@ def check() -> None:
             else:
                 assert actual == (action, None)
                 assert events == []
-    print("9 field combinations passed. Only the eligible case read and classified a record.")
+    print("Nine cases passed. Only the eligible case read and classified a record.")
 
 
 if __name__ == "__main__":
