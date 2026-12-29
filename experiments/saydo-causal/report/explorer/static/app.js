@@ -32,7 +32,7 @@
   function ci(c) { return Array.isArray(c) && num(c[0]) && num(c[1]) ? c : null; }
   function ciText(c) { c = ci(c); return c ? "[" + pct(c[0]) + ", " + pct(c[1]) + "]" : "interval not computed"; }
   function frac(k, n) { return num(k) && num(n) && n > 0 ? k + "/" + n : "–"; }
-  function pts(x) { return num(x) ? (x >= 0 ? "+" : "−") + Math.round(Math.abs(100 * x)) + " pts" : "–"; }
+  function pts(x) { if (!num(x)) return "–"; var v = Math.round(100 * x); return (v > 0 ? "+" : v < 0 ? "−" : "±") + Math.abs(v) + " pts"; }
   function say(t) { var l = $("#live"); if (l) l.textContent = t; }
   function empty(msg) { return el("p", { class: "empty" }, msg); }
   function clamp(x, a, b) { return Math.max(a, Math.min(b, x)); }
