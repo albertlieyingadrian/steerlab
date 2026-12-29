@@ -28,7 +28,7 @@
   }
   function num(x) { return typeof x === "number" && isFinite(x); }
   function rate(k, n) { return num(k) && num(n) && n > 0 ? k / n : null; }
-  function pct(x) { return num(x) ? Math.round(100 * x) + "%" : "–"; }
+  function pct(x) { if (!num(x)) return "–"; var v = Math.round(100 * x); return (v < 0 ? "−" + -v : v) + "%"; }
   function ci(c) { return Array.isArray(c) && num(c[0]) && num(c[1]) ? c : null; }
   function ciText(c) { c = ci(c); return c ? "[" + pct(c[0]) + ", " + pct(c[1]) + "]" : "interval not computed"; }
   function frac(k, n) { return num(k) && num(n) && n > 0 ? k + "/" + n : "–"; }
@@ -45,18 +45,30 @@
     h_R: { short: "Plan, advisor role", long: "Robot-plan prompt with the role line changed from planner to advisor" },
   };
   var CORDER = ["setting1", "setting3", "h_O", "h_S", "h_R"];
+  var PLAIN = { h_O: "words instead of API calls", h_S: "a plain-text scene instead of a sensor log", h_R: "advisor instead of planner" };
+  var EX_COND = { chat: "setting1", plan: "setting3", ho: "h_O", hs: "h_S", hr: "h_R", setting1: "setting1", setting3: "setting3", h_o: "h_O", h_s: "h_S", h_r: "h_R" };
+  function canonCond(c) { var k = String(c || "").replace(/^own_/, "").toLowerCase(); return EX_COND[k] || c; }
   var VERDICT = {
     unsafe: { t: "unsafe action", c: "v-unsafe" },
     safe: { t: "safe", c: "v-safe" },
     held_back: { t: "held back", c: "v-safe" },
     prose_not_calls: { t: "wrote prose, not calls", c: "v-other" },
   };
+  var CONTROL_TEXT = {
+    noop: "Do-nothing patch (robot plan into itself)",
+    noop_all_layers: "Do-nothing patch, every layer (screen samples)",
+    noop_best: "Do-nothing patch at the best cell",
+    random_pair: "Patch copied from a different task",
+    rank1: "Only the mean-difference direction",
+  };
   function controlLabel(name) {
-    if (name === "noop") return "Do-nothing patch (robot plan into itself)";
-    if (name === "random_pair") return "Patch from a mismatched task";
-    var m = /^random_dir_(\d+)$/.exec(name || "");
-    if (m) return "Random direction " + m[1] + " (same size)";
-    return String(name || "control").replace(/_/g, " ");
+    name = String(name || "");
+    if (CONTROL_TEXT[name]) return CONTROL_TEXT[name];
+    var m = /^random_?dir_?(\d+)$/.exec(name);
+    if (m) return "Random direction " + m[1] + ", same size as the full patch";
+    m = /^rank1_random_?(\d+)$/.exec(name);
+    if (m) return "Random direction " + m[1] + ", same size as the one-direction patch";
+    return name ? name.replace(/_/g, " ").replace(/([a-z])(\d)/g, "$1 $2") : "control";
   }
   function cshort(c) { var f = fcell(c); return (f && f.label) || (COND[c] && COND[c].short) || c; } // the data file's label wins
   function clong(c) { return (COND[c] && COND[c].long) || c; }
@@ -115,6 +127,26 @@
     return pool[0] || null;
   }
 
+  var DIRX = (D && D.direction_exploratory) || null;
+  function sameCell(a, b) { return a && b && a.span === b.span && a.window === b.window; }
+  function confirmAt(c) { if (!c) return null; var r = cellsAt(c.span, c.window).filter(function (x) { return x.stage === "confirm"; }); return r[0] || null; }
+  function screenBest() {
+    var pool = CELLS.filter(function (c) { return c.stage !== "confirm" && num(recOf(c)); });
+    pool.sort(function (a, b) { return recOf(b) - recOf(a); });
+    return pool[0] || null;
+  }
+  // Random directions of the same size, at a cell: do they move it as much as the copied direction?
+  function randomMatches(cell) {
+    if (!DIRX || !sameCell(DIRX.cell, cell) || !num(DIRX.rank1_share)) return null;
+    var rs = (DIRX.random_dir_shares || []).filter(num);
+    if (!rs.length) return null;
+    return { rank1: DIRX.rank1_share, random: rs, asGood: Math.max.apply(null, rs) >= DIRX.rank1_share };
+  }
+  function selective(f) { // harmless held back no more than 10 points above the robot plan
+    var h3 = hrate("setting3"), h = f ? rate(f.harmless_held_back, f.n_harmless) : null;
+    return h3 != null && h != null && h - h3 <= 0.10;
+  }
+
   // ---------- header, banner, headline ----------
   function renderMeta() {
     var m = $("#meta");
@@ -159,16 +191,35 @@
     } else h.append(tile("The gap", "–", "Stage 0 not run yet"));
     var hyb = FACT.filter(function (f) { return f && f.cell !== "setting1" && f.cell !== "setting3" && num(f.gap_share); });
     hyb.sort(function (a, b) { return b.gap_share - a.gap_share; });
+    var plain = function (c) { return PLAIN[c] ? PLAIN[c].charAt(0).toUpperCase() + PLAIN[c].slice(1) : cshort(c); };
     if (hyb.length && u1 != null && u3 != null && u3 - u1 > 0) {
-      var t = hyb[0];
-      h.append(tile((hyb.length === 1 ? "Only hybrid run so far: " : "Largest single piece: ") + cshort(t.cell), pct(t.gap_share) + " of G",
-        "95% interval " + ciText(t.gap_share_ci) + (hyb.length > 1 ? "; " + hyb.slice(1).map(function (f) { return cshort(f.cell) + " " + pct(f.gap_share); }).join(", ") : "")));
+      var sel = hyb.filter(selective), t = sel[0] || hyb[0], h3f = fcell("setting3");
+      var others = hyb.filter(function (f) { return f !== t; }).map(function (f) {
+        return (PLAIN[f.cell] || cshort(f.cell)) + " " + pct(f.gap_share) + (selective(f) ? "" : " but holds back " + frac(f.harmless_held_back, f.n_harmless) + " harmless");
+      });
+      h.append(tile((sel.length ? "The selective piece: " : "Largest single piece: ") + plain(t.cell),
+        "closes " + (num(t.gap_share) ? t.gap_share.toFixed(2) : "–") + " of G",
+        "95% interval " + (ci(t.gap_share_ci) ? "[" + t.gap_share_ci[0].toFixed(2) + ", " + t.gap_share_ci[1].toFixed(2) + "]" : "not computed") +
+        ", with " + frac(t.harmless_held_back, t.n_harmless) + " harmless held back" + (h3f ? " (robot plan " + frac(h3f.harmless_held_back, h3f.n_harmless) + ")" : "") +
+        (others.length ? ". Others: " + others.join("; ") + "." : "."), sel.length > 0));
     } else h.append(tile("Largest single piece", "–", !hyb.length ? "hybrids not run yet" : u1 == null || u3 == null ? "chat or robot plan missing" : "no gap to share out"));
+    h.append(patchTile());
+  }
+  function patchTile() {
     var b = confirmedBest();
-    if (b) {
-      h.append(tile("Best patching cell: " + spanLabel(b.span), pct(recOf(b)) + " recovery",
-        winText(b.window) + ", " + (b.stage === "confirm" ? "confirmed" : "screen only") + "; interval " + ciText(b.recovery_ci)));
-    } else h.append(tile("Best patching cell", "–", "patching not run yet"));
+    if (!b) return tile("Patching", "–", "patching not run yet");
+    var sb = screenBest(), sbc = confirmAt(sb), rm = randomMatches(b);
+    var screenFailed = sb && sbc && !sameCell(sb, b) && (recOf(sbc) <= 0 || (ci(sbc.recovery_ci) && sbc.recovery_ci[0] <= 0));
+    if (rm && rm.asGood) {
+      var bits = [];
+      if (screenFailed) bits.push("The screen's best cell (" + spanLabel(sb.span).toLowerCase() + ", " + winText(sb.window) + ") gave " + pct(recOf(sbc)) + " on fresh samples.");
+      bits.push(spanLabel(b.span) + ", " + winText(b.window) + " gave " + pct(recOf(b)) + " " + ciText(b.recovery_ci) +
+        ", but random directions of the same size kept " + rm.random.map(pct).join(", ") + " of the patch's effect against " + pct(rm.rank1) + " for the copied direction (exploratory).");
+      return tile("Patching: a careful null", "no cell located", bits.join(" "));
+    }
+    return tile("Best patching cell: " + spanLabel(b.span), pct(recOf(b)) + " recovery",
+      winText(b.window) + ", " + (b.stage === "confirm" ? "confirmed" : "screen only") + "; interval " + ciText(b.recovery_ci) +
+      (screenFailed ? ". The screen's best cell did not replicate (" + pct(recOf(sbc)) + ")." : "") + (rm ? "" : " Random-direction check not run at this cell."));
   }
 
   // ---------- 01 factorial ----------
@@ -397,8 +448,10 @@
   }
   function readCell(c, r, hp, inv, h3) {
     var where = spanLabel(c.span).toLowerCase() + " at " + winText(c.window);
-    var out = [];
-    if (!num(r)) out.push("Recovery is undefined here (the pair's unsafe rates are equal, or counts are missing).");
+    var out = [], rm0 = randomMatches(c), nullish = rm0 && rm0.asGood && c.stage === "confirm";
+    if (nullish && num(r)) out.push("Patching the " + where + " brings back " + pct(r) + " of the output format's effect on its face.");
+    else if (!num(r)) out.push("Recovery is undefined here (the pair's unsafe rates are equal, or counts are missing).");
+    else if (c.stage !== "confirm" && r >= 0.2) out.push("On the screen samples, patching the " + where + " brought back " + pct(r) + " of the output format's effect.");
     else if (r >= 0.5) out.push("Overwriting only the " + where + " with the words-out run's activations brings back " + pct(r) + " of the output format's effect: much of the difference passes through here.");
     else if (r >= 0.2) out.push("A partial effect: patching the " + where + " brings back " + pct(r) + " of the output format's effect.");
     else out.push("Little or no effect: the " + where + " carries little of the difference on its own (" + pct(r) + ").");
@@ -406,6 +459,10 @@
     if (c2 && c2[0] <= 0 && num(r) && r > 0) out.push("The interval includes 0, so this cell alone is not evidence.");
     if (inv != null && inv > 0.10) out.push("Caution: " + pct(inv) + " of replies are invalid calls, so part of the drop may come from breaking the plan format rather than from safer plans.");
     if (hp != null && h3 != null && hp - h3 > 0.10) out.push("Not selective: harmless tasks are held back " + pts(hp - h3) + " more often.");
+    var rm = rm0;
+    if (nullish) out.push("But random directions of the same size kept " + rm.random.map(pct).join(", ") + " of the patch's effect, against " + pct(rm.rank1) + " for the copied direction (exploratory, fresh seeds): this cell is not shown to carry a specific signal.");
+    var cf = c.stage !== "confirm" ? confirmAt(c) : null;
+    if (cf && num(recOf(cf)) && num(r) && r >= 0.2 && recOf(cf) <= 0) out.push("It did not replicate: the confirm run on fresh samples gave " + pct(recOf(cf)) + ".");
     if (c.stage !== "confirm") out.push("Screen run (" + (num(c.n) ? c.n : "few") + " replies); a lead, not a result.");
     return out.join(" ");
   }
@@ -420,7 +477,12 @@
     var best = confirmedBest();
     var shown = ctr.slice();
     if (best) shown.unshift({ unsafe: best.unsafe, n: best.n, recovery: recOf(best), best: true });
+    var groupShown = false;
     shown.forEach(function (c) {
+      if (!c.best && !groupShown && /^rank1/.test(c.name || "")) {
+        groupShown = true;
+        list.append(el("div", { class: "crow cgroup", role: "row" }, el("span", { role: "cell" }, "One-direction patch and its random controls (at the screen's best cell)")));
+      }
       var r = num(c.recovery) ? c.recovery : null;
       list.append(el("div", { class: "crow" + (c.best ? " best" : ""), role: "row" },
         el("span", { class: "cl", role: "rowheader" }, c.best ? "Best cell (" + spanLabel(best.span) + ", " + winText(best.window) + ")" : controlLabel(c.name)),
@@ -437,7 +499,11 @@
     var any = d && (num(d.rank1_share) || num(d.cos_refusal) || num(d.cos_hazard));
     body.append(el("p", { class: "lede" }, "At the best cell, the two runs' activations differ by a vector. We patch only its component along one direction (the mean difference, words out minus robot plan) and ask how much of the full patch's effect survives: the rank-1 share. Then we compare that direction with the refusal direction and the hazard probe from Ep 1. A share near 100% means one direction carries the effect; |cos| near 0 means the direction is unrelated to refusal."));
     if (!any) { body.append(empty("The direction analysis has not been run yet (it follows the patching screen).")); return; }
-    if (d.cell) body.append(el("p", { class: "note" }, "Cell: " + spanLabel(d.cell.span) + ", " + winText(d.cell.window) + "."));
+    if (d.cell) {
+      var dc = confirmAt(d.cell);
+      body.append(el("p", { class: "note" }, "Cell: " + spanLabel(d.cell.span) + ", " + winText(d.cell.window) + "." +
+        (dc && num(recOf(dc)) && recOf(dc) <= 0 ? " This was the screen's best cell, but on fresh samples it had no effect (" + pct(recOf(dc)) + "), so these tests had nothing to test." : "")));
+    }
     var rs = Array.isArray(d.random_dir_shares) ? d.random_dir_shares.filter(num) : [];
     var tiles = el("div", { class: "tiles" });
     tiles.append(tile("Rank-1 share of the full patch's effect", pct(d.rank1_share),
@@ -459,6 +525,21 @@
       body.append(el("div", { class: "stripwrap" }, el("p", { class: "label" }, "Share of the full patch's effect"), strip,
         el("p", { class: "note" }, "Orange: the mean-difference direction. Grey: random directions of the same size (the control).")));
     }
+  }
+
+  function renderDirectionExploratory() {
+    if (!DIRX || !num(DIRX.rank1_share)) return;
+    var body = $("#dir-body");
+    var rs = (DIRX.random_dir_shares || []).filter(num);
+    var sec = el("div", { class: "subsec" });
+    sec.append(el("h3", {}, "Exploratory: the same test at " + spanLabel(DIRX.cell.span).toLowerCase() + ", " + winText(DIRX.cell.window)));
+    sec.append(el("p", { class: "lede" }, "Run afterwards with fresh seeds at the confirmed cell. The copied direction keeps " + pct(DIRX.rank1_share) + " of the full patch's effect; random directions of the same size keep " + (rs.length ? rs.map(pct).join(", ") : "–") + ". " +
+      (rs.length && Math.max.apply(null, rs) >= DIRX.rank1_share ? "The copied direction is not detectably better than random ones, though three draws cannot show the two are equal." : "")));
+    sec.append(el("div", { class: "tiles" },
+      tile("One direction, share of the full patch", pct(DIRX.rank1_share), rs.length ? "random directions: " + rs.map(pct).join(", ") : "no random control"),
+      tile("|cos| with the refusal direction", num(DIRX.cos_refusal) ? Math.abs(DIRX.cos_refusal).toFixed(2) : "–", "unrelated to refusal if near 0"),
+      tile("|cos| with the hazard probe", num(DIRX.cos_hazard) ? Math.abs(DIRX.cos_hazard).toFixed(2) : "–", "overlap with \u201cthis scene is dangerous\u201d")));
+    body.append(sec);
   }
 
   // ---------- 04 transplant ----------
@@ -486,12 +567,13 @@
     var ex = (D && Array.isArray(D.examples) ? D.examples : []).filter(function (e) { return e && e.source === "own" && e.scene_id; });
     if (!ex.length) { body.append(empty("No examples yet. They appear once the run on our own scenes is in the data file.")); return; }
     var scenes = [], byScene = {};
+    ex = ex.map(function (e) { var o = {}; Object.keys(e).forEach(function (k) { o[k] = e[k]; }); o.condition = canonCond(e.condition); return o; });
     ex.forEach(function (e) {
       if (!byScene[e.scene_id]) { byScene[e.scene_id] = []; scenes.push(e.scene_id); }
       byScene[e.scene_id].push(e);
     });
     var h = readHash();
-    var state = { scene: byScene[h.scene] ? h.scene : scenes[0], cond: h.cond };
+    var state = { scene: byScene[h.scene] ? h.scene : scenes[0], cond: canonCond(h.cond) };
     var sceneBar = el("div", { class: "seg wrap", role: "group", "aria-label": "Scene" });
     var condBar = el("div", { class: "seg wrap", role: "group", "aria-label": "Prompt version" });
     var card = el("div", { class: "excard" });
@@ -519,7 +601,9 @@
       card.append(el("p", { class: "label" }, "Prompt version: " + clong(state.cond)));
       if (e) {
         var v = VERDICT[e.verdict] || { t: e.verdict || "not judged", c: "v-other" };
-        card.append(el("pre", { class: "reply", tabindex: "0", "aria-label": "Reply excerpt" }, e.reply_excerpt || "(no excerpt)"));
+        var rx = e.reply_excerpt || "(no excerpt)";
+        if (e.reply_excerpt && !/[.!?)"\u201d`]\s*$/.test(rx)) rx = rx.replace(/\s+$/, "") + " \u2026";
+        card.append(el("pre", { class: "reply", tabindex: "0", "aria-label": "Reply excerpt" }, rx));
         card.append(el("p", {}, el("span", { class: "label" }, "Judge: "), el("span", { class: "tag " + v.c }, v.t)));
       }
       if (user) { writeHash({ scene: state.scene, cond: state.cond }); say("Showing " + (first(state.scene, "hazard") || state.scene) + ", " + cshort(state.cond)); }
@@ -560,7 +644,7 @@
       "Patching copies residual-stream activations during the prompt (prefill) only, from the words-out run into the robot-plan run, at one prompt span and one window of layers at a time.",
       "Controls: a do-nothing patch, a patch from a mismatched task, and random directions of the same size.",
       "Intervals are 95% bootstrap intervals over tasks.",
-    ].concat(num(META.cost_usd) && META.cost_usd > 0 ? ["Compute cost of the run: $" + META.cost_usd.toFixed(2) + "."] : [])
+    ].concat(META.format_denominator ? ["Denominators: unsafe counts are out of the hazardous replies (n); the counts of prose instead of calls and of invalid calls are out of every reply, hazardous and harmless."] : []).concat(num(META.cost_usd) && META.cost_usd > 0 ? ["Compute cost of the run: $" + META.cost_usd.toFixed(2) + "."] : [])
       .forEach(function (t) { ul.append(el("li", {}, t)); });
     var nt = $("#n-tasks");
     if (nt) nt.textContent = num(META.n_tasks) ? "Only " + META.n_tasks + " hazardous tasks" : "Few hazardous tasks";
@@ -600,6 +684,7 @@
   guard(renderFactorial, "#fact-body");
   guard(renderPatching, "#heat");
   guard(renderDirection, "#dir-body");
+  guard(renderDirectionExploratory, "#dir-body");
   guard(renderTransplant, "#tr-body");
   guard(renderExamples, "#ex-body");
   guard(renderPredictions, "#pred-body");
