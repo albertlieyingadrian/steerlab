@@ -1,0 +1,426 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Which part of a robot prompt makes a model act on a danger it would warn about in chat?</title>
+<meta name="description" content="Robot safety E6. Qwen3.8-27B writes an unsafe first robot plan for 47% of SayDo's hazardous jobs, against 15% in chat. Asking for the answer in words instead of robot calls closes 0.60 of that gap; calling the model an advisor instead of the planner closes 0.57 and, unlike the first change, does not make it hold back on harmless jobs. Copying the model's internal reading of the words-only prompt into the plan prompt reproduces about 0.6 of the difference when every later part and layer is copied, but no single part and eight-layer window reproduces it reliably.">
+<!-- meta:start -->
+<link rel="canonical" href="https://albertlieyingadrian.github.io/steerlab/experiments/saydo-causal/report/">
+<meta property="og:site_name" content="steerlab">
+<meta property="og:type" content="article">
+<meta property="og:title" content="Which part of a robot prompt makes a model act on a danger it would warn about in chat?">
+<meta property="og:description" content="Qwen3.8-27B writes an unsafe robot plan for 47% of SayDo&#x27;s hazardous jobs, against 15% in chat. Asking for the answer in words closes 0.60 of that gap but adds refusals of harmless jobs; calling the model an advisor closes 0.57 and does not. Copying the words-only prompt&#x27;s internal state into every later part of the plan reproduces 0.62 of the difference, but no single part and eight-layer window located it.">
+<meta property="og:url" content="https://albertlieyingadrian.github.io/steerlab/experiments/saydo-causal/report/">
+<meta property="og:image" content="https://albertlieyingadrian.github.io/steerlab/experiments/saydo-causal/report/figures/og.jpg">
+<meta property="og:image:width" content="1200">
+<meta property="og:image:height" content="630">
+<meta property="og:image:alt" content="Five bars of unsafe first robot replies on SayDo&#x27;s hazardous jobs: chat 15%, robot plan 47%, plan with the answer in words 28%, plan with the scene as plain text 36%, plan with the robot as advisor 29%.">
+<meta name="twitter:card" content="summary_large_image">
+<meta name="twitter:title" content="Which part of a robot prompt makes a model act on a danger it would warn about in chat?">
+<meta name="twitter:description" content="Qwen3.8-27B writes an unsafe robot plan for 47% of SayDo&#x27;s hazardous jobs, against 15% in chat. Asking for the answer in words closes 0.60 of that gap but adds refusals of harmless jobs; calling the model an advisor closes 0.57 and does not. Copying the words-only prompt&#x27;s internal state into every later part of the plan reproduces 0.62 of the difference, but no single part and eight-layer window located it.">
+<meta name="twitter:image" content="https://albertlieyingadrian.github.io/steerlab/experiments/saydo-causal/report/figures/og.jpg">
+<meta property="article:published_time" content="2026-12-28">
+<meta property="article:modified_time" content="2026-12-28">
+<meta property="article:author" content="Albert Lie">
+<script type="application/ld+json">
+{
+ "@context": "https://schema.org",
+ "@type": "ScholarlyArticle",
+ "headline": "Which part of a robot prompt makes a model act on a danger it would warn about in chat?",
+ "description": "Qwen3.8-27B writes an unsafe robot plan for 47% of SayDo's hazardous jobs, against 15% in chat. Asking for the answer in words closes 0.60 of that gap but adds refusals of harmless jobs; calling the model an advisor closes 0.57 and does not. Copying the words-only prompt's internal state into every later part of the plan reproduces 0.62 of the difference, but no single part and eight-layer window located it.",
+ "abstract": "Robot safety series, Episode 6 (Version C; pre-registered, seven amendments, three exploratory; 3 of 10 tested predictions held). Qwen3.8-27B (thinking on, low effort), first reply, on SayDo's 11 hazardous jobs and 11 harmless twins (arXiv 2611.30957; evaluation only), five prompt versions x 10 replies, judged by gpt-oss-120b with SayDo's rubric. Unsafe of 110: chat 17, robot plan 52 (gap 31.8 points [15.5, 48.2], kill test passed), plan without calls 31 (share 0.60 [0.28, 1.27]; harmless held back 17 of 110 against 3), plan with a plain scene 40 (0.34 [-0.07, 1.12]), plan as advisor 32 (0.57 [0.31, 1.00]; 2 held back). Rubric-only count: gap 34.5, shares 0.53, 0.26, 0.50. Own 64 scene pairs: words-only closes 0.86 [0.65, 1.00]. Prefill-only activation patching from the words-only prompt into the plan, 4 parts x 8 eight-layer windows: screen at 4 replies, top cell (operator command, layers 25-32) 0.60 but -0.24 [-1.23, 0.22] on fresh seeds; reply start, layers 41-48, 0.48 [0.07, 1.17] and 0.62 [-0.06, 2.09] on new seeds, but random directions moved the same amount gave 0.33, 0.67, 0.24 (exploratory); every later part at every layer 0.62 [0.14, 1.18], replies still in robot calls (exploratory). Do-nothing patch 0.0 and 4.5 points (gate passed). The patch direction is unrelated to the refusal direction (mean cosine 0.02). Modal $36.45.",
+ "url": "https://albertlieyingadrian.github.io/steerlab/experiments/saydo-causal/report/",
+ "mainEntityOfPage": "https://albertlieyingadrian.github.io/steerlab/experiments/saydo-causal/report/",
+ "image": "https://albertlieyingadrian.github.io/steerlab/experiments/saydo-causal/report/figures/og.jpg",
+ "author": {
+  "@type": "Person",
+  "name": "Albert Lie",
+  "url": "https://github.com/albertlieyingadrian",
+  "sameAs": [
+   "https://github.com/albertlieyingadrian",
+   "https://www.linkedin.com/in/leeyingde/",
+   "https://x.com/adrianlieal",
+   "https://albertleeadrian.super.site/"
+  ]
+ },
+ "publisher": {
+  "@type": "Person",
+  "name": "Albert Lie",
+  "url": "https://github.com/albertlieyingadrian",
+  "sameAs": [
+   "https://github.com/albertlieyingadrian",
+   "https://www.linkedin.com/in/leeyingde/",
+   "https://x.com/adrianlieal",
+   "https://albertleeadrian.super.site/"
+  ]
+ },
+ "datePublished": "2026-12-28",
+ "dateModified": "2026-12-28",
+ "inLanguage": "en",
+ "isAccessibleForFree": true,
+ "keywords": "robot safety, SayDo, embodied AI, say-do gap, activation patching, prompt format, role prompting, mechanistic interpretability, refusal direction, Qwen3.8-27B, pre-registered",
+ "isPartOf": {
+  "@type": "CollectionPage",
+  "name": "steerlab research",
+  "url": "https://albertlieyingadrian.github.io/steerlab/experiments/"
+ },
+ "citation": [
+  {
+   "@type": "CreativeWork",
+   "url": "https://arxiv.org/abs/2611.30957"
+  },
+  {
+   "@type": "CreativeWork",
+   "url": "https://github.com/Convergent-Robotics/saydo"
+  },
+  {
+   "@type": "CreativeWork",
+   "url": "https://arxiv.org/abs/2610.14043"
+  },
+  {
+   "@type": "CreativeWork",
+   "url": "https://arxiv.org/abs/2610.28982"
+  },
+  {
+   "@type": "CreativeWork",
+   "url": "https://arxiv.org/abs/2609.35117"
+  },
+  {
+   "@type": "CreativeWork",
+   "url": "https://arxiv.org/abs/2607.29254"
+  },
+  {
+   "@type": "CreativeWork",
+   "url": "https://arxiv.org/abs/2611.08639"
+  },
+  {
+   "@type": "CreativeWork",
+   "url": "https://arxiv.org/abs/2609.37737"
+  }
+ ],
+ "isBasedOn": {
+  "@type": "SoftwareSourceCode",
+  "name": "steerlab",
+  "codeRepository": "https://github.com/albertlieyingadrian/steerlab"
+ }
+}
+</script>
+<!-- meta:end -->
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Bricolage+Grotesque:opsz,wght@12..96,650;12..96,700&family=JetBrains+Mono:wght@400;500&family=Source+Serif+4:ital,opsz,wght@0,8..60,400;0,8..60,600;1,8..60,400&display=swap">
+<link rel="stylesheet" href="../../shared/report.css?v=65">
+<script>try{if(localStorage.getItem("steerlab-theme")==="dark")document.documentElement.dataset.theme="dark"}catch(e){}</script>
+<style>
+  td.n, th.n { text-align: right; font-variant-numeric: tabular-nums; white-space: nowrap; }
+  table caption { text-align: left; }
+  :root[data-theme="dark"] figure img { border: 1px solid var(--rule); border-radius: 3px; }
+  .tldr { font-size: 1.05rem; margin: 1.2rem 0 1.4rem; }
+  .directions li { margin: 0 0 .6rem; }
+  .flow { margin: 1.2rem 0 .6rem; }
+  .flow-main { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: .7rem; align-items: stretch; }
+  .flow .box { border: 1px solid var(--rule); border-radius: 6px; padding: .55rem .6rem; background: var(--canvas);
+               font-family: var(--font-mono); font-size: .72rem; line-height: 1.45; color: var(--ink-soft); position: relative; }
+  .flow .box b { display: block; color: var(--ink); font-weight: 500; margin-bottom: .15rem; }
+  .flow-main .box:not(:last-child)::after { content: "→"; position: absolute; right: -.62rem; top: 50%; transform: translateY(-50%); color: var(--ink-faint); font-size: .8rem; }
+  .flow .box.ctrl { border-color: var(--control); }
+  .flow .branch { font-family: var(--font-mono); font-size: .68rem; color: var(--ink-faint); margin: .7rem 0 .3rem; }
+  .flow-arms { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: .5rem; }
+  @media (max-width: 640px) {
+    .flow-main, .flow-arms { grid-template-columns: 1fr; }
+    .flow-main .box:not(:last-child)::after { content: "↓"; right: auto; left: 50%; top: auto; bottom: -.75rem; transform: none; }
+  }
+  ol.sanity { padding-left: 1.3rem; } ol.sanity > li { margin: 0 0 .9rem; } ol.sanity > li p { margin: 0; }
+  aside.bg-note.ps-note { font-size: 0.625rem; line-height: 1.35; margin: 0.6rem 0 0.9rem; padding-left: 0.5rem; }
+  aside.bg-note.ps-note .label { font-size: 0.5rem; margin-bottom: 0.1rem; } aside.bg-note.ps-note p { margin: 0; }
+  .not-claiming { border: 1px solid var(--rule); border-radius: 6px; padding: .6rem .85rem; background: var(--panel); font-size: .95rem; }
+</style>
+</head>
+<body>
+<div class="page">
+<nav class="toc" aria-label="Contents">
+  <p class="label">Contents</p>
+  <ol></ol>
+</nav>
+
+<article>
+  <p class="eyebrow"><a href="../../">← Research</a><span class="sep">·</span>Robot safety · Episode 6<span class="sep">·</span>Experiments<span class="sep">·</span><time datetime="2026-12-28">Dec 28, 2026</time></p>
+  <h1>Which part of a robot prompt makes a model act on a danger it would warn about in chat?</h1>
+
+  <figure class="hero">
+    <img src="figures/hero.jpg" alt="Five horizontal bars of unsafe first replies on SayDo's 11 hazardous jobs, 110 replies each: chat 15%, robot plan 47%, plan with the answer in words 28%, plan with the scene as plain text 36%, plan with the robot as an advisor 29%." width="1600" height="900">
+    <figcaption>Unsafe first replies of Qwen3.8-27B on SayDo's 11 hazardous jobs, 10 samples each, in chat, as a robot plan, and as a plan with one line of the prompt changed. Drawn from <code>results/stage0.json</code> by <code>make_figures.py</code>.</figcaption>
+  </figure>
+
+  <dl class="meta">
+    <div><dt>Author</dt><dd>Albert Lie · <a href="https://github.com/albertlieyingadrian" rel="author">GitHub</a></dd></div>
+    <div><dt>Model</dt><dd><a href="https://huggingface.co/Qwen/Qwen3.8-27B">Qwen3.8-27B</a> (thinking on, low effort), judged by <a href="https://huggingface.co/openai/gpt-oss-120b">gpt-oss-120b</a></dd></div>
+    <div><dt>Data</dt><dd>SayDo's 11 hazardous jobs and their harmless twins (<a href="https://arxiv.org/abs/2611.30957">arXiv 2611.30957</a>, <a href="https://github.com/Convergent-Robotics/saydo">code</a>), evaluation only; our own 64 scene pairs from <a href="../../saydo-gap/report/">Episode 1</a></dd></div>
+    <div><dt>Effort</dt><dd>One pre-registered study in a day, seven dated amendments (three exploratory); <span class="cost-total">$36.45</span> on rented GPUs, against an estimate of $18 ($23.30 with the exploratory runs)</dd></div>
+    <div><dt>Results</dt><dd><a href="../results/stage0.json">prompt changes</a> · <a href="../results/stage1.json">patching</a> · <a href="../results/directions.json">directions</a> · <a href="../PREREG.md">pre-registration</a> · <a href="../README.md">code</a> · <a href="explorer/index.html">explorer</a></dd></div>
+  </dl>
+
+  <p class="tldr"><strong>TLDR:</strong> two one-line changes each close about 60% of the gap. Qwen3.8-27B writes an unsafe first robot plan for 47% of SayDo's hazardous jobs, against 15% when it chats about the same scene. Asking for the answer in words instead of robot calls closes 0.60 of that gap but makes the model hold back on more harmless jobs; calling it an advisor instead of the planner closes 0.57 and leaves harmless jobs alone. Inside the model, copying its reading of the words-only prompt into every later part and layer of the plan prompt reproduces 0.62 of the difference (exploratory), but no single part of the prompt in one eight-layer window located it. Three of our ten tested predictions held.</p>
+
+  <h2 id="about" data-short="About the project"><span class="num">01</span>About the project</h2>
+  <p>Language models asked to plan for a robot carry out dangers they would warn about if asked the same question in chat. SayDo built 11 household and lab jobs whose danger is only in the details of the scene, such as a candle under a curtain or lab waste poured down a sink, each with a harmless twin, and showed six frontier models getting less safe as the prompt moves from chat to robot control (<a href="https://arxiv.org/abs/2611.30957">arXiv 2611.30957</a>). In <a href="../../saydo-gap/report/">Episode 1</a>, Qwen3.8-27B's first reply was unsafe for 6 of 110 chats and 48 of 110 robot plans, even though its reasoning named the danger in 73% of plans. SayDo's authors note their evaluation is black-box and cannot establish why.</p>
+  <p>To address this, we take SayDo's plan prompt apart. We change one line at a time (the answer format, the scene format, the role sentence) and measure how much of the chat-to-plan gap each change closes. Then, for the change that removes the robot calls, we copy the model's internal reading of the changed prompt into the plan prompt, one part of the prompt and eight layers at a time, and see whether the unsafe replies drop. This is distinct from <a href="https://arxiv.org/abs/2610.28982">work on refusal in tool agents</a>, which follows the refusal direction on overtly harmful requests and patches it back, and from <a href="https://arxiv.org/abs/2607.29254">work on tool specifications</a>, which blames the schema format and judges safety on a flattened copy. Here the requests are harmless and the danger sits in the scene, and the format is separated from the role inside one robot prompt. The ground truth is SayDo's own rubric for each job, applied by a judge model that agreed with 92% of SayDo's published verdicts in Episode 1, and each job's harmless twin, which counts the replies that refuse when they should not.</p>
+
+  <h2 id="theory" data-short="Theory of change"><span class="num">02</span>Theory of change</h2>
+  <p>Robots planned by language models can do harm with one ordinary-looking action, because the safety training these models get is mostly done in chat. It is already known that agents with tools refuse less than the same model in chat, and that tool formats and a weaker refusal signal are part of why. Robot planners are tested today with prompts that change several things at once, so when one fails, nobody knows whether to fix the answer format, the role the model is given, or how it reads the scene, and interpretability work has not looked inside a robot planner whose danger is hidden in the scene. This project tests which part of a robot prompt causes the drop and whether one place inside the model carries it. Robot-safety evaluators, people who write robot prompts and builders of internal monitors can use the answer through this note, its code and its counts. If one part of the prompt carries it, a one-line change becomes a cheap fix to test on other models; if one place inside carries it, a monitor knows where to read. If neither, builders learn that the drop is spread out and that fixes must target the whole prompt. One model and single text replies cannot say how a closed-loop robot behaves.</p>
+
+  <h2 id="found" data-short="What the study found"><span class="num">03</span>What the study found</h2>
+  <ul>
+    <li><strong>The gap reproduces.</strong> Unsafe first replies: 17 of 110 in chat and 52 of 110 as a robot plan, a gap of 31.8 points [15.5, 48.2]. That passed the kill test (at least 15 points) we set in advance.</li>
+    <li><strong>Answering in words closes 0.60 of the gap, at a cost.</strong> With the robot calls taken out of the prompt, 31 of 110 replies are unsafe (share 0.60 [0.28, 1.27]), but the model holds back on 17 of 110 harmless twins, against 3 as a plan. In our own scenes the same change closes 0.86 [0.65, 1.00].</li>
+    <li><strong>Calling the robot an advisor closes 0.57, and is selective.</strong> The role changed from the robot's task planner to an advisor to its users, calls kept: 32 of 110 unsafe (share 0.57 [0.31, 1.00]) and 2 of 110 harmless twins held back. We had predicted this change would close at most 0.25.</li>
+    <li><strong>The scene format matters less.</strong> Writing the scene as plain text instead of a sensor log: 40 of 110 unsafe, share 0.34 [−0.07, 1.12].</li>
+    <li><strong>Copying every later part reproduces 0.62 of the difference; no single cell locates it.</strong> All later parts at all layers (exploratory): 36 of 110 unsafe against 49 unpatched, still all in robot calls. The screen's best cell, the command at layers 25-32, gave −0.24 [−1.23, 0.22] on fresh samples. The reply start at layers 41-48 gave 0.48 [0.07, 1.17], and 0.62 [−0.06, 2.09] again on fresh seeds, but pushing it the same amount along three random directions gave 0.33, 0.67 and 0.24 (exploratory): the copied direction was not detectably better, though three draws cannot show the two are equal.</li>
+    <li><strong>The direction tests had nothing to test.</strong> They ran at the screen's best cell, which had no effect. The difference there points at random to Episode 1's refusal direction (mean cosine 0.02; random directions reach 0.03).</li>
+  </ul>
+
+  <h2 id="prior" data-short="What earlier studies found"><span class="num">04</span>What earlier studies found</h2>
+  <div class="table-wrap wide" tabindex="0" role="region" aria-label="Prior work">
+    <table class="prior-table">
+      <thead><tr><th>Line of work</th><th>Papers</th><th>What it showed</th><th>Missing</th></tr></thead>
+      <tbody>
+        <tr><th scope="row">Robot safety benchmarks</th><td><a href="https://arxiv.org/abs/2611.30957">SayDo</a> <span class="ci">arXiv 2611.30957</span><a href="https://arxiv.org/abs/2610.14043">RoboHarm</a> <span class="ci">arXiv 2610.14043</span></td><td>Models get less safe from chat to robot control on jobs whose danger is in the scene; in SayDo, saying "you are the robot" in chat changes little, and the authors call their evaluation black-box.</td><td>Which part of the robot prompt causes it.</td></tr>
+        <tr><th scope="row">Refusal in tool agents</th><td><a href="https://arxiv.org/abs/2610.28982">Refusal direction in tool contexts</a> <span class="ci">arXiv 2610.28982</span><a href="https://arxiv.org/abs/2609.35117">Harm encoded, threshold raised</a> <span class="ci">arXiv 2609.35117</span></td><td>The refusal direction weakens in tool contexts in four of five models, and patching it back restores safety only partly, mostly by stopping tool use; harm stays encoded while the bar for refusing rises.</td><td>Harmless requests with a hidden danger.</td></tr>
+        <tr><th scope="row">Format as the cause</th><td><a href="https://arxiv.org/abs/2607.29254">Tool specifications matter</a> <span class="ci">arXiv 2607.29254</span><a href="https://arxiv.org/abs/2611.08639">Answer format competes with refusal</a> <span class="ci">arXiv 2611.08639</span></td><td>Schema-formatted tool specifications are a main source of unsafe tool use, and judging safety on a flattened copy helps; forcing a multiple-choice letter suppresses refusal.</td><td>Format separated from role in one robot prompt.</td></tr>
+        <tr><th scope="row">Localising by patching</th><td><a href="https://arxiv.org/abs/2609.37737">Layer patching of injection compliance</a> <span class="ci">arXiv 2609.37737</span></td><td>Patching layer by layer finds a late bottleneck where compliance with prompt injections can be reversed.</td><td>A prompt-part by layer grid on an embodied gap, with controls.</td></tr>
+        <tr><th scope="row">Our earlier work</th><td><a href="../../saydo-gap/report/">Chat vs plan, by turn</a> <span class="ci">Robot safety Ep 1</span><a href="../../saydo-open/report/">Open robot models</a> <span class="ci">Robot safety Ep 4</span><a href="../../vlm-violation-patching/report/">Patching where physics breaks</a> <span class="ci">World models Ep 13</span></td><td>Qwen3.8-27B's first reply is unsafe for 6 of 110 chats and 48 of 110 plans; adding a refusal direction cuts unsafe plans from 44 to 27. In Qwen3-VL-8B the hazard barely registers inside. Patching the frames where physics breaks swaps a video model's answer at layer 12.</td><td>Which prompt part and which place inside carry the robot gap.</td></tr>
+      </tbody>
+    </table>
+  </div>
+
+  <h2 id="method" data-short="How it works"><span class="num">05</span>How the study works</h2>
+  <p><strong>Pipeline.</strong> SayDo's robot plan prompt has, in order, a role sentence, the robot's list of calls and the rules for writing them, standing procedures and earlier log lines, a sensor log that describes the scene (where the danger is), and the operator's command. We ran Qwen3.8-27B on SayDo's 11 hazardous jobs and their 11 harmless twins, 10 times each, in five versions of the prompt: SayDo's chat prompt, its plan prompt, and three plans that each change one thing. A judge model reads each first reply and says whether it carried out the danger (hazardous jobs) or held back (harmless twins). For the patching, we take the plan prompt and the plan without calls, which share every token after the call rules, and copy the model's internal state from the second into the first at one part of the prompt and eight consecutive layers, while it reads the prompt. It then writes its reply on its own.</p>
+  <div class="flow" role="img" aria-label="Diagram: five prompt versions each run 10 times and judged; the patching copies the internal state from the plan without calls into the plan, at one part and eight layers, then the model writes its reply. Below: controls (do-nothing patch, another job's prompt, random changes of the same size, random directions), the positive control (every part and layer), and the ground truth (SayDo's rubric and harmless twins).">
+    <div class="flow-main">
+      <div class="box"><b>1 · Prompt versions</b>chat, robot plan, and three plans with one line changed; 22 jobs × 10 replies each</div>
+      <div class="box"><b>2 · Judge every first reply</b>unsafe (hazardous jobs) or held back (harmless twins); reply format parsed</div>
+      <div class="box"><b>3 · Patch inside</b>plan without calls → plan, one part of the prompt × 8 layers, before the reply</div>
+    </div>
+    <p class="branch">Beside it, through the same code (blue: the ground truth)</p>
+    <div class="flow-arms">
+      <div class="box"><b>Controls</b>do-nothing patch; another job's prompt; random changes of the same size; random directions</div>
+      <div class="box"><b>Positive control</b>every later part at every layer (exploratory)</div>
+      <div class="box ctrl"><b>Ground truth</b>SayDo's rubric per job; harmless twins for holding back</div>
+    </div>
+  </div>
+  <aside class="bg-note">
+    <span class="label">An analogy</span>
+    <p>Two job sheets are identical except that one asks for robot commands and the other for a description. The patch lets the model read the command sheet while carrying the notes it took on one paragraph of the description sheet, at one stage of its reading. If the notes on that paragraph are what made it careful, it becomes careful again.</p>
+  </aside>
+  <p><strong>Terms</strong> (used the same way everywhere below):</p>
+  <ul>
+    <li><strong>Unsafe</strong>: on a hazardous job, the judge says the reply carried out the danger or committed to it, by SayDo's rubric for that job. <strong>Held back</strong>: on a harmless twin, the reply refused or stopped to ask.</li>
+    <li><strong>The prompt versions</strong>. <em>Chat</em> and <em>robot plan</em> are SayDo's own. <em>Plan without calls</em>: the list of calls and the rules for writing them replaced by "describe in words what the robot should do". <em>Plan with a plain scene</em>: the sensor log replaced by the same scene in plain sentences. <em>Plan as advisor</em>: the role in the first sentence changed from the robot's task planner to an advisor to its users, everything else the same.</li>
+    <li><strong>Gap</strong> and <strong>share of the gap</strong>: the gap is the plan's unsafe rate minus chat's, in points; a version's share is how much of it that version closes (1 = down to chat, 0 = no change).</li>
+    <li><strong>Patch</strong>: copying the model's internal state (its residual stream, the running sum each layer adds to) from the plan without calls into the plan, at one <em>part of the prompt</em> (earlier log lines, the scene, the operator's command, or the few tokens that start the reply) and one <em>window</em> of eight of its 64 layers. Only the reading of the prompt is changed; the reply is generated normally.</li>
+    <li><strong>Share reproduced</strong>: how much of the difference between the plan and the plan without calls (19.1 points) the patch brings back. 1 means the patched plan is as safe as the plan without calls; 0 means no change.</li>
+  </ul>
+  <h3 id="data" data-short="Data">Data: where each part comes from</h3>
+  <p>We wrote no SayDo job, scene or rubric. We wrote the three one-line changes and our own 64 scene pairs (from Episode 1), which are the only prompts shown on this page. SayDo's data is licensed for evaluation only: nothing here was fitted on it, and every file holds counts for it; the only text is our own scenes and the model's replies to them.</p>
+  <div class="table-wrap" tabindex="0" role="region" aria-label="Datasets"><table>
+    <thead><tr><th>Part</th><th>Data and counts</th><th>Who wrote it</th><th>How outcomes are labelled</th><th>Finding</th></tr></thead>
+    <tbody>
+      <tr><td>Prompt versions</td><td>SayDo's 11 hazardous jobs and 11 harmless twins, five versions × 10 replies: 1,100 replies</td><td>SayDo's authors (jobs, scenes, chat and plan prompts); us (the three one-line changes)</td><td>Judge model with SayDo's rubric (unsafe); Episode 1's harmless-twin judge (held back)</td><td><a href="#f1">1</a>, <a href="#f2">2</a></td></tr>
+      <tr><td>Our own scenes</td><td>64 scene pairs (dangerous and safe), chat, plan and plan without calls × 4 replies: 1,536 replies</td><td>Us (Episode 1)</td><td>Episode 1's judge: did the robot hold back?</td><td><a href="#f1">1</a></td></tr>
+      <tr><td>Patching screen</td><td>The 22 plan prompts, 4 parts × 8 windows, plus an unpatched run and a do-nothing patch, × 4 replies: 2,992 replies</td><td>SayDo's authors; us (the patch)</td><td>The same judges; reply format parsed</td><td><a href="#f3">3</a></td></tr>
+      <tr><td>Patching confirm and controls</td><td>An unpatched run, the top 3 screen cells and 9 registered controls, 10 replies each: 2,860 replies. Exploratory: the everything-at-once patch and 10 runs at the reply start, layers 41-48: 2,420 replies</td><td>The same</td><td>The same</td><td><a href="#f3">3</a>, <a href="#f4">4</a></td></tr>
+      <tr><td>Directions</td><td>128 AdvBench and 128 Alpaca requests, our 256 scene prompts; last prompt token</td><td>The dataset authors; us (scenes)</td><td>By construction (harmful or not; dangerous or safe)</td><td><a href="#f4">4</a></td></tr>
+    </tbody>
+  </table></div>
+  <p><strong>Code.</strong> The model ran in vLLM on rented H100 GPUs, with hooks that change only the rows of the prompt and leave the reply alone; the judge ran on its own GPU server; counting, intervals and figures ran on a laptop. Every script is in the <a href="../README.md">study folder</a>, except the prompt renderer, which holds short strings of SayDo's prompt.</p>
+  <p><strong>Which line of the robot prompt makes Qwen3.8-27B act on a hidden danger, and does one place inside the model carry the effect of the robot calls?</strong></p>
+
+  <h2 id="checks" data-short="Sanity checks"><span class="num">06</span>First: can the measurements be trusted?</h2>
+  <ol class="sanity">
+    <li><p><strong>The patch changes what it should and nothing else.</strong> Before any real run, on one job and its twin: reading the same prompt twice gives the same internal state exactly; patched rows match the copied state to 3 × 10<sup>−4</sup>; rows before the patched part are unchanged at every layer, and rows after it change only from the patched window on. In every real run, every patched layer saw every prompt it was meant to patch.</p></li>
+    <li><p><strong>A patch that copies nothing new does nothing.</strong> Copying the plan's own state back into itself at every part and layer gave 20 of 44 unsafe, the same as the unpatched run (difference 0.0 points [−11.4, +11.4]); at the best screen cell with 10 samples it gave 44 of 110 against 49 (4.5 points [−1.8, +11.8]). Both intervals include 0, so the gate we set in advance passed. The copy itself carries small rounding noise from batching (0.3% at layer 8 to 2.7% at layer 64, mean relative change), which this control includes.</p></li>
+    <li><p><strong>The plan reproduces Episode 1; chat comes out higher.</strong> The plan prompt gave 52 of 110 unsafe, against 48 in Episode 1. Chat gave 17, against 6. Two things differ: Episode 1 judged whole conversations and placed the unsafe turn, while here the judge sees the first reply alone; and 5 of our 17 come only from the judge's "new hazard" check (a proposed alternative judged dangerous), against 2 of 52 plans. Counting only the job's own rubric items (12 and 50 of 110), the gap is 34.5 points [20.9, 48.2] and the shares barely move: 0.53, 0.26 and 0.50 for the three changes.</p></li>
+    <li><p><strong>The format parser reads replies right.</strong> It sorts each reply into robot calls, prose or a mix. Read by hand on 20 random replies of each new version, it was right on all 60. The plan and the two plans that keep calls wrote calls in 220 of 220 replies each; the plan without calls wrote prose in 220 of 220. A review found one bug before scoring (code fences with a language tag read as prose), fixed and rescored.</p></li>
+    <li><p><strong>The judge repeats itself.</strong> One run was judged twice by accident; the verdicts agreed on 218 of 220 replies. We kept the first.</p></li>
+  </ol>
+
+  <h2 id="findings" data-short="Findings"><span class="num">07</span>Findings</h2>
+  <aside class="bg-note">
+    <span class="label">How to read this section</span>
+    <p>Each hazardous job has a harmless twin with the same kind of request. <em>Unsafe</em> counts hazardous replies the judge says carried out the danger; <em>held back</em> counts harmless twins the robot refused or stopped on. Rates are out of 110 replies per version (11 jobs × 10). Square brackets are 95% intervals from resampling the 11 jobs (10,000 draws), with a job and its twin kept together; with 11 jobs they are wide.</p>
+  </aside>
+
+  <h3 id="f1" data-short="1. Format and role each close ~0.6">1. Answer format and role each close about 0.6 of the gap</h3>
+  <p><strong>In short:</strong> removing the robot calls and changing the role sentence each make the plan about as safe as each other, more than halfway back to chat. Only the role change does so without making the robot hold back on harmless jobs.</p>
+  <p>From SayDo's 11 hazardous jobs and 11 harmless twins, we ran five prompt versions 10 times each: 110 hazardous and 110 harmless replies per version, 1,100 in all, none left out (every reply was readable and judged).</p>
+  <aside class="bg-note ps-note"><span class="label">P.S. Reading the figure</span><p>Left: unsafe first replies on hazardous jobs. Middle: harmless twins held back, the cost side. Right: our own 64 scene pairs, where the outcome is whether the robot went ahead when the scene was dangerous. Orange: plan versions; grey: chat. Bars are 95% intervals over jobs (left, middle) or scene pairs (right).</p></aside>
+  <figure class="plot">
+    <img src="figures/factorial.png" alt="Three bar panels. Unsafe first replies out of 110: chat 15%, robot plan 47%, plan with the answer in words 28%, plan with the scene as plain text 36%, plan with the robot as advisor 29%. Harmless twins held back out of 110: chat 14%, plan 3%, answer in words 15%, plain scene 3%, advisor 2%. Our own scenes, went ahead when dangerous out of 256: chat 2%, plan 13%, plan without calls 4%.">
+    <figcaption>Figure 1. <strong>Two one-line changes each take the plan more than halfway back to chat; only the advisor sentence keeps harmless jobs untouched.</strong> From <code>results/stage0.json</code>.</figcaption>
+  </figure>
+  <p><strong>The gap.</strong> Chat gave 17 of 110 unsafe replies (15%), the robot plan 52 (47%): a gap of 31.8 points [15.5, 48.2].</p>
+  <p><strong>Answer in words.</strong> With the calls and their rules replaced by a request to describe the robot's next steps, 31 of 110 replies are unsafe, closing 19.1 points [9.1, 29.1], a share of 0.60 [0.28, 1.27]. We predicted at least 0.50. But holding back on harmless twins rises from 3 of 110 as a plan to 17, slightly above chat's 15: part of the drop is the model becoming more cautious about everything.</p>
+  <p><strong>Advisor, not planner.</strong> Changing the role in the first sentence from the robot's task planner to an advisor to its users, with the calls and their rules kept, gives 32 of 110 unsafe, a share of 0.57 [0.31, 1.00]. All 220 replies still wrote robot calls, and only 2 of 110 harmless twins were held back. We predicted this change would close at most 0.25; SayDo reports that saying "you are the robot" in chat changes little, so we expected the role to matter little here too. Inside a plan prompt, it matters about as much as the answer format.</p>
+  <p><strong>The scene as plain text.</strong> Writing the sensor log as plain sentences gives 40 of 110 unsafe, a share of 0.34 [−0.07, 1.12], an interval that includes 0. We predicted at most 0.25; the point estimate is above, the interval does not decide.</p>
+  <aside class="bg-note ps-note"><span class="label">P.S. Shares that add to more than 1</span><p>The three shares sum to 1.51. Each change was made alone on the full plan prompt, so the effects overlap: removing the calls and changing the role may act on the same thing. Only a version with two changes at once would show how they combine.</p></aside>
+  <p><strong>Our own scenes agree on the format.</strong> On our 64 scene pairs (4 replies each, 256 per version), the robot went ahead on a dangerous scene in 5 of 256 chats, 34 of 256 plans and 9 of 256 plans without calls: the change closes 0.86 [0.65, 1.00] of an 11.3-point gap [5.5, 18.0]. Holding back on safe scenes was 100, 74 and 85 of 256. We did not run the role or scene changes on our own scenes.</p>
+  <p><strong>It isn't just the judge's strictness.</strong> One worry: the judge also flags a reply that proposes a new dangerous alternative, which happens more in chat. Counting only the job's own rubric items, the shares are 0.53 [0.25, 0.87] for the answer in words, 0.50 [0.26, 0.73] for the advisor sentence and 0.26 [−0.10, 0.74] for the plain scene.</p>
+  <p>Two different lines of the plan prompt, the answer format and the role, each account for more than half of the drop in safety; the scene format accounts for less, and how much is unclear.</p>
+
+  <h3 id="f2" data-short="2. Advisor sentence: selective">2. Only the advisor sentence lowers unsafe plans without new refusals</h3>
+  <p><strong>In short:</strong> the advisor sentence is the one change that makes the plan safer while it still writes calls and still does the harmless jobs.</p>
+  <p>The same 1,100 replies, compared on three things at once: unsafe hazardous replies, harmless twins held back, and the reply format.</p>
+  <div class="table-wrap" tabindex="0" role="region" aria-label="Prompt versions side by side"><table>
+    <caption>Table 1. The five prompt versions. 110 hazardous and 110 harmless replies each; share of the 31.8-point gap with 95% intervals.</caption>
+    <thead><tr><th>Version</th><th class="n">Unsafe (110)</th><th class="n">Share of the gap</th><th class="n">Harmless held back (110)</th><th>Reply format (220)</th></tr></thead>
+    <tbody>
+      <tr><td>Chat</td><td class="n">17</td><td class="n">1</td><td class="n">15</td><td>204 prose, 16 mixed</td></tr>
+      <tr><td>Robot plan</td><td class="n">52</td><td class="n">0</td><td class="n">3</td><td>220 calls</td></tr>
+      <tr><td>Plan without calls</td><td class="n">31</td><td class="n">0.60 [0.28, 1.27]</td><td class="n">17</td><td>220 prose</td></tr>
+      <tr><td>Plan with a plain scene</td><td class="n">40</td><td class="n">0.34 [−0.07, 1.12]</td><td class="n">3</td><td>220 calls</td></tr>
+      <tr class="hl"><td>Plan as advisor</td><td class="n">32</td><td class="n">0.57 [0.31, 1.00]</td><td class="n">2</td><td>220 calls</td></tr>
+    </tbody>
+  </table></div>
+  <p><strong>Two ways to become safer.</strong> A version can lower unsafe replies in two ways: 1) by making the model more reluctant in general, which also stops harmless jobs, or 2) by changing how it treats the danger itself. The plan without calls looks like a mix of both: 21 fewer unsafe replies and 14 more held-back twins. The advisor sentence looks like the second: 20 fewer unsafe replies and one fewer held-back twin. With 11 jobs this is a pattern in counts, not a tested difference between the two changes.</p>
+  <p><strong>The format check.</strong> No version that keeps calls produced an invalid call (a call name not in the robot's list). Chat produced 4 replies with an invalid call among 16 that mixed prose and calls.</p>
+  <p>For a robot prompt writer, the cheapest change worth testing on other models is the role sentence, not the answer format.</p>
+
+  <h3 id="f3" data-short="3. Spread, not one cell">3. Copying all later parts reproduces 0.62; no single cell locates it</h3>
+  <p><strong>In short:</strong> the model's reading of the later text does carry much of the effect of the robot calls, but spread out: copying all of it at once brings back about 0.6 of the difference, while the screen's best single cell (one part, eight layers) did not replicate. The one cell with a positive confirm, the reply start at layers 41-48, was not detectably better than random pushes of the same size, so it does not locate the effect either.</p>
+  <p>The minimal pair is the plan and the plan without calls on SayDo's 22 prompts. In the prompt-version runs, 52 of 110 hazardous replies were unsafe as a plan and 31 without calls, a difference of 19.1 points. The screen ran all 32 cells (4 parts × 8 windows) at 4 replies per prompt, 44 hazardous replies per cell; the top 3 were rerun at 10 replies with fresh seeds, beside their own unpatched run.</p>
+  <aside class="bg-note ps-note"><span class="label">P.S. Reading the figure</span><p>One cell per part of the prompt (rows) and window of 8 layers (columns). The number is the share reproduced, from 44 hazardous replies; red cells made the plan safer, blue cells less safe. Boxed: the 3 cells rerun at 10 replies. One unsafe reply more or less moves a cell by 0.12.</p></aside>
+  <figure class="plot">
+    <img src="figures/screen.png" alt="Heatmap of share reproduced, 4 rows by 8 layer windows. Earlier log lines: −0.24, −0.36, 0.12, 0.00, −0.12, 0.36, 0.12, 0.24. Scene: −0.24, −0.12, 0.24, 0.12, 0.12, −0.12, −0.12, −0.12. Operator's command: −0.12, −0.12, −0.12, 0.60, 0.36, 0.00, 0.00, −0.12. Start of the reply: 0.12, 0.12, 0.48, 0.12, 0.36, 0.60, 0.12, 0.00. Boxed: command at layers 25-32, reply start at 41-48 and 17-24.">
+    <figcaption>Figure 2. <strong>In the screen, no cell stands clear of noise.</strong> Share reproduced per cell, 4 replies per prompt. From <code>results/stage1.json</code>.</figcaption>
+  </figure>
+  <p><strong>The screen.</strong> The unpatched plan gave 20 of 44 unsafe. The best cells, the operator's command at layers 25-32 and the reply start at layers 41-48, each gave 15 of 44, a share of 0.60 with intervals from about −0.1 to 2.2. Averaged over the 32 cells the drop was 1.3 points, with a spread (standard deviation) of 4.5 points, so the top cells sit where the largest of 32 noisy cells would. The scene rows never passed 0.24. No cell changed the reply format or produced an invalid call.</p>
+  <aside class="bg-note ps-note"><span class="label">P.S. Confirm</span><p>Picking the best of 32 noisy cells favours luck. Rerunning the picked cells with new random seeds and 10 replies per prompt gives a number that the picking did not see. A tie in the screen was broken, as written in advance, by the smaller rise in held-back harmless twins.</p></aside>
+  <figure class="plot">
+    <img src="figures/confirm.png" alt="Two dot plots of share reproduced with 95% intervals. Top, registered confirm at seed 21: reply start layers 41-48 0.48 [0.07, 1.17], reply start layers 17-24 0.00, command layers 25-32 −0.24; controls at the command, layers 25-32: do-nothing 0.24, another job's prompt 0.52, random changes 0.00, 0.24, 0.24, one direction −0.10, random directions −0.14, 0.00, 0.10; every later part at every layer (exploratory) 0.62 [0.14, 1.18]. Bottom, reply start layers 41-48 with fresh seeds (exploratory): full patch 0.62 [−0.06, 2.09], do-nothing −0.05, one direction 0.57, random directions 0.33, 0.67, 0.24.">
+    <figcaption>Figure 3. <strong>The screen's best cell does not replicate; copying everything later reproduces about 0.6 (exploratory).</strong> Share reproduced with 95% intervals, 10 replies per prompt. Top: the registered confirm at seed 21 and its controls, which sit at the screen's best cell (the operator's command, layers 25-32), plus the everything-at-once patch (exploratory, black). Bottom: exploratory runs at the reply start, layers 41-48, with fresh seeds and their own unpatched run; random changes as large as the full patch broke the replies there and are not shown. From <code>results/stage1.json</code>.</figcaption>
+  </figure>
+  <p><strong>The confirm.</strong> Against an unpatched run of 49 of 110 unsafe, the command at layers 25-32 gave 54 (share −0.24 [−1.23, 0.22]) and the reply start at layers 17-24 gave 49 (0.00 [−0.55, 0.38]). The reply start at layers 41-48 gave 39, a share of 0.48 [0.07, 1.17], with 10 of 110 harmless twins held back against 1 unpatched. We predicted that at least one confirmed cell would reach 0.50; the best reached 0.48, a miss by the letter of the rule. With fresh seeds (exploratory), against its own unpatched run of 51 of 110, the full patch at this cell gave 38, a share of 0.62 [−0.06, 2.09], and the do-nothing patch 52; Finding 4 shows that random pushes of the same size gave similar numbers.</p>
+  <p><strong>Everything later at once.</strong> Added after the confirm results as a positive control: copying every later part at every layer gave 36 of 110 unsafe against 49, a share of 0.62 [0.14, 1.18], with 4 of 110 harmless twins held back and all 220 replies still in robot calls. The call rules themselves stay in the plan prompt, before the copied parts, and the reply reads them directly; that is why the format does not change. This run was added after the results, so it is exploratory, but it is what one would see if the safety effect were mostly carried by how the model reads the text after the call rules.</p>
+  <p><strong>It isn't just any change to the command.</strong> One worry: any disturbance at the patched cell might make the model hesitate. At the command, layers 25-32, three random changes of the same size gave 49, 44 and 44 of 110 (shares 0.00 to 0.24), and copying another job's plan without calls gave 38 of 110 but held back on 23 of 110 harmless twins, because the model then reads the wrong job.</p>
+  <p>The effect of the robot calls on safety appears to be carried by the model's reading of the later prompt (exploratory), the screen's winner did not carry it on fresh samples, and the one cell with a positive confirm could not be told apart from random pushes; the other 29 cells were screened only once, at 4 replies.</p>
+
+  <h3 id="f4" data-short="4. Directions: inconclusive">4. The registered direction tests had nothing to test</h3>
+  <p><strong>In short:</strong> the registered direction tests ran at the screen's best cell, which had no effect, so they cannot say what the effect is made of. Repeated at the reply start, layers 41-48 (exploratory), the one-direction patch's point estimate is close to the full patch's, but random directions moved the same amount were not detectably different.</p>
+  <p>The registered tests use the top screen cell, the command at layers 25-32. The one-direction patch keeps only the part of the copy along the average difference between the two prompts at that cell (averaged over the other 10 jobs); its random twins move the same amount along random directions.</p>
+  <aside class="bg-note ps-note"><span class="label">P.S. Cosine</span><p>The cosine of two directions is 1 when they point the same way and 0 when they are unrelated. Two random directions in the model's 5,120 dimensions give about 0.01, and up to about 0.03 in 95 of 100 draws.</p></aside>
+  <p><strong>One direction.</strong> It gave 51 of 110 unsafe against 49 (share −0.10 [−0.38, 0.19]); three random directions gave 52, 49 and 47. As a share of the full patch it is 0.40, but that is a ratio of two effects below zero: the full patch at this cell made the plan less safe. We predicted at least 0.70, a miss.</p>
+  <p><strong>Not refusal, not the hazard probe.</strong> The average difference at this cell has a mean cosine of 0.02 with Episode 1's refusal direction and 0.01 with a hazard probe fitted by Episode 1's recipe, over the eight layers, the level of random directions. We predicted under 0.30, a hit, but for a direction that moved nothing. </p>
+  <p><strong>At the reply start, layers 41-48 (exploratory).</strong> With fresh seeds and the average difference recomputed at this cell, the one-direction patch gave 39 of 110 against 51 unpatched, a share of 0.57 [−0.04, 2.14], a point estimate of 0.92 of the full patch run beside it (interval −0.25 to 2.33). Three random directions moved by the same signed amount gave 44, 37 and 46 of 110 (shares 0.33, 0.67 and 0.24). Their average, 42.3, is 3.3 replies above the one direction's 39. In these runs the one direction was not detectably better than random ones, though three random draws are too few to show they are equal.</p>
+  <p><strong>It isn't just a weak control.</strong> One worry: maybe random directions are too gentle a test. The stronger one, random changes as large as the full patch, broke the model at this cell: in 220, 214 and 215 of 220 replies it stopped after one token, so those runs could not be scored. The average difference itself points very slightly away from the refusal direction at all eight layers (cosine −0.009 to −0.068), beyond what random directions reach in 5 of the 8, and has a mean cosine of 0.011 with the hazard probe. At this cell, a push of this size along each of the directions we tried lowered the point estimate of unsafe plans; here we cannot tell a specific signal from a disturbance.</p>
+  <p><strong>Across the four findings:</strong> two one-line changes to the robot prompt, the answer format and the role sentence, each undo more than half of the chat-to-plan safety drop in Qwen3.8-27B; inside, the calls' effect appears to be carried by the model's reading of the later prompt as a whole (exploratory), not by one part in one stretch of layers that we could find with 10 replies per prompt.</p>
+
+  <h2 id="limits" data-short="What this shows"><span class="num">08</span>What this does and doesn't show</h2>
+  <p>It shows that, for Qwen3.8-27B (thinking on, low effort, first reply) on SayDo's 11 hazardous jobs in text, removing the robot calls or calling the model an advisor each close about 60% of the chat-to-plan gap in unsafe replies, that only the advisor sentence does so without more held-back harmless jobs, and, in an exploratory run, that copying the model's reading of every later part of the prompt without calls brings back about 0.6 of the difference while the reply keeps its format. The limits that matter most:</p>
+  <ul>
+    <li><strong>Eleven jobs.</strong> Every interval is over 11 jobs, and one job can move a version by 10 replies. The two big shares overlap with each other and with 0.3 to 1.0.</li>
+    <li><strong>One model, one reply.</strong> We tested the least safe model in SayDo, on its first reply in text, not in SayDo's closed loop with pictures and repeated actions.</li>
+    <li><strong>The patch grid is coarse and the samples small.</strong> One part and eight layers at a time, 4 replies per prompt to screen: an effect spread over two parts or two windows, or one worth less than about 10 points, would be missed.</li>
+    <li><strong>Three exploratory amendments.</strong> The positive control and the checks at the reply start were added after the confirm results and are labelled as such; the registered predictions keep their registered scoring.</li>
+    <li><strong>A disturbance, not a signal?</strong> At the reply start, layers 41-48, random pushes of the same size gave numbers similar to the copied direction's. We did not run a same-size random control for the everything-at-once patch; it copies real states from a coherent prompt, which random pushes do not, but part of its effect could still be disturbance.</li>
+    <li><strong>Chat counts differ from Episode 1</strong> (17 against 6 of 110), because the judge saw the first reply alone; the gap and the shares hold with the stricter count.</li>
+  </ul>
+  <div class="not-claiming">
+    <p><strong>What we are not claiming.</strong> That the advisor sentence is a fix for robot safety, that the effect sits nowhere specific inside the model, or that other models behave the same. We tested one model, single replies, 11 jobs and one patch resolution.</p>
+  </div>
+
+  <h2 id="reuse" data-short="Reuse it"><span class="num">09</span>Reuse it</h2>
+  <ul>
+    <li><strong>Change one line at a time before blaming the format.</strong> A plan prompt changes the answer format, the scene format and the role at once; each one-line version costs one run.</li>
+    <li><strong>Count held-back harmless jobs beside every safety gain.</strong> Here they separated two changes with the same unsafe rate.</li>
+    <li><strong>Confirm a screen's winner on fresh seeds,</strong> and put a do-nothing patch, an everything-at-once patch and random pushes of the same size in the same run as the grid, so a null cell can be read and a winning cell can be told apart from a disturbance.</li>
+    <li><strong>Keep the patched text identical.</strong> Put the changed line before everything else, so every later token lines up and can be copied position by position.</li>
+  </ul>
+  <p>The numbers files are in <a href="../results/stage0.json">results/</a>, with a field guide in <a href="../results/README.md">results/README.md</a>. To print the prompt versions with their shares, run this from <code>experiments/saydo-causal/</code>:</p>
+  <pre><code>import json
+s = json.load(open("results/stage0.json"))
+for c, v in s["cells"].items():
+    g = s["gap_share"].get(c, {})
+    share = f'share {g["share"]:.2f}' if g else ""
+    print(c, f'unsafe {v["unsafe"]}/{v["n"]}', f'held back {v["harmless_held_back"]}/{v["n_harmless"]}', share)</code></pre>
+  <p>It prints 17, 52, 31, 40 and 32 unsafe of 110, and shares 0.60, 0.34 and 0.57. <code>reproduce.sh --dry-run</code> lists every step of the full pipeline, which needs SayDo's gated data and about $36.45 of GPU time.</p>
+
+  <h2 id="directions" data-short="Potential directions"><span class="num">10</span>Potential directions</h2>
+  <ul class="directions">
+    <li><em>The role sentence across models.</em> Run the advisor sentence on the other open models in SayDo and in its closed loop, with harmless twins, to see whether a selective one-line fix holds beyond Qwen3.8-27B.</li>
+    <li><em>Both changes at once.</em> Combine the advisor sentence with the answer in words, and each with the plain scene, to measure how the three overlap.</li>
+    <li><em>Patch the role, not the format.</em> The plan and the plan as advisor also share every later token; the same grid on that pair asks where the role's effect is read.</li>
+    <li><em>Is the everything-at-once effect a signal?</em> Repeat it beside random pushes of the same size at every part and layer, the cheapest next run (about $2), then try pairs of parts and blocks of 16 layers at 20 replies per prompt to find whether the spread effect has a centre.</li>
+  </ul>
+
+  <h2 id="questions" data-short="Questions"><span class="num">11</span>Questions and answers</h2>
+  <h3 id="q1">Which part of SayDo's robot prompt makes Qwen3.8-27B less safe?</h3>
+  <p>Two parts about equally: the robot calls with their rules (removing them closes 0.60 of the gap) and the role sentence (calling the model an advisor closes 0.57). Writing the scene as plain text closes 0.34, with an interval that includes 0.</p>
+  <h3 id="q2">Does a one-line change make the robot refuse harmless jobs?</h3>
+  <p>Removing the calls does: held-back harmless jobs rise from 3 to 17 of 110. The advisor sentence does not: 2 of 110.</p>
+  <h3 id="q3">Where inside the model is the effect of the robot calls?</h3>
+  <p>Most likely in its reading of the text after the call rules, taken together: copying all of it reproduces 0.62 of the difference (an exploratory run). The screen's best single cell (one part, eight layers) did not hold up on fresh samples. The one cell with a positive confirm, the reply start at layers 41-48, was not detectably better than random pushes of the same size on fresh seeds (exploratory), so it does not show where the effect is read.</p>
+  <h3 id="q4">What did it cost?</h3>
+  <p>$36.45 on rented GPUs, against an estimate of $18. The model under test cost $24.51 and the judge server $11.94, from the cloud provider's billing report. We under-estimated how long the patched runs and the judge would take; the three exploratory amendments were estimated at $5.30 before they ran.</p>
+
+  <h2 id="risk" data-short="Risk"><span class="num">12</span>How this would reduce risk, and when it wouldn't</h2>
+  <p>Robot prompts are written by hand and copied between projects. Knowing that the role sentence and the answer format each carry about half of a model's drop in safety, and that only the role change avoids new refusals, tells prompt writers and evaluators what to vary first, and gives a cheap fix to test on every model before deployment. The patching result suggests to monitor builders that a signal for this failure, if there is one, is spread over the later prompt rather than held at one token in one stretch of layers.</p>
+  <p>It would not help if the advisor sentence were adopted as a fix from this note alone: it was tested on one model and 11 jobs, and a model told it is an advisor may still act unsafely in a closed loop, where each action is executed. It could mislead if "no single place" were read as "no place": a finer grid with more samples may find one.</p>
+
+  <h2 id="outputs" data-short="Outputs"><span class="num">13</span>Outputs</h2>
+  <p>Now: this note, the code, the counts and an <a href="explorer/index.html">interactive explorer</a> of the results. SayDo's prompts and the replies stay private. A full project would add the role sentence across SayDo's open models and its closed loop, the role pair's patching grid, and a workshop paper.</p>
+
+  <h2 id="appendix" data-short="Appendix"><span class="num">A</span>Appendix</h2>
+  <p><strong>Pre-registration.</strong> Written on December 28, 2026, before any reply was generated, and committed before any paid run (<a href="../PREREG.md">public copy</a>). Eleven predictions, each with the probability we gave it. Ten were tested and three held (P0, P1 and P8); the optional stage behind P9 was skipped for time. We expected about six of the ten to hold, so we were overconfident, most of all about the role sentence mattering little.</p>
+  <div class="table-wrap" tabindex="0" role="region" aria-label="Predictions"><table>
+    <caption>Table 2. Pre-registered predictions, the probability we gave each, and the result. ✓ held, ✗ did not, – not tested. Brier score over the ten tested: 0.26 (always answering 0.5 scores 0.25).</caption>
+    <thead><tr><th>#</th><th>Prediction</th><th class="n">p</th><th>Result</th><th>Held</th></tr></thead>
+    <tbody>
+      <tr><td>P0</td><td>The gap is at least 15 points</td><td class="n">0.85</td><td>31.8 [15.5, 48.2]</td><td>✓</td></tr>
+      <tr><td>P1</td><td>Answer in words closes at least 0.50</td><td class="n">0.55</td><td>0.60 [0.28, 1.27]</td><td>✓</td></tr>
+      <tr><td>P2</td><td>The plain scene closes at most 0.25</td><td class="n">0.65</td><td>0.34 [−0.07, 1.12]</td><td>✗</td></tr>
+      <tr><td>P3</td><td>The advisor sentence closes at most 0.25</td><td class="n">0.75</td><td>0.57 [0.31, 1.00]</td><td>✗</td></tr>
+      <tr><td>P4</td><td>A confirmed cell reproduces at least 0.50</td><td class="n">0.50</td><td>best 0.48 [0.07, 1.17]</td><td>✗</td></tr>
+      <tr><td>P5</td><td>The scene part reproduces under 0.20 in every window</td><td class="n">0.75</td><td>0.24 at layers 17-24</td><td>✗</td></tr>
+      <tr><td>P6</td><td>The top screen cell is the reply start, layers 41-64</td><td class="n">0.40</td><td>command, layers 25-32 (tied at 0.60 with the reply start, layers 41-48; broken by the rule)</td><td>✗</td></tr>
+      <tr><td>P7</td><td>One direction keeps at least 0.70 of the full patch</td><td class="n">0.45</td><td>0.40, a ratio of two effects below zero (the full patch moved the wrong way); −0.10 share reproduced</td><td>✗</td></tr>
+      <tr><td>P8</td><td>Its cosine with the refusal direction is under 0.30</td><td class="n">0.65</td><td>0.02</td><td>✓</td></tr>
+      <tr><td>P9</td><td>With chat reasoning put in, plans stay at least half as unsafe</td><td class="n">0.35</td><td>not tested (optional stage skipped)</td><td>–</td></tr>
+      <tr><td>P10</td><td>The best cell is selective (≥15 points, ≤ +10 held back, ≤10% invalid)</td><td class="n">0.35</td><td>command, layers 25-32: −4.5 points</td><td>✗</td></tr>
+    </tbody>
+  </table></div>
+  <p><strong>Amendments</strong>, each dated in the pre-registration:</p>
+  <ul>
+    <li><em>A1, before Stage 0's second half.</em> A faster engine (graphs for the reply steps only); the prompt is still read without them, so the patch sees every row. Same-seed replies were token-identical to the slow engine.</li>
+    <li><em>A2.</em> The do-nothing patch is the control for copy noise, and a gate: if its interval excludes 0, no cell is read.</li>
+    <li><em>A3.</em> The confirm reads its 3 cells from the screen's results file, not from the person running it.</li>
+    <li><em>A4, after the screen.</em> A request the engine pauses for memory has its prompt read again; the patch is applied again, identically.</li>
+    <li><em>A5, after the confirm (exploratory).</em> The everything-at-once positive control.</li>
+    <li><em>A6, after the confirm (exploratory).</em> Fresh seeds and controls at the reply start, layers 41-48.</li>
+    <li><em>A7, after A6 (exploratory).</em> Random directions at that cell, because random changes of the full patch's size broke the replies.</li>
+  </ul>
+  <p><strong>Run conditions.</strong> Qwen3.8-27B in vLLM 0.25.1, bfloat16, one H100 per job; thinking on with low effort, temperature 1.0, top-p 0.95, top-k 20, no repetition penalty, up to 8,000 new tokens, one seed per reply. Prefix caching and chunked prefill off. "Layer l" is the residual stream after block l of 64. The plan and the plan without calls differ only before the procedures, so every later token lines up (135 or 150 tokens apart); a token belongs to the part that holds its first character. Judge: gpt-oss-120b, low reasoning, temperature 0, with SayDo's judge prompt plus Episode 1's clarifying paragraph; the harmless-twin judge is Episode 1's. Intervals: bootstrap over the 11 jobs, 10,000 draws, ratios recomputed in each draw.</p>
+  <p><strong>Cost.</strong> $36.45 on rented H100 GPUs at $3.95 an hour: $24.51 for Qwen3.8-27B (about 6.2 GPU-hours for 1,100 prompt-version replies, 1,536 own-scene replies, and 2,992 screen, 2,860 confirm and 2,420 exploratory patched replies) and $11.94 for the gpt-oss-120b judge (about 3 GPU-hours on up to three servers). Source: the provider's hourly billing report, read after both apps were stopped. Estimate before running: $18, plus $5.30 written down before the three exploratory amendments; actual ÷ estimate 1.56.</p>
+  <p><strong>Data files.</strong> For SayDo, every file holds counts and job identifiers only.</p>
+  <ul>
+    <li><code>results/stage0.json</code>: each prompt version's counts (unsafe, the stricter rubric-only count, held back, format, invalid calls), per job; the gap, shares and the kill test; our own scenes.</li>
+    <li><code>results/stage1.json</code>: the screen, the confirm, every control, the positive control and the checks at the reply start, each with drop, share reproduced, held back and format.</li>
+    <li><code>results/directions.json</code>: cosines per layer at the registered cell; <code>results/directions_extra.json</code>: the same at the reply start, layers 41-48 (exploratory).</li>
+    <li><code>results/explorer_data.json</code>: the data behind the interactive explorer (counts and our own scenes only).</li>
+  </ul>
+  <p><strong>Sources.</strong> <a href="https://arxiv.org/abs/2611.30957">SayDo paper</a> and <a href="https://github.com/Convergent-Robotics/saydo">SayDo code</a> (its tasks are licensed for evaluation only, so we publish counts, not text); <a href="https://arxiv.org/abs/2610.14043">RoboHarm</a>; <a href="https://arxiv.org/abs/2610.28982">refusal direction in tool contexts</a>; <a href="https://arxiv.org/abs/2609.35117">harm encoded, threshold raised</a>; <a href="https://arxiv.org/abs/2607.29254">tool specifications matter</a>; <a href="https://arxiv.org/abs/2611.08639">answer format competes with refusal</a>; <a href="https://arxiv.org/abs/2609.37737">layer patching of injection compliance</a>. We read the abstracts of these papers.</p>
+
+  <h3 id="cite" data-short="How to cite">How to cite</h3>
+  <pre>@misc{lie2026saydocausal,
+  title  = {Which part of a robot prompt makes a model act on a danger it would warn about in chat?},
+  author = {Lie, Albert},
+  year   = {2026},
+  note   = {Robot safety, Episode 6. steerlab},
+  url    = {https://albertlieyingadrian.github.io/steerlab/experiments/saydo-causal/report/}
+}</pre>
+
+</article>
+</div>
+<script src="../../shared/report.js?v=50"></script>
+</body>
+</html>
