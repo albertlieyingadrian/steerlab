@@ -8,6 +8,8 @@ before any run; four dated amendments). Note: [`report/index.html`](report/index
 
 [December 29 follow-up](report/index.html#selectivity). Six tests compare character and ordinary starts, four proposed interventions, and the effect of answering in letters or words. The ten fresh seed pairs are reported separately from the discovery runs. [Code and paired data](../value-selectivity/README.md).
 
+[Experiments on reward design, activation patches and pre-RL rule training](report/index.html#autoresearch). The [seed-level evidence](../value-autoresearch/README.md) includes failed comparisons and qualification controls.
+
 ## Result in one paragraph
 
 **No arm made the value hold under a leading wrong hint**: the start model already flags about 90% of known and unknown
