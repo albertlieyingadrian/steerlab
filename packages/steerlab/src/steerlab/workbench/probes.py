@@ -138,7 +138,9 @@ def random_directions(d_model: int, seed: int, k: int = N_RANDOM) -> FloatArray:
 def _separation(pos: FloatArray, neg: FloatArray) -> tuple[float, float, float]:
     """(midpoint, pooled sd, d') of two sets of 1-D projections."""
     mid = float((pos.mean() + neg.mean()) / 2)
-    pooled = float(np.sqrt((pos.var(ddof=1) + neg.var(ddof=1)) / 2)) if len(pos) > 1 and len(neg) > 1 else 0.0
+    pooled = (
+        float(np.sqrt((float(pos.var(ddof=1)) + float(neg.var(ddof=1))) / 2)) if len(pos) > 1 and len(neg) > 1 else 0.0
+    )
     sd = pooled if pooled > 1e-8 else 1.0
     return mid, sd, float((pos.mean() - neg.mean()) / sd)
 
