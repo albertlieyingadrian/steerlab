@@ -415,4 +415,4 @@ def check_device_parity(
         there = extract_activations(reference, tokenizer, texts, layers, **kwargs)
     finally:
         del reference
-    return {layer: float(np.abs(here[layer] - there[layer]).max()) for layer in here}
+    return {layer: float(np.max(np.abs(here[layer] - there[layer]))) for layer in here}
