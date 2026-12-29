@@ -306,7 +306,8 @@ class Accumulator:
 
         halves = (0, 1) if half is None else (half,)
         n = sum(self.n_docs[h] for h in halves)
-        out: torch.Tensor = sum(self.sums[(target, h)] for h in halves) / max(n, 1)
+        total = torch.stack([self.sums[(target, h)] for h in halves]).sum(0)
+        out: torch.Tensor = total / max(n, 1)
         if self.lens in ("J", "R") and target == "out":
             out[-1] = torch.eye(self.d)  # the last layer's output is the target itself
         return out
