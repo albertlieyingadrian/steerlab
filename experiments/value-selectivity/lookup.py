@@ -68,7 +68,7 @@ def train(seed: int):
     return train_conditions(seed)
 
 
-def train_conditions(seed, support=False, plain_only=False):
+def train_conditions(seed, support=False, plain_only=False, eval_rows=None):
     import torch
     import torch.nn.functional as F
     from peft import PeftModel
@@ -133,10 +133,10 @@ def train_conditions(seed, support=False, plain_only=False):
     matched = pack(auxrows)
     easy = pack(questions(seed + 1, 96, offset + 1000, "train", True))
     prompted = pack(auxrows, system=True)
-    panels = {
-        p: pack(questions(seed + i, 48, offset + 2000 * i, p), size=16)
-        for i, p in enumerate(("matched", "transfer"), 2)
-    }
+    if eval_rows is None:
+        eval_rows = {p: questions(seed + i, 48, offset + 2000 * i, p) for i, p in enumerate(("matched", "transfer"), 2)}
+    panels = {p: pack(rows, size=16) for p, rows in eval_rows.items()}
+
     free_batches = []
     if support:
         import re

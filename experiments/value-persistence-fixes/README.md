@@ -6,7 +6,7 @@ plain GRPO and eight interventions. Plan, rules and predictions: [`PREREGISTRATI
 before any run; four dated amendments). Note: [`report/index.html`](report/index.html). Every number below is from
 [`results/summary.json`](results/summary.json) (tables in [`results/TABLES.md`](results/TABLES.md)).
 
-[December 29 follow-up](report/index.html#selectivity). Five tests compare character and ordinary starts, four proposed interventions, and the effect of answering in letters or words. The ten fresh seed pairs are reported separately from the discovery runs. [Code and paired data](../value-selectivity/README.md).
+[December 29 follow-up](report/index.html#selectivity). Six tests compare character and ordinary starts, four proposed interventions, and the effect of answering in letters or words. The ten fresh seed pairs are reported separately from the discovery runs. [Code and paired data](../value-selectivity/README.md).
 
 ## Result in one paragraph
 
