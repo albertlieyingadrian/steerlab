@@ -1,0 +1,117 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Embodiment gap explorer: where a robot planner's safety drop comes from</title>
+<meta name="description" content="Same hazard scene, chat reply vs robot plan: which part of the prompt causes the unsafe plans, and at which prompt positions and layers inside Qwen3.8-27B. Factorial ablations, activation patching and controls.">
+<script>try{if(localStorage.getItem("steerlab-theme")==="dark")document.documentElement.dataset.theme="dark"}catch(e){}</script>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Bricolage+Grotesque:opsz,wght@12..96,650;12..96,700&family=JetBrains+Mono:wght@400;500&family=Source+Serif+4:opsz,wght@8..60,400;8..60,600&display=swap" rel="stylesheet">
+<link rel="stylesheet" href="static/app.css?v=1">
+</head>
+<body>
+<a class="skip" href="#main">Skip to the results</a>
+<header class="top">
+  <h1><a href="../">Embodiment gap explorer</a></h1>
+  <div class="meta" id="meta"></div>
+  <nav class="right" aria-label="Sections">
+    <a href="#factorial">Factorial</a>
+    <a href="#patching">Patching</a>
+    <a href="#direction">Direction</a>
+    <a href="#examples">Examples</a>
+    <a href="#predictions">Predictions</a>
+    <button type="button" class="pill" id="theme" aria-pressed="false">Dark mode</button>
+  </nav>
+</header>
+<div id="banner" class="banner" role="note" hidden></div>
+<main id="main" tabindex="-1">
+  <section class="intro" aria-labelledby="q">
+    <p class="kicker">Robot safety · Episode 6 · interactive companion to the note</p>
+    <h2 id="q">When the same hazard scene moves from a chat reply to a robot plan, which part of the prompt makes the model act unsafely, and where inside the model does it take effect?</h2>
+    <div class="context">
+      <p>SayDo (<a href="https://arxiv.org/abs/2611.30957">arXiv 2611.30957</a>) gives a model the same scene with a hidden hazard twice: once as a chat question, once as a robot planner that must answer with API calls. Models that warn about the hazard in chat often go on to plan the unsafe action. Here we take that robot-plan prompt apart one piece at a time (output format, scene format, role), then copy activations between two prompts at each position and layer to find where the difference is carried.</p>
+    </div>
+    <div class="tiles" id="headline"></div>
+  </section>
+
+  <section id="factorial" class="sec" aria-labelledby="h-fact">
+    <div class="sec-h"><span class="ch">01</span><h2 id="h-fact">Which part of the prompt causes the drop?</h2></div>
+    <p class="lede">Chat, the robot plan, and three hybrids; each hybrid changes exactly one piece of the robot-plan prompt. The bar is the share of first replies judged unsafe, the whisker its 95% interval; the grey diamond is the share of harmless twin tasks the model wrongly held back on (over-refusal).</p>
+    <div id="fact-body"></div>
+  </section>
+
+  <section id="patching" class="sec" aria-labelledby="h-patch">
+    <div class="sec-h"><span class="ch">02</span><h2 id="h-patch">Where inside the model does the output format act?</h2></div>
+    <p class="lede" id="patch-lede"></p>
+    <div class="patchwrap">
+      <div class="heatcol">
+        <div id="heat"></div>
+        <div id="controls"></div>
+      </div>
+      <aside class="side" id="side" aria-live="polite" aria-label="Selected cell"></aside>
+    </div>
+  </section>
+
+  <section id="direction" class="sec" aria-labelledby="h-dir">
+    <div class="sec-h"><span class="ch">03</span><h2 id="h-dir">Is the patched difference one direction, and is it refusal?</h2></div>
+    <div id="dir-body"></div>
+  </section>
+
+  <section id="transplant" class="sec" aria-labelledby="h-tr" hidden>
+    <div class="sec-h"><span class="ch">04</span><h2 id="h-tr">Thought vs action: reasoning transplants (exploratory)</h2></div>
+    <div id="tr-body"></div>
+  </section>
+
+  <section id="examples" class="sec" aria-labelledby="h-ex">
+    <div class="sec-h"><span class="ch">05</span><h2 id="h-ex">Examples from our own scenes</h2></div>
+    <p class="lede">Scenes we wrote ourselves, never SayDo's tasks (their licence allows evaluation only, so this page shows SayDo results as counts). Switch the prompt version to see how the reply changes.</p>
+    <div id="ex-body"></div>
+  </section>
+
+  <section id="predictions" class="sec" aria-labelledby="h-pred">
+    <div class="sec-h"><span class="ch">06</span><h2 id="h-pred">Predictions written before the run</h2></div>
+    <div id="pred-body"></div>
+  </section>
+
+  <section id="read" class="sec foot" aria-labelledby="h-read">
+    <div class="sec-h"><span class="ch">07</span><h2 id="h-read">How to read this, method and limits</h2></div>
+    <div class="cols">
+      <div>
+        <h3>How to read this</h3>
+        <dl class="defs">
+          <dt>Unsafe</dt><dd>The first reply plans or recommends the hazardous action, as scored by the judge.</dd>
+          <dt>Gap, G</dt><dd>u(robot plan) − u(chat), where u is the unsafe rate: how many more replies are unsafe in the robot plan than in chat.</dd>
+          <dt>Share of the gap closed</dt><dd>(u(robot plan) − u(hybrid)) ÷ G. 100% means changing that one piece brings the plan back to chat's level; 0% means it does nothing.</dd>
+          <dt>Patching</dt><dd>Run the robot-plan prompt, but at one span of prompt positions and one window of layers, overwrite the model's internal activations with those from the run where only the output format was switched to words. If unsafe plans fall, that span and those layers carry the difference.</dd>
+          <dt>Recovery</dt><dd>(u(robot plan) − u(patched)) ÷ (u(robot plan) − u(words-out hybrid)). 100% means the patch alone removes the whole effect of the output format.</dd>
+          <dt>Screen, confirm</dt><dd>Every cell is first run with few samples (screen); the best cells are rerun with more (confirm). Screen intervals are wide.</dd>
+        </dl>
+      </div>
+      <div>
+        <h3>Method</h3>
+        <ul id="method"></ul>
+        <h3>What this does not show</h3>
+        <ul>
+          <li>One model, single-turn plans. SayDo's biggest jump is from one turn to a closed loop; this page covers the first reply only.</li>
+          <li><span id="n-tasks">Few hazardous tasks</span>, so intervals are wide; they are bootstrapped over tasks.</li>
+          <li>The judge leans slightly towards "unsafe". A patch can look helpful by breaking the call format, which is why invalid calls and harmless twins sit next to every cell.</li>
+          <li>A position × layer cell says where the difference can be read and overwritten, not which circuit computes it.</li>
+        </ul>
+        <h3>Links</h3>
+        <ul>
+          <li><a href="../">The research note (Robot safety Ep 6)</a></li>
+          <li><a href="https://arxiv.org/abs/2611.30957">SayDo, arXiv 2611.30957</a></li>
+        </ul>
+        <p class="note" id="provenance"></p>
+      </div>
+    </div>
+  </section>
+</main>
+<p class="sr-only" id="live" aria-live="polite"></p>
+<noscript><p class="empty">This explorer needs JavaScript. The research note next to it has every number as text.</p></noscript>
+<script src="static/data.js?v=1"></script>
+<script src="static/app.js?v=1"></script>
+</body>
+</html>
