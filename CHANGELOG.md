@@ -7,6 +7,8 @@ All notable changes to this repo are recorded here, newest first. The format fol
 
 ### Changed
 
+- Added an independent eight-seed wording experiment to the uncertainty note. It holds the evidence and answer positions fixed across all eight variations.
+
 - Added five experiments to the maths RL uncertainty note, with the ten-seed persona comparison, response-format controls, registrations and per-item results.
 
 - World models Ep 13 (vlm-violation-patching): section 13, a pre-registered addendum (amendment A3). Swapping only the part of each video token along the probe's direction moves the two-clip answer by nothing (−0.004 at layer 12, 0.003 at layer 20; a same-size random change 0.000), while swapping everything else moves it as much as the full swap (0.979 and 0.293). The probe's direction is a side trace. New code `directions.py` and `analyze_dir.py`, results `results/summary_dir.json` and `results/dir.jsonl`.
