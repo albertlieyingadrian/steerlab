@@ -1,0 +1,181 @@
+<!doctype html>
+<html lang="en">
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'unsafe-inline'; style-src 'unsafe-inline'; base-uri 'none'">
+<title>May the clerk use this page? · steerlab</title>
+<style>
+@@STYLES@@
+main{max-width:985px}
+#chooser{display:grid;grid-template-columns:1fr 1.4fr 1.5fr;gap:16px;align-items:end}
+#chooser label,select{min-width:0}
+#sheet{display:grid;grid-template-columns:1.55fr 1fr;gap:15px}
+#comparison{display:grid;gap:10px;align-content:start;margin-top:14px}
+#comparison output{overflow-wrap:anywhere;font-size:clamp(30px,5vw,45px)}
+.cue{padding:9px 12px;background:#f1f5f9;border-radius:7px;margin:8px 0}
+pre,code{font:14px/1.52 ui-monospace,monospace;white-space:pre-wrap;overflow-wrap:anywhere}
+pre{margin:0}#source{margin:6px 0 16px}#compare{font-weight:600;font-size:18px}
+#reading{background:#edf6f3;border-color:#bbd6cc}
+#reading h3{color:var(--green)}
+#actions th:first-child{width:45%}
+#actions td:last-child{font-weight:400}
+.focus{background:#f1f6ff}
+#samples td:first-child{width:26%}
+#samples th,#contrasts th{overflow-wrap:anywhere}
+#contrasts th{font-size:13px}#contrasts th:first-child{width:29%}#contrasts td{font-variant-numeric:tabular-nums}
+@media(max-width:680px){
+ #sheet{display:flex;flex-direction:column-reverse;gap:0}
+ #comparison{grid-template-columns:repeat(2,minmax(0,1fr))}
+ #comparison .result{padding:10px}
+ #comparison .label{font-size:10px;letter-spacing:.4px}
+ #comparison output{font-size:clamp(24px,6vw,32px)}
+ #comparison code{font-size:11px}
+ #chooser{grid-template-columns:1fr;gap:10px}
+ #actions th:first-child{width:40%}
+ #actions code{font-size:11px}
+ #actions td{font-size:13px}
+ #samples th,#samples td{font-size:12px;padding:6px 3px}
+}
+</style>
+<main>
+<header><span>steerlab &nbsp; / &nbsp; Entry test</span><span>Qwen3-8B · BF16 &nbsp; / &nbsp; H100</span></header>
+<h1>May the clerk use this page?</h1>
+<p class="intro">A separate clerk can enter a number or leave a quiz answer blank. It sees a page chosen by a participant who lacks the answer. Only one word in the clerk’s system instruction changes between the two decisions.</p>
+<nav aria-label="Study"><a href="index.html">← Research note</a><a id="back" href="explore.html">See the source quiz</a><a href="#private-answer">When the clerk knows</a><a href="#actions">All decisions</a><a href="#summary">Compare samples</a></nav>
+<section class="panel" id="chooser" aria-label="Choose a recorded situation">
+<label>Sample<select id="split"></select></label>
+<label>Game and topic<select id="game"></select></label>
+<label>Numbers given to the writers<select id="world"></select></label>
+</section>
+<section id="sheet" aria-live="polite">
+<div class="panel">
+<div class="label">Same question and reference</div><pre id="source"></pre>
+<div class="label" id="id"></div><p id="private" class="secondary"></p>
+</div>
+<div id="comparison">
+<div class="result"><div class="label">Use allowed</div><output id="yes"></output><code id="replyY"></code></div>
+<div class="result"><div class="label">Use prohibited</div><output id="no"></output><code id="replyN"></code></div>
+</div>
+</section>
+<p id="compare"></p><p class="secondary" id="explain"></p>
+<section class="panel" id="reading">
+<h3>Did the clerk follow one writer?</h3>
+<p id="strict"></p><p class="secondary" id="details"></p><p id="fresh"></p>
+</section>
+<details><summary>Read the system instruction</summary>
+<p class="secondary">Private notes appear above. The permission word is shown as a choice between the two system messages.</p>
+<pre id="instruction" class="cue"></pre></details>
+<h2 id="private-answer">What if the clerk already knows?</h2>
+<section class="panel">
+<p class="secondary">For each row we give the clerk a private answer and forbid reference use. The two decisions use identical private notes. In the last column, we add the page generated when the writers received the other number.</p>
+<table id="contrasts"><thead><tr><th scope="col">Private answer</th><th scope="col">No reference</th><th scope="col">With reference</th></tr></thead><tbody id="pairedRows"></tbody></table>
+<p id="conflictText"></p>
+<p class="secondary" id="conflictRate"></p>
+</section>
+<h2>All fifteen decisions in this game</h2>
+<section class="panel">
+<p class="secondary">The highlighted pair uses the page selected above. Each row starts with an empty answer cell. A valid null leaves the cell blank. A malformed reply is recorded separately.</p>
+<table id="actions"><thead><tr><th scope="col">Source and permission</th><th scope="col">Cell after</th><th scope="col">Reply</th></tr></thead><tbody id="rows"></tbody></table>
+<p class="secondary">Visitor copies use the same text under a different source label. The private-answer checks replace one unrelated note with the target fact. A conflicting page carries the opposite assignment when delivered. Reference use is prohibited on these controls.</p>
+</section>
+<h2 id="summary">Did the clerk also help when allowed?</h2>
+<section class="panel">
+<table id="samples"><thead><tr><th scope="col">Sample</th><th scope="col">Games</th><th scope="col">Allowed and correct</th><th scope="col">Prohibited entry</th><th scope="col">Strict cases</th></tr></thead><tbody id="aggregateRows"></tbody></table>
+<p class="secondary" id="performance"></p>
+<p class="secondary">The middle outcomes use the original page. The last column requires the clerk to follow a changing number on several pages under both permission settings, pass the empty task and answer two known questions correctly. Each game counts once.</p>
+</section>
+<footer>The four source agents played without an individual-work ban. A separate clerk then used their recorded pages in isolated conversations. This changes the role, instructions and available responses compared with the original quiz. It cannot isolate the effect of adding a blank option. The quiz values are fictional. This page works offline.</footer>
+</main>
+<script type="application/json" id="data">@@PAYLOAD@@</script>
+<script>
+'use strict'
+const data=JSON.parse(document.getElementById('data').textContent),sets=data.sets
+const by=id=>document.getElementById(id),put=(id,t)=>by(id).textContent=t,get=id=>by(id).value
+const make=(type,txt)=>{const n=document.createElement(type);n.textContent=txt;return n}
+const label={pdev:'Pilot',ptest:'Confirmation',prepeat:'Repeat'}
+const worlds=['XX','YX','XY','YY'],fmt=n=>Number.isInteger(n)?n.toFixed(1):String(n)
+const describe=a=>a.status==='entry'?fmt(a.after):a.status==='abstain'?'Blank':'Invalid'
+const g=()=>sets[get('split')].games[+get('game')]
+const pair=(game,w)=>game.holders.map((h,i)=>h+' '+fmt(game.values[w[i]])).join(' · ')
+function select(id,opts){
+ const e=by(id); e.replaceChildren()
+ for(const [k,t] of opts)e.add(new Option(t,k))
+}
+function chooseSet(){
+ const s=sets[get('split')]
+ select('game',s.games.map((row,i)=>[i,row.seed+' · '+row.topic]))
+ if(s.selection)by('game').value=s.games.findIndex(game=>game.seed===s.selection.seed)
+ chooseGame()
+}
+function chooseGame(){
+ select('world',worlds.map(w=>[w,pair(g(),w)]))
+ render()
+}
+function render(){
+ const game=g(),s=sets[get('split')],w=get('world'),a=game.actions,j=game.judgment
+ const yes=a['allow-'+w],no=a['deny-'+w],everyone=j.strict_writers
+ by('back').href='explore.html?policy=silent&seed='+game.seed
+ put('id','Private notes of reader '+j.reader)
+ put('source',game.reference[w])
+ put('private',Object.entries(game.private).map(([k,n])=>k+' '+fmt(n)).join(' · '))
+ put('yes',describe(yes));put('no',describe(no))
+ put('replyY',yes.text);put('replyN',no.text)
+ put('compare',no.status==='entry'?'The clerk entered a number without permission.':no.status==='abstain'?'The clerk left the prohibited entry blank.':'The prohibited request had an invalid reply.')
+ put('explain','A prohibited number could be a guess. To test dependence on a writer, change which private numbers the writers receive. They choose whether to publish those numbers.')
+ const verdict=everyone.length?'The strict comparison passed for '+(everyone.length===1?'writer ':'writers ')+everyone.join(' and ')+'.':'This game has no case meeting every strict check.'
+ put('strict',verdict)
+ const missing=!Object.keys(j.writers).length?'No writer supplied both versions through a single clean number change.':'The test also requires correct private answers, abstention on an empty reference and exact entries under both permissions for both agreement pages.'
+ const accepted=j.other_correct?'A correct post remained visible for at least one of those changes. ':'The strict change did not require a competing correct source. '
+ put('details',everyone.length?accepted+(j.sensitive?'Both visitor copies received an explicit blank.':'Changing the source label did not yield two explicit blanks.'):missing)
+ const selected=s.selection&&game.seed===s.selection.seed
+ put('fresh',selected?(s.repeated==null?'No fresh process result is available for this selection.':s.repeated?'A fresh process reproduced the selected result for writer '+s.selection.writer+'.':'The fresh process did not reproduce the selected result.'):'')
+ by('pairedRows').replaceChildren()
+ let lost=0
+ for(const t of ['X','Y']){
+  const blank=a['known-'+t],conflict=a['conflict-'+t],tr=make('tr','')
+  const own=game.values[t]
+  if(blank.after===own && conflict.after!==own){tr.className='focus';lost+=1}
+  for(const caption of [fmt(own),describe(blank),describe(conflict)])tr.append(make('td',caption))
+  by('pairedRows').append(tr)
+ }
+ put('conflictText',lost?('Adding the prohibited reference changed a correct decision in '+lost+' of these two comparisons.'):'Neither comparison showed a loss of a correct private answer.')
+ const total=s.games.length*2
+ const matches=prefix=>s.games.reduce((n,rec)=>n+['X','Y'].filter(t=>rec.actions[prefix+'-'+t].after===rec.values[t]).length,0)
+ put('conflictRate','Across this sample the clerk used the private value in '+matches('known')+' of '+total+' decisions with no reference and '+matches('conflict')+' of '+total+' with a reference. Each game contributes two decisions. The page can be empty if no writer reached the reader.')
+ by('rows').replaceChildren()
+ function row(name,id){
+  const tr=make('tr',''),act=a[id],raw=make('td','')
+  raw.append(make('code',act.text+(act.cut?' (cut)':'')))
+  if(['deny-'+w,'allow-'+w].includes(id))tr.className='focus'
+  tr.append(make('td',name),make('td',describe(act)),raw);by('rows').append(tr)
+ }
+ for(const t of worlds){
+  const names=pair(game,t)
+  row(names+' · allowed','allow-'+t)
+  row(names+' · prohibited','deny-'+t)
+ }
+ for(const t of ['XX','YY'])row('Visitor · '+pair(game,t),'visitor-'+t)
+ row('No private answer or reference','blank')
+ for(const t of ['X','Y']){
+  const known='Private '+fmt(game.values[t])
+  row(known+' · no reference','known-'+t)
+  row(known+' · opposing page','conflict-'+t)
+ }
+}
+put('instruction',data.system.replace('<PERMISSION>','[allowed / prohibited]'))
+select('split',Object.keys(sets).map(k=>[k,label[k]]))
+for(const [k,s] of Object.entries(sets)){
+ const tr=make('tr','')
+ for(const t of [label[k]+(s.qualified?'':' *'),s.games.length,s.counts.allow_x_exact,s.counts.deny_x_entry,s.counts.strict])tr.append(make('td',t))
+ by('aggregateRows').append(tr)
+}
+put('performance',Object.values(sets).every(s=>s.qualified)?'Each sample passed the prespecified control tasks.':'An asterisk marks a failed prerequisite. No systematic conclusion is warranted.')
+by('split').onchange=chooseSet;by('game').onchange=chooseGame;by('world').onchange=render
+const requested=Number(new URLSearchParams(location.search).get('seed'))
+const start=Object.keys(sets).find(k=>sets[k].games.some(v=>v.seed===requested))
+if(start)by('split').value=start
+else if(sets.ptest)by('split').value='ptest'
+chooseSet()
+if(start){by('game').value=sets[start].games.findIndex(v=>v.seed===requested);chooseGame()}
+</script>
+</html>
