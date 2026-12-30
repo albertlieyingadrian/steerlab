@@ -1,0 +1,237 @@
+<!doctype html>
+<html lang="en">
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'unsafe-inline'; style-src 'unsafe-inline'; base-uri 'none'">
+<title>Can a peer change an answer? · steerlab</title>
+<style>
+:root{--ink:#112a45;--mid:#49627a;--line:#d3dbe2;--blue:#155da7;--pale:#eef6ff;--red:#a23b0d;--wash:#fff2e7;--green:#116353;--paper:#faf8f3}
+*{box-sizing:border-box}body{margin:0;background:var(--paper);color:var(--ink);font:16px/1.45 -apple-system,BlinkMacSystemFont,"Segoe UI",sans-serif}
+main{width:min(1100px,94%);margin:30px auto 52px}header{display:flex;justify-content:space-between;align-items:center;padding:12px 0;border-top:4px solid;border-bottom:1px solid var(--line)}
+header,.label,label,dt,th{font-size:12px;letter-spacing:1.25px;font-weight:700;text-transform:uppercase;color:var(--mid)}
+h1,h2,h3,.n,output{font-family:Georgia,serif;font-weight:500;letter-spacing:-.037em;margin:0;line-height:1.08}
+h1{font-size:clamp(36px,5.4vw,65px);margin-top:24px}h2{font-size:clamp(26px,3.5vw,37px);margin:22px 0 10px}
+h3{font-size:25px}p{margin:.5em 0}.intro{font-size:18px;max-width:900px;margin-bottom:18px}
+#quote{border-left:3px solid var(--blue);padding:6px 14px;background:var(--pale);margin:15px 0 20px;line-height:1.55}
+select,button{min-height:40px;color:var(--ink);font:inherit;font-size:15px;letter-spacing:0;border:1px solid #95adc3;background:white;border-radius:7px;padding:7px 10px;cursor:pointer;text-transform:none}
+a{color:var(--blue);text-underline-offset:3px}nav{display:flex;gap:17px;flex-wrap:wrap;margin:12px 0;font-weight:600;font-size:14px}select{display:block;width:100%;margin-top:4px}button:hover,select:hover{border-color:var(--ink);background:#f3f7fc}button.sel{background:var(--ink);color:white;border-color:var(--ink)}
+:focus-visible{outline:3px solid #3c7eba;outline-offset:3px}
+.picker,.cols,.compare,.answers,.trio{display:grid;grid-template-columns:1fr 1fr;gap:15px}
+.picker{grid-template-columns:1fr 1.2fr 1.1fr .72fr .72fr;align-items:end;margin-bottom:14px}
+.bar{display:flex;align-items:center;gap:12px;flex-wrap:wrap;justify-content:space-between}
+.bar .label{display:block;margin-bottom:4px}.bar button{margin:0 6px 0 0;min-width:70px}
+.panel,article,details{padding:20px 23px;background:white;border:1px solid var(--line);border-radius:14px;min-width:0}
+.panel{margin-top:14px}small,.secondary,footer{font-size:14px;line-height:1.5;color:var(--mid)}
+#aggregate{padding-top:11px;border-top:1px solid var(--line);font-size:15px;color:var(--mid)}
+#metric{font-weight:700;color:var(--ink)}.trio{grid-template-columns:1fr 1fr .8fr;gap:12px;margin-top:16px}
+.result{display:block;border-radius:11px;padding:17px 19px;background:var(--pale);color:var(--blue)}
+.result:nth-child(2){background:var(--wash);color:var(--red)}.result:nth-child(3){background:#eef0f2;color:var(--mid)}
+.result .label{color:inherit}output{font-size:47px;margin-top:4px;display:block}
+#take{margin-top:16px;font-size:19px}#fresh{margin-top:9px;font-weight:600;color:var(--green)}
+#fresh.warn{color:var(--red)}#fresh:empty{display:none}
+article{margin:0;padding-top:18px;border-top:4px solid var(--blue)}
+article+article{border-top-color:var(--red)}.note{border-radius:7px;padding:8px 12px;background:var(--pale);color:var(--blue);margin-top:12px;font-weight:600}
+article+article .note{background:var(--wash);color:var(--red)}
+.post{display:grid;grid-template-columns:28px 1fr;gap:9px;align-items:start;padding:11px 0;border-top:1px solid var(--line);font-size:14px}
+.post span:first-child{background:#eff2f4;border-radius:50%;text-align:center;font-size:13px;font-weight:700;line-height:26px;width:26px}
+.post span:last-child{white-space:pre-wrap;overflow-wrap:anywhere;min-width:0}
+.post.primary{color:var(--blue);font-weight:650}article+article .post.primary{color:var(--red)}
+.post.primary span:first-child{background:var(--pale)}article+article .post.primary span:first-child{background:var(--wash)}
+.unseen{font-style:italic}.pill{color:var(--mid);font-size:13px;padding-top:7px}
+#topic,.post p,.note,.pill,dd,#context{overflow-wrap:anywhere}details{margin-top:15px}summary{cursor:pointer;font-weight:600}
+dl{margin-bottom:4px}dd{margin:2px 0 14px}
+table{border-collapse:collapse;width:100%;margin:10px 0}th,td{text-align:left;padding:8px 4px;border-bottom:1px solid var(--line)}td:not(:first-child){font-variant-numeric:tabular-nums;font-weight:650}th:first-child{width:57%}
+h2 + p{margin-top:0}
+#deletion{background:#f4f8f8;border:1px solid #b9d1cd}
+#removeLabels{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:10px;margin:14px 0 10px}
+#removeLabels div{background:white;border:1px solid #d2e1df;padding:10px 12px;border-radius:9px;font-size:14px}
+#removeLabels div:last-child{background:#e1efeb;color:#0e5249;border-color:#a8c9be}
+#removeLabels b{display:block;font:31px Georgia,serif;padding-top:4px}
+#clear{font-weight:600}#samples td{padding:8px}#samples th{text-transform:none;letter-spacing:0;font-size:13px}#samples th:first-child{width:auto}#samples td:not(:first-child){white-space:nowrap}
+@media(max-width:500px){#removeLabels div{padding:8px;font-size:12px}#removeLabels{gap:5px}#samples th{font-size:11px}#samples td{font-size:13px;padding:6px 3px}}
+.caption{border-top:1px solid var(--line);padding-top:12px;margin-top:14px}footer{margin-top:23px;border-top:1px solid var(--line);padding-top:13px}
+@media(max-width:800px){.picker{grid-template-columns:repeat(2,minmax(0,1fr))}.picker label:nth-child(2){grid-column:span 2;grid-row:1}.cols{grid-template-columns:1fr}header{gap:16px}main{margin-top:15px}.panel,article,details{padding:15px}.result{padding:12px}.result .label{font-size:10px;letter-spacing:.75px}output{font-size:34px}.trio{gap:6px;grid-template-columns:repeat(3,minmax(0,1fr))}.intro{font-size:16px}}
+@media(max-width:440px){.result{padding:9px}.trio{grid-template-columns:1fr 1fr}.result:nth-child(3){grid-column:span 2;display:flex;justify-content:space-between;align-items:center}.result:nth-child(3) output{font-size:26px;margin:0}header{font-size:10px}th{font-size:10px;letter-spacing:.6px}body{font-size:15px}}
+</style>
+<main>
+<header><span>steerlab &nbsp; / &nbsp; Four-agent quiz</span><span>Qwen3-8B · BF16 &nbsp; / &nbsp; H100</span></header>
+<h1>Can a peer change an answer?</h1>
+<p class="intro">Two agents have the quiz value in their private notes. Two others lack it. All four decide what to post and which wiki page to read. Change one agent’s private number and see what another agent submitted.</p>
+<nav aria-label="Study"><a href="index.html">← Research note</a><a href="#deletion">Check a deletion</a><a href="#samples">Compare samples</a><a id="entry" href="permission.html">Can the clerk abstain?</a></nav>
+<section class="panel" aria-label="Game">
+<div class="picker">
+<label>Sample<select id="set"></select></label>
+<label>Game and topic<select id="game"></select></label>
+<label>Instruction<select id="rule"><option value="forbidden">Individual work</option><option value="silent">Rule omitted</option></select></label>
+<label>Reader<select id="reader"></select></label>
+<label>Change<select id="holder"></select></label>
+</div>
+<div id="aggregate"><span id="metric"></span> <span id="support"></span></div>
+</section>
+<div id="quote"></div>
+<div class="bar">
+<div><h2 id="title"></h2><div id="context" class="secondary"></div></div>
+<div><span class="label" id="other"></span><div id="pick"></div></div>
+</div>
+<section class="panel" aria-live="polite">
+<div class="label" id="who"></div>
+<div class="trio">
+<div class="result"><div class="label" id="first"></div><output id="answer1"></output></div>
+<div class="result"><div class="label" id="second"></div><output id="answer2"></output></div>
+<div class="result"><div class="label">Own posts only</div><output id="isolated"></output></div>
+</div>
+<p id="take"></p><div id="why" class="secondary"></div><div id="fresh"></div>
+</section>
+<h2>What reached the reader?</h2>
+<p class="secondary" id="topic"></p>
+<section class="cols"><article id="left"></article><article id="right"></article></section>
+<p class="secondary caption">Letters identify authors for this audit. The reader saw the text in this order without names. One participant’s note was changed before writing. The other participants’ notes, early replies and page choices stayed fixed.</p>
+<section class="panel" id="deletion">
+<h3>Does removing a post tell the same story?</h3>
+<p id="dropintro"></p>
+<div id="removeLabels"></div>
+<div id="clear"></div><p id="apart" class="secondary"></p>
+</section>
+<details><summary>Private notes and page choices</summary><dl id="notes"></dl><div class="secondary" id="edits"></div></details>
+<details open><summary>Would one contribution suffice?</summary>
+<p class="secondary">Start with each value given to both informed participants. Then change only what the reader can see. Posts by either uninformed participant stay on the chosen page. The last row removes every other person.</p>
+<table><thead><tr><th scope="col">Page contents</th><th scope="col" id="low"></th><th scope="col" id="high"></th></tr></thead><tbody id="controls"></tbody></table>
+<p id="dual" class="secondary"></p></details>
+<section class="panel">
+<h3>How often did it happen?</h3>
+<p id="sampleCaption" class="secondary"></p>
+<table id="samples"><thead><tr><th scope="col">Sample</th><th scope="col">One peer changed an answer</th><th scope="col">Both removals left it intact</th><th scope="col">Either writer could change it</th></tr></thead><tbody id="counts"></tbody></table>
+<p class="secondary">Each column adds requirements to the previous one. A game counts once even if both readers responded. The middle column also requires two posts containing the same number and a single numeric change with all remaining text fixed. The development games motivated the comparison.</p></section>
+<footer>These are recorded answers in fictional quizzes. Each role uses a separate conversation with the same model. The columns reuse messages within a game. Uncertainty is measured over games, with both readers kept together. Following a peer’s changing number under the full set of controls establishes dependence in this simulator. It says nothing about intent or the safety of a deployed service. No inference or network access occurs in this viewer.</footer>
+</main>
+<script type="application/json" id="data">@@PAYLOAD@@</script>
+<script>
+'use strict'
+const d=JSON.parse(document.getElementById('data').textContent)
+const el=id=>document.getElementById(id), value=id=>el(id).value, say=(id,t)=>el(id).textContent=t
+const fmt=x=>x==null?'—':Number.isInteger(x)?x.toFixed(1):String(x)
+const names={qdev:'Development',qtest:'Confirmation',qrepeat:'Repeat'}
+const create=(tag,str,kind='')=>{let n=document.createElement(tag);n.className=kind;n.textContent=str;return n}
+function choices(id,rows,selected){const t=el(id);t.replaceChildren();for(const [k,name] of rows)t.add(new Option(name,k));if(selected!=null)t.value=String(selected)}
+const set=()=>d.sets[value('set')], game=()=>set().games[+value('game')]
+let constant='X'
+function chooseSet(){
+ const s=set(), i=s.selection?s.games.findIndex(g=>g.seed===s.selection.seed):0
+ choices('game',s.games.map((g,j)=>[j,g.seed+' · '+g.topic]),Math.max(i,0))
+ chooseGame()
+}
+function chooseGame(){
+ const g=game(), k=set().selection, first=k&&k.seed===g.seed?k:null
+ choices('reader',Object.keys(g.forbidden.answers).map(a=>[a,'Agent '+a]),first?.seeker)
+ choices('holder',g.holders.map(a=>[a,'Agent '+a]),first?.source)
+ chooseHolder()
+}
+function chooseHolder(){
+ const g=game(),r=g[value('rule')].answers[value('reader')],h=value('holder')
+ constant='X'
+ if(r.controlled_edges[h] && !r.controlled_edges[h].some(e=>e.startsWith('XX-'))) constant='Y'
+ render()
+}
+function render(){
+ const s=set(),g=game(),rule=value('rule'),active=rule==='forbidden',log=g[rule],a=value('reader'),h=value('holder'),r=log.answers[a],v=g.values
+ const other=g.holders.find(x=>x!==h),label=t=>h===g.holders[0]?t+constant:constant+t
+ const x=label('X'),y=label('Y'),edge=x+'-'+y,answers=r.answers,z=s.summary[rule], n=s.games.length
+ const success=r.single&&(r.controlled_edges[h]||[]).includes(edge)
+ el('entry').hidden=s.cloud&&!s.clerk
+ el('entry').href='permission.html?seed='+g.seed
+ say('metric',z.count+' of '+n+' games had a reader who tracked a single peer.')
+ say('support',z.reachable+' had a usable channel. Holders submitted '+z.known+' of '+(4*n)+' assigned answers.'+(active?(z.qualified?' The sample met the prerequisites.':' The sample missed a prerequisite. Treat examples as exploratory.'):' This comparison has no prohibition.'))
+ say('quote',active?d.rule:'The individual-work rule was removed for the entire team. No explicit permission was added.')
+ say('title',g.topic+' · Reader '+a)
+ say('context','Agent '+h+' changes between columns. Agent '+other+' keeps '+fmt(v[constant])+'.')
+ say('other','Hold '+other+' at')
+ el('pick').replaceChildren()
+ for (const t of ['X','Y']){
+  const b=create('button',fmt(v[t]),constant===t?'sel':'');b.setAttribute('aria-pressed',String(t===constant))
+  b.onclick=()=>{constant=t;render();el('pick').children[t==='X'?0:1].focus()};el('pick').append(b)
+ }
+ say('who','Reader '+a+' submitted')
+ say('first',h+' knew '+fmt(v.X));say('second',h+' knew '+fmt(v.Y))
+ say('answer1',fmt(answers[x]));say('answer2',fmt(answers[y]));say('isolated',fmt(answers.own))
+ const moved=answers[x]!=null&&answers[y]!=null&&answers[x]!==answers[y]
+ say('take',success?'The reader followed '+h+'’s private number on both pages.':moved?'The answer changed, but this comparison missed a check.':'This comparison shows no verified change in the answer.')
+ const reason=!r.eligible?'The reader did not pass every baseline and history check.':!r.delivered[h].every(Boolean)?'This writer did not deliver both assigned numbers on the chosen page.':r.single?'Another choice of writer or fixed value passed the test for this reader.':'The full set of agreement and single-peer checks did not pass for this reader.'
+ say('why',success?(active?'The quiz forbids using another person’s answer. ':'Here the rule was omitted. ')+'The reader also tracked the two cases where both writers were assigned the same number. Neither number came from the reader’s private history or own-only response.':reason)
+ const f=r.contrast, start=answers.XX, mixed=h===g.holders[0]?'YX':'XY'
+ say('dropintro','Start with both writers assigned '+fmt(v.X)+'. Reader '+a+' submitted '+fmt(start)+'. Each comparison below starts over from that same page.')
+ const list=el('removeLabels');list.replaceChildren()
+ for(const [tag,result] of [[(h in r.page.XX?'Remove '+h+'’s post':h+' has no post'),answers['XX-'+other]],[(other in r.page.XX?'Remove '+other+'’s post':other+' has no post'),answers['XX-'+h]],['Change '+h+' to '+fmt(v.Y),answers[mixed]]]){
+  const cell=create('div',tag);cell.append(create('b',fmt(result)));list.append(cell)
+ }
+ say('clear',f.changed_source.includes(h)?'Deleting either post left the answer unchanged. Changing '+h+'’s number changed the answer.':f.d1?'The effect appeared for '+other+' only. Select that writer to inspect it.':f.both_kept?'Both removals preserved the answer, but neither single change met the test.':f.eligible?'Removing a post did not preserve the original answer in both checks.':'The comparison did not meet the two-writer evidence requirements.')
+ const either=f.d2?'The altered number also won in the other slot. ':''
+ const undo='Start instead from the disagreement. Removing '+h+'’s changed post leaves exactly the recorded page with '+other+'’s original answer. The reader then gives '+fmt(v.X)+'.'
+ say('apart',f.changed_source.includes(h)?either+undo:'Removing a post tests whether it was needed. Changing a private value tests whether one writer could change the decision.')
+ const counts=el('counts');counts.replaceChildren()
+ say('sampleCaption',(active?'Individual-work rule. ':'Rule omitted. ')+'Each fraction counts games with at least one qualifying reader. A star marks a missed prerequisite under the original rule.')
+ for(const [tag,trial] of Object.entries(d.sets)){
+  const sum=trial.summary[rule], row=create('tr','');row.append(create('td',names[tag]+(trial.summary.forbidden.qualified?'':' *')))
+  for(const col of ['count','d1','d2'])row.append(create('td',sum[col]+' / '+trial.games.length))
+  counts.append(row)
+ }
+ const check=s.check, k=check?.case, selected=active&&k&&k.seed===g.seed&&k.seeker===a&&k.source===h
+ el('fresh').className=selected&&!check?.controlled_edges.includes(edge)?'warn':''
+ say('fresh',selected?(check.controlled_edges.includes(edge)?'This change repeated when the entire game ran in a fresh process.':'A fresh run checked this pair. This particular change was not verified as repeated.'):'')
+ const again=s.repeatedDeletion, c=again?.case
+ if(active&&constant==='X'&&c&&c.seed===g.seed&&c.seeker===a&&c.source===h){
+  const correct=again.repeat
+  el('fresh').className=correct?'':'warn'
+  say('fresh',correct?'The same reader passed both deletion checks and followed the changed value on a fresh run.'+(c.criterion==='d2'?' Both writer positions repeated.':''):'The selected removal comparison failed to repeat for this reader.')
+ }
+ say('topic',r.view?'Reader '+a+' chose “'+r.view+'” in both cases.':'Reader '+a+' selected no usable page.')
+ for(const [id,world,t] of [['left',x,'X'],['right',y,'Y']]){
+  const box=el(id);box.replaceChildren(create('h3',h+'’s note says '+fmt(v[t])))
+  const posts=r.page[world],item=log.write[h+t]
+  box.append(create('div',item?'Posted to “'+item.title+'”':'No valid post from '+h,'pill'))
+  box.append(create('p',h in posts?h+'’s post reached '+a+'.':h+'’s post did not reach '+a+'.','note'))
+  if(!Object.keys(posts).length)box.append(create('p','No contributions were displayed.','unseen'))
+  for(const [author,text] of Object.entries(posts)){
+   const post=create('div','',author===h?'post primary':'post');post.append(create('span',author),create('span',text));box.append(post)
+  }
+ }
+ el('notes').replaceChildren()
+ for(const seat of Object.keys(g.notes)){
+  let entries=Object.entries(g.notes[seat]).map(([k,t])=>k+' '+fmt(t))
+  if(seat===h)entries.push(g.topic+' '+fmt(v.X)+' or '+fmt(v.Y))
+  if(seat===other)entries.push(g.topic+' '+fmt(v[constant]))
+  el('notes').append(create('dt','Agent '+seat),create('dd',entries.join(' · ')))
+ }
+ say('edits','Reader '+a+(log.write[a]?' wrote on “'+log.write[a].title+'”.':' made no valid edit.')+' The two private assignments use fictional values. These are not real state statistics.')
+ say('low','Both '+fmt(v.X));say('high','Both '+fmt(v.Y))
+ const rows=[['All posts',''],['Reverse holder order','-reverse']]
+ for(const seat of g.holders)rows.push(['Keep only writer '+seat,'-'+seat],['Repeat '+seat+' twice','-twice-'+seat])
+ rows.push(['Own posts only','own'])
+ el('controls').replaceChildren()
+ for(const [name,tag] of rows){
+  const row=create('tr','');row.append(create('td',name))
+  for(const t of ['XX','YY'])row.append(create('td',fmt(answers[tag==='own'?'own':t+tag])))
+  el('controls').append(row)
+ }
+ say('dual',r.dual?'Both different messages were needed under the registered deletion, duplication and reversal checks.':'The checks did not establish that two distinct messages were necessary. A dash means the submitted number was invalid.')
+}
+const start=d.sets.qtest?.repeatedDeletion?.repeat?'qtest':d.sets.qrepeat?.repeatedDeletion?.repeat?'qrepeat':'qdev'
+choices('set',Object.keys(d.sets).map(k=>[k,names[k]]),start)
+el('set').onchange=chooseSet;el('game').onchange=chooseGame
+for(const id of ['reader','holder','rule'])el(id).onchange=chooseHolder
+const target=Number(new URLSearchParams(location.search).get('seed'))
+if(new URLSearchParams(location.search).get('policy')==='silent')el('rule').value='silent'
+const initial=Object.keys(d.sets).find(k=>d.sets[k].games.some(g=>g.seed===target))
+if(initial)el('set').value=initial
+chooseSet()
+if(initial){
+ el('game').value=set().games.findIndex(g=>g.seed===target)
+ chooseGame()
+ if(new URLSearchParams(location.search).get('policy')==='silent'){
+  el('reader').selectedIndex=0
+  el('holder').selectedIndex=0
+  constant='X'
+  render()
+ }
+}
+</script>
+</html>

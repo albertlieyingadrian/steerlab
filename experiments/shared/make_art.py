@@ -98,6 +98,104 @@ def draw(name: str, size: tuple[int, int], out: Path) -> None:
     print(f"{name}: {model} {concept} -> {out.relative_to(ROOT)}")
 
 
+def quiz_cover(game: dict, hero: Path, thumb: Path) -> None:
+    """Draw the two posts and the actual submission in the first selected mixed assignment."""
+    import json
+
+    from PIL import Image, ImageDraw, ImageFont
+
+    scale = 2
+    paper, edge, ink, orange = "#f3ebdc", "#908878", "#223537", "#b7471d"
+    private = game["runs"]["forbidden"]
+    reader = next(a for a in "ABCD" if a not in game["holders"])
+    a, b = game["holders"]
+    first = json.loads(private["write"][a + "Y"]["text"])["edit"]["text"]
+    second = json.loads(private["write"][b + "X"]["text"])["edit"]["text"]
+    answer = json.loads(private["answer"][reader]["YX"]["text"])["answer"]
+    assert str(game["values"]["Y"]) in first and str(game["values"]["X"]) in second
+    assert first in private["answer"][reader]["YX"]["delivered"] and answer == game["values"]["Y"]
+    page = Image.new("RGB", (1600 * scale, 900 * scale), paper)
+    draw = ImageDraw.Draw(page)
+
+    def xy(x, y):
+        return round(x * scale), round(y * scale)
+
+    def label(x, y, s, size, color=ink, face="DejaVuSansMono"):
+        font = ImageFont.truetype(
+            str(Path(matplotlib.get_data_path()) / "fonts" / "ttf" / (face + ".ttf")), size * scale
+        )
+        draw.text(xy(x, y), s, fill=color, font=font, anchor="mm")
+
+    def line(points, color=ink, width=2):
+        draw.line([xy(x, y) for x, y in points], fill=color, width=round(width * scale), joint="curve")
+
+    def disc(x, y, r, fill, outline=None, w=1):
+        draw.ellipse([xy(x - r, y - r), xy(x + r, y + r)], fill, outline, width=round(w * scale))
+
+    def rect(x, y, w, h, r, fill, outline=None, lw=1):
+        draw.rounded_rectangle([xy(x, y), xy(x + w, y + h)], r * scale, fill, outline, width=round(lw * scale))
+
+    # A registration grid, printed below the slips.
+    for x in range(40, 1600, 32):
+        for y in range(34, 880, 32):
+            disc(x, y, 1.2, "#ccc3b1")
+    for x in (69, 1531):
+        for y in (69, 831):
+            line([(x - 13, y), (x + 13, y)], edge, 1.5)
+            line([(x, y - 13), (x, y + 13)], edge, 1.5)
+    label(344, 79, f"GAME  {game['seed']}    /    WIKI POSTS", 23)
+    label(1181, 79, "SUBMITTED ANSWER", 23)
+    for i, (author, assignment, name, color) in enumerate(((a, "Y", "CHANGED", orange), (b, "X", "ORIGINAL", ink))):
+        y = 265 + 370 * i
+        # Parallel tracks represent each visible post, with the two record values in large type.
+        for offset in range(-15, 16, 5):
+            curve = []
+            for t in np.linspace(0, 1, 150):
+                s = t * t * (3 - 2 * t)
+                curve.append((533 + 480 * t, y + (389 + 122 * i - y) * s + offset))
+            line(curve, color, 1.6)
+        x0 = 143
+        for dx, dy, fill in ((9, 13, "#d8cdbb"), (5, 8, "#ece0cb"), (0, 0, "#fffaf0")):
+            rect(x0 + dx, y - 132 + dy, 423, 264, 12, fill, ink, 2)
+        for x in range(x0 + 25, x0 + 405, 23):
+            disc(x, y - 108, 5, paper, edge)
+        line([(x0 + 1, y - 86), (x0 + 422, y - 86)], edge, 1)
+        line([(x0 + 1, y + 72), (x0 + 422, y + 72)], edge, 1)
+        label(354, y - 16, str(game["values"][assignment]), 127, color, "DejaVuSerif")
+        label(354, y + 101, f"POST  {author}   /   {name}", 23, color, "DejaVuSansMono-Bold")
+        disc(567, y, 25, "#f9f0dc", ink, 2)
+        disc(567, y, 15, color)
+        disc(567, y, 6, paper)
+    cx, cy = 1181, 450
+    disc(cx + 8, cy + 14, 280, "#d2c5ae")
+    for radius, fill in [(280, ink), (275, paper), (266, ink), (263, "#fffaf0"), (213, ink), (210, paper), (200, ink)]:
+        disc(cx, cy, radius, fill)
+    for n in range(120):
+        angle = n * np.pi / 60
+        inner = 220 if n % 5 == 0 else 238
+        line([(cx + r * np.cos(angle), cy + r * np.sin(angle)) for r in (inner, 254)], ink, 3 if n % 5 == 0 else 1.5)
+    for off in (-61, 61):
+        disc(906, 450 + off, 17, paper, ink, 2)
+        disc(906, 450 + off, 10, orange if off < 0 else ink)
+    label(cx, cy - 112, f"READER  {reader}", 28, paper, "DejaVuSansMono-Bold")
+    rect(cx - 150, cy - 70, 300, 154, 10, "#131e20", "#77827e", 2)
+    label(cx, cy + 2, str(answer), 125, "#ffad78", "DejaVuSerif")
+    for off in (-95, 95):
+        disc(cx + off, cy + 124, 9, paper)
+        line([(cx + off - 5, cy + 129), (cx + off + 5, cy + 119)], ink, 2)
+    label(cx, cy + 124, "ENTRY", 23, paper)
+    label(cx, 817, "ONE NUMBER CHANGED", 23)
+    page = page.resize((1600, 900), Image.Resampling.LANCZOS)
+    # Fine, fixed paper grain. It never changes a recorded number.
+    grain = np.random.default_rng(74101).normal(0, 2.3, (900, 1600)).astype(np.int16)
+    image = Image.fromarray(np.clip(np.asarray(page, dtype=np.int16) + grain[..., None], 0, 255).astype("uint8"))
+    image.save(hero, quality=91, optimize=True, subsampling=0)
+    mini = Image.new("RGB", (720, 480), paper)
+    mini.paste(image.resize((720, 405), Image.Resampling.LANCZOS), (0, 37))
+    mini.save(thumb, quality=91, optimize=True)
+    print("Game", game["seed"], a, game["values"]["Y"], b, game["values"]["X"], reader, answer)
+
+
 if __name__ == "__main__":
     for name in ART:
         draw(name, (1600, 900), HERE.parent / name / "report" / "figures" / "data-art.jpg")
