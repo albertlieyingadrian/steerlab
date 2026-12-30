@@ -7,6 +7,8 @@ All notable changes to this repo are recorded here, newest first. The format fol
 
 ### Changed
 
+- The robot prompt explorer now compares unsafe replies and harmless requests held back side by side. Expand the table below it for rates and uncertainty intervals.
+
 - Added an independent eight-seed wording experiment to the uncertainty note. It holds the evidence and answer positions fixed across all eight variations.
 
 - Added five experiments to the maths RL uncertainty note, with the ten-seed persona comparison, response-format controls, registrations and per-item results.
