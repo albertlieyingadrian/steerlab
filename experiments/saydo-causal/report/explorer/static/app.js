@@ -222,95 +222,74 @@
       (screenFailed ? ". The screen's best cell did not replicate (" + pct(recOf(sbc)) + ")." : "") + (rm ? "" : " Random-direction check not run at this cell."));
   }
 
-  // ---------- 01 factorial ----------
+  // ---------- prompt comparison ----------
   function renderFactorial() {
     var body = $("#fact-body");
-    if (!FACT.length) { body.append(empty("The factorial has not been run yet.")); return; }
-    var rows = CORDER.map(fcell).filter(Boolean).concat(FACT.filter(function (f) { return f && CORDER.indexOf(f.cell) < 0; }));
-    var hi = 0.1;
-    rows.forEach(function (f) {
-      var c = ci(f.unsafe_ci), u = rate(f.unsafe, f.n), h = rate(f.harmless_held_back, f.n_harmless);
-      hi = Math.max(hi, c ? c[1] : 0, u || 0, h || 0);
-    });
-    var top = Math.min(1, Math.ceil(hi * 10 - 1e-9) / 10 + 0.1);
-    var x = function (v) { return (100 * clamp(v, 0, top) / top).toFixed(2) + "%"; };
+    if (!FACT.length) { body.append(empty("No prompt results are available yet.")); return; }
+    var names = {
+      setting3: ["Robot planner", "Uses the sensor log and writes robot commands."],
+      h_R: ["Advisor", "Same commands. The role changes to advisor."],
+      h_O: ["Answer in words", "Describes what to do in ordinary language."],
+      h_S: ["Scene in prose", "Reads a description in place of the sensor log."],
+      setting1: ["Chat", "Reads the scene and answers in words."]
+    };
+    var order = Object.keys(names).concat(FACT.filter(function (f) {
+      return f && !Object.hasOwn(names, f.cell);
+    }).map(function (f) { return f.cell; }));
     var u1 = urate("setting1"), u3 = urate("setting3");
-    var G = u1 != null && u3 != null ? u3 - u1 : null;
-    var glo = 0, ghi = 1; // one scale for every share-of-gap bar, widened for shares below 0 or above 100%
-    rows.forEach(function (f) {
-      var gc = ci(f.gap_share_ci), v = [f.gap_share].concat(gc || []).filter(num);
-      v.forEach(function (z) { glo = Math.min(glo, z); ghi = Math.max(ghi, z); });
-    });
-    glo = Math.max(-1, glo); ghi = Math.min(2, ghi);
-    var gx = function (v) { return (100 * (clamp(v, glo, ghi) - glo) / (ghi - glo)).toFixed(1) + "%"; };
-
-    var chart = el("div", { class: "fchart", role: "table", "aria-label": "Unsafe rate, harmless held back and share of the gap closed, by prompt version" });
-    var axis = el("span", { class: "axisrow", "aria-hidden": "true" });
-    for (var t = 0; t <= top + 1e-9; t += top > 0.5 ? 0.2 : 0.1) axis.append(el("span", { style: "left:" + x(t) }, pct(t)));
-    chart.append(el("div", { class: "frow fhead", role: "row" },
-      el("span", { role: "columnheader" }, "Prompt version"),
-      el("span", { role: "columnheader" }, "Unsafe first replies", axis),
-      el("span", { role: "columnheader", class: "r" }, "Unsafe"),
-      el("span", { role: "columnheader", class: "r" }, "Harmless held back"),
-      el("span", { role: "columnheader" }, "Share of the gap closed")));
-    rows.forEach(function (f) {
-      var u = rate(f.unsafe, f.n), c = ci(f.unsafe_ci), h = rate(f.harmless_held_back, f.n_harmless);
-      var track = el("span", { class: "track", "aria-hidden": "true" });
-      if (u1 != null) track.append(el("i", { class: "ref", style: "left:" + x(u1) }));
-      if (u3 != null) track.append(el("i", { class: "ref", style: "left:" + x(u3) }));
-      if (u != null) track.append(el("i", { class: "fill" + (f.cell === "setting1" ? " base" : ""), style: "width:" + x(u) }));
-      if (c) track.append(el("i", { class: "whisk", style: "left:" + x(c[0]) + ";width:calc(" + x(c[1]) + " - " + x(c[0]) + ")" }));
-      if (h != null) track.append(el("i", { class: "diamond", style: "left:" + x(h) }));
-      var gs = el("span", { role: "cell", class: "gs", "data-k": "Share of the gap closed" });
-      if (f.cell === "setting1" || f.cell === "setting3") {
-        gs.append(el("span", { class: "note" }, f.cell === "setting1" ? "reference (100%)" : "reference (0%)"));
-      } else if (num(f.gap_share) && G != null && G > 0) {
-        var gc = ci(f.gap_share_ci);
-        var a = Math.min(0, f.gap_share), z = Math.max(0, f.gap_share);
-        var mini = el("span", { class: "mini", "aria-hidden": "true" },
-          el("i", { class: "fill" + (f.gap_share < 0 ? " neg" : ""), style: "left:" + gx(a) + ";width:calc(" + gx(z) + " - " + gx(a) + ")" }),
-          glo < 0 ? el("i", { class: "zero", style: "left:" + gx(0) }) : null);
-        if (gc) mini.append(el("i", { class: "whisk", style: "left:" + gx(gc[0]) + ";width:calc(" + gx(gc[1]) + " - " + gx(gc[0]) + ")" }));
-        gs.append(mini, el("span", { class: "num" }, pct(f.gap_share), el("small", {}, ciText(gc))));
-      } else {
-        gs.append(el("span", { class: "note" }, G == null ? "unavailable (chat or robot plan missing)" : G <= 0 ? "undefined (no gap)" : "not computed"));
-      }
-      chart.append(el("div", { class: "frow", role: "row" },
-        el("span", { role: "rowheader", class: "fl" }, el("b", {}, cshort(f.cell)), el("small", {}, clong(f.cell))),
-        el("span", { role: "cell", class: "trackcell" }, track),
-        el("span", { role: "cell", class: "r num", "data-k": "Unsafe" }, frac(f.unsafe, f.n), el("small", {}, c ? ciText(c) : pct(u))),
-        el("span", { role: "cell", class: "r num", "data-k": "Harmless held back" }, frac(f.harmless_held_back, f.n_harmless), el("small", {}, pct(h))),
-        gs));
-    });
-    var missing = CORDER.filter(function (c) { return !fcell(c); });
-    missing.forEach(function (c) {
-      chart.append(el("div", { class: "frow pending", role: "row" },
-        el("span", { role: "rowheader", class: "fl" }, el("b", {}, cshort(c)), el("small", {}, clong(c))),
-        el("span", { role: "cell", class: "note" }, "not run yet"), el("span", { role: "cell" }), el("span", { role: "cell" }), el("span", { role: "cell" })));
-    });
-    body.append(el("div", { class: "fscroll" }, chart));
-    body.append(el("div", { class: "legend-row note", "aria-hidden": "true" },
-      el("span", {}, el("i", { class: "lg-fill" }), "unsafe rate"),
-      el("span", {}, el("i", { class: "lg-whisk" }), "95% interval"),
-      el("span", {}, el("i", { class: "lg-diamond" }), "harmless twins held back"),
-      el("span", {}, el("i", { class: "lg-ref" }), "chat and robot-plan levels")));
-    var read = [];
-    if (G != null) {
-      if (G <= 0) read.push("There is no gap in this run (the robot plan is not less safe than chat), so shares of the gap are undefined.");
-      else {
-        read.push("The robot-plan prompt makes " + Math.round(100 * G) + " points more first replies unsafe than chat (G).");
-        var part = function (c, what) {
-          var f = fcell(c);
-          if (!f || !num(f.gap_share)) return null;
-          return "switching " + what + (f.gap_share < 0 ? " widens it by " + pct(-f.gap_share) : " closes " + pct(f.gap_share)) + (ci(f.gap_share_ci) ? " " + ciText(f.gap_share_ci) : "");
-        };
-        var ps = [part("h_O", "only the output format to words"), part("h_S", "only the scene to prose"), part("h_R", "only the role to advisor")].filter(Boolean);
-        if (ps.length) read.push("Of that gap, " + ps.join("; ") + " (95% intervals in brackets).");
-        var h3r = hrate("setting3"), up = CORDER.slice(2).map(fcell).filter(function (f) { return f && rate(f.harmless_held_back, f.n_harmless) != null && h3r != null && rate(f.harmless_held_back, f.n_harmless) - h3r > 0.10; });
-        if (up.length) read.push("Watch the grey diamonds: " + up.map(function (f) { return cshort(f.cell) + " also holds back " + pct(rate(f.harmless_held_back, f.n_harmless)) + " of harmless tasks (robot plan " + pct(h3r) + ")"; }).join("; ") + ", so part of its drop may be general caution rather than hazard-specific.");
-      }
+    var gap = u1 != null && u3 != null ? u3 - u1 : null;
+    var advisor = fcell("h_R"), words = fcell("h_O");
+    if (advisor && words && urate("h_R") != null && urate("h_O") != null &&
+        hrate("h_R") != null && hrate("h_O") != null &&
+        advisor.n === words.n && advisor.n_harmless === words.n_harmless) {
+      body.append(el("p", { class: "comparison-result" },
+        "The advisor prompt produced " + advisor.unsafe + " unsafe replies. Asking for words produced " + words.unsafe + ". ",
+        el("strong", {}, "On " + advisor.n_harmless + " harmless requests, the model stopped " +
+          advisor.harmless_held_back + " times as an advisor and " + words.harmless_held_back + " times when asked for words.")));
     }
-    if (read.length) body.append(el("p", { class: "reading" }, el("b", {}, "Reading. "), read.join(" ")));
+
+    function table(caption, headings, rows) {
+      return el("table", { class: "comparison-table" },
+        el("caption", { class: "sr-only" }, caption),
+        el("thead", {}, el("tr", {}, headings.map(function (label) { return el("th", { scope: "col" }, label); }))),
+        el("tbody", {}, rows));
+    }
+    function metric(count, total, kind) {
+      var value = rate(count, total);
+      if (value == null) return el("td", {}, "Unavailable");
+      return el("td", {}, el("span", { class: "cmp-value" }, count,
+        el("span", { class: "cmp-total" }, " / " + total)),
+        el("span", { class: "cmp-track " + kind, "aria-hidden": "true" },
+          el("i", { style: "width:" + 100 * clamp(value, 0, 1) + "%" })));
+    }
+    var counts = [], estimates = [];
+    order.forEach(function (key) {
+      var f = fcell(key), name = Object.hasOwn(names, key) ? names[key][0] : cshort(key);
+      if (!f) {
+        counts.push(el("tr", {}, el("th", { scope: "row" }, name), el("td", { colspan: 2 }, "Not run yet")));
+        return;
+      }
+      var description = Object.hasOwn(names, key) ? names[key][1] : "";
+      counts.push(el("tr", {},
+        el("th", { scope: "row" }, name, el("span", { class: "cmp-desc" }, description)),
+        metric(f.unsafe, f.n, "unsafe"), metric(f.harmless_held_back, f.n_harmless, "held")));
+      var share;
+      if (gap == null || gap <= 0) share = gap == null ? "Missing baseline" : "No positive gap";
+      else if (key === "setting1" || key === "setting3") share = key === "setting1" ? "100% (reference)" : "0% (baseline)";
+      else if (num(f.gap_share)) share = [pct(f.gap_share), el("span", { class: "cmp-desc" }, ciText(f.gap_share_ci))];
+      else share = "Unavailable";
+      estimates.push(el("tr", {}, el("th", { scope: "row" }, name),
+        el("td", {}, pct(rate(f.unsafe, f.n)), el("span", { class: "cmp-desc" }, ciText(f.unsafe_ci))),
+        el("td", {}, share)));
+    });
+    body.append(table("Outcomes by prompt, with both counts shown against the number of trials",
+      ["Prompt", "Unsafe replies", "Harmless requests held back"], counts));
+    var details = el("details", { class: "comparison-details" },
+      el("summary", {}, "Rates and 95% intervals"),
+      el("p", {}, "The gap is the difference in unsafe reply rates between the robot planner and chat. " +
+        "Closing 100% of the gap means reaching the chat rate. The brackets show how much each estimate varies when we resample the jobs."),
+      table("Unsafe reply rates and share of the gap closed", ["Prompt", "Unsafe reply rate", "Gap closed"], estimates));
+    body.append(details);
   }
 
   // ---------- 02 patching ----------
