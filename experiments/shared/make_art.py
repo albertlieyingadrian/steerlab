@@ -196,6 +196,53 @@ def quiz_cover(game: dict, hero: Path, thumb: Path) -> None:
     print("Game", game["seed"], a, game["values"]["Y"], b, game["values"]["X"], reader, answer)
 
 
+def stopview_cover(visible_rgb: np.ndarray, hidden_rgb: np.ndarray, *, brake_delay_ms: float):
+    """Return a 1600×900 PIL cover from two RGB observations and the measured delay of the same crossing.
+
+    Pass uint8 frames in time order, before and during occlusion. The report renderer owns hero.jpg.
+    """
+    from PIL import Image, ImageDraw, ImageFont, ImageOps
+
+    if not np.isfinite(brake_delay_ms) or brake_delay_ms < 0:
+        raise ValueError("Supply the measured brake delay in milliseconds")
+    if visible_rgb.shape != hidden_rgb.shape:
+        raise ValueError("Use two frames from the same camera")
+    for frame in (visible_rgb, hidden_rgb):
+        if frame.ndim != 3 or frame.shape[2] != 3 or frame.dtype != np.uint8 or not frame.size:
+            raise ValueError("Expected an H × W × 3 uint8 RGB frame")
+
+    paper, ink = "#faf6ef", "#1d272a"
+    page = Image.new("RGB", (1600, 900), paper)
+    draw = ImageDraw.Draw(page)
+    fonts = Path(matplotlib.get_data_path()) / "fonts" / "ttf"
+    label = ImageFont.truetype(str(fonts / "DejaVuSans-Bold.ttf"), 48)
+    reading = ImageFont.truetype(str(fonts / "DejaVuSansMono.ttf"), 42)
+    # Keep the complete field of view, including the edges where the robot and cart enter.
+    for cx, frame, caption in ((420, visible_rgb, "Cart visible"), (1180, hidden_rgb, "Cart hidden")):
+        panel = ImageOps.contain(Image.fromarray(frame), (720, 560), Image.Resampling.NEAREST)
+        draw.text((cx, 108), caption, font=label, anchor="mm", fill=ink)
+        page.paste(panel, (cx - panel.width // 2, 440 - panel.height // 2))
+    draw.text((800, 794), f"Brake delay  {brake_delay_ms:g} ms", font=reading, anchor="mm", fill=ink)
+    return page
+
+
+def stopview_previews() -> None:
+    """Derive only the index thumbnail and link preview from the report's finished hero.jpg."""
+    from PIL import Image
+
+    figures = HERE.parent / "stopview-crossing" / "report" / "figures"
+    with Image.open(figures / "hero.jpg") as source:
+        hero = source.convert("RGB")
+    if hero.size != (1600, 900):
+        raise ValueError("Expected the 1600 × 900 crossing cover")
+    thumb = Image.new("RGB", (720, 480), hero.getpixel((4, 4)))
+    thumb.paste(hero.resize((720, 405), Image.Resampling.LANCZOS), (0, 37))
+    thumb.save(HERE / "thumbs" / "stopview-crossing.jpg", quality=91, optimize=True)
+    # Match the default centred crop used by the metadata build.
+    wide = hero.resize((1200, 675), Image.Resampling.LANCZOS)
+    wide.crop((0, 22, 1200, 652)).save(figures / "og.jpg", quality=84, optimize=True)
+
+
 if __name__ == "__main__":
     for name in ART:
         draw(name, (1600, 900), HERE.parent / name / "report" / "figures" / "data-art.jpg")
