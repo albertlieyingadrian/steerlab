@@ -36,6 +36,8 @@ All notable changes to this repo are recorded here, newest first. The format fol
 
 ### Added
 
+- [Can a robot use its memory when a cart disappears?](https://albertlieyingadrian.github.io/steerlab/experiments/stopview-crossing/report/) lets you compare how a simulated robot brakes using earlier camera frames or just the current frame.
+
 - [What deleting a message misses in a team of AI agents](https://albertlieyingadrian.github.io/steerlab/experiments/prism-quiz/report/) lets you inspect 204 recorded games, change the visible posts and compare a clerk’s decisions under two permission rules.
 - Research note `experiments/vlm-physics-real/` (World models, Episode 15), pre-registered: Episode 6's question on realistic and real footage. On IntPhys 2 Qwen3-VL-8B's one-video answer is at chance while a probe refit on its video tokens reaches 0.74 on held-out scenes (not on solidity); Episode 6's simulator probe does not carry over (0.54); on real Physics-IQ videos the answer's false alarms swing with the question (64% vs 3%). Answers and per-video scores, no frames; Modal $7.29.
 - Research note `experiments/vlm-violation-patching/` (World models, Episode 13), pre-registered: Qwen3-VL-8B’s activations for the frames where physics breaks, swapped between the twins of Episode 6’s 200 held-out pairs at layers 12, 20 and 28. The two-clip answer swaps with them at layer 12 (98% of the margin); at layer 20, where Episode 6’s probe reads, the video carries 30% and the text after it 68%; at layer 28 only the text matters.
